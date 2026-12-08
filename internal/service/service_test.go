@@ -95,3 +95,19 @@ func TestHistoryLimit(t *testing.T) {
 		t.Fatalf("history: %d, newest %d", len(l.Notifications), l.Notifications[0].ID)
 	}
 }
+
+func TestSetStyles(t *testing.T) {
+	r := &recorder{}
+	s := New(r)
+	st := DefaultStyles()[Success]
+	st.Channels = []string{Speech}
+	s.SetStyles(map[string]Style{Success: st})
+	s.Send(context.Background(), &notify.SendPayload{Message: "m", Level: Success})
+	s.Send(context.Background(), &notify.SendPayload{Message: "m2", Level: Info})
+	if got := r.got[0].Channels; !slices.Equal(got, []string{Speech}) {
+		t.Errorf("success: %v", got)
+	}
+	if got := r.got[1].Channels; !slices.Equal(got, []string{Notification}) {
+		t.Errorf("info changed: %v", got)
+	}
+}

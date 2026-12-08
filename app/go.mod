@@ -27,6 +27,7 @@ require (
 	go.opentelemetry.io/otel/log v1.47.0 // indirect
 	go.opentelemetry.io/otel/metric v1.47.0 // indirect
 	go.opentelemetry.io/otel/trace v1.47.0 // indirect
+	go.yaml.in/yaml/v3 v3.0.6 // indirect
 	goa.design/goa-ai v0.90.0 // indirect
 	goa.design/goa/v3 v3.36.0 // indirect
 	golang.org/x/net v0.63.0 // indirect

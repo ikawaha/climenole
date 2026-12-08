@@ -7,21 +7,20 @@ import (
 	"slices"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/services/notifications"
 
 	notify "github.com/ikawaha/climenole/gen/notify"
+	"github.com/ikawaha/climenole/internal/config"
 	"github.com/ikawaha/climenole/internal/present"
 	"github.com/ikawaha/climenole/internal/service"
 )
 
 // bannerWidth is the width of the banners, with their margin.
 const bannerWidth = 380
-
-// bannerSeconds is how long a banner that is not sticky stays.
-const bannerSeconds = 8
 
 // flashFor is how long the flash window stays: the animation of flash.html
 // and a little more.
@@ -105,10 +104,15 @@ func wireOf(n service.Notice) *notify.Notification {
 // screen. It is as tall as its banners, and hidden when there are none.
 type bannerWindow struct {
 	win *application.WebviewWindow
+	// seconds is how long a banner that is not sticky stays (banner.seconds
+	// of the config).
+	seconds atomic.Int64
 }
 
 func newBannerWindow(w *application.App) *bannerWindow {
-	return &bannerWindow{win: w.Window.NewWithOptions(overlayOptions("banner", "/banner.html", bannerWidth, 10, false))}
+	b := &bannerWindow{win: w.Window.NewWithOptions(overlayOptions("banner", "/banner.html", bannerWidth, 10, false))}
+	b.seconds.Store(config.DefaultBannerSeconds)
+	return b
 }
 
 // bannerData is what banner.html shows of a notification.
@@ -124,7 +128,7 @@ type bannerData struct {
 
 // push shows a banner of n, which stays until clicked when sticky.
 func (b *bannerWindow) push(n *notify.Notification, sticky bool) {
-	d := bannerData{Title: n.Title, Message: n.Message, Level: n.Level, Time: n.At, Sticky: sticky, Seconds: bannerSeconds}
+	d := bannerData{Title: n.Title, Message: n.Message, Level: n.Level, Time: n.At, Sticky: sticky, Seconds: int(b.seconds.Load())}
 	if t, err := time.Parse(time.RFC3339, n.At); err == nil {
 		d.Time = t.Local().Format("15:04")
 	}

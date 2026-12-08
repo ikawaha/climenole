@@ -66,7 +66,32 @@ flowchart LR
 | 🟥 `error` | a task failed | sticky banner · sound · glow | Basso |
 | 🟦 `attention` | waiting for an answer or a permission | sticky banner · sound · glow | Ping |
 
-Pass `channels` (`notification`, `banner`, `flash`, `sound`, `speech`) and `sound` to choose otherwise. When the notification center does not allow climenole, notifications are shown as banners.
+Pass `channels` (`notification`, `banner`, `flash`, `sound`, `speech`) and `sound` to choose otherwise for one notification; change the defaults of the levels in the [configuration](#configuration). When the notification center does not allow climenole, notifications are shown as banners.
+
+## Configuration
+
+Change how each level is told in `~/.climenole/config.yaml` (or where `CLIMENOLE_CONFIG` says). What you leave out is the default. The app and `climenole serve` take a change without a restart.
+
+```yaml
+levels:
+  success:
+    channels: [sound]                          # a sound only when a task is done
+  attention:
+    channels: [banner, sound, flash, speech]   # read it aloud too when Claude waits
+    sound: Hero
+  info:
+    channels: []                               # keep info in the history only
+
+banner:
+  seconds: 15                                  # how long a banner that is not sticky stays (8 by default)
+```
+
+```sh
+climenole config -init   # write an example
+climenole config         # check the config and print how each level is told
+```
+
+A config with a mistake (a field it does not know, a channel or a sound that does not exist) is not used: the one before stays, and the app tells why in its menu, `climenole serve` in its log.
 
 ## Getting started
 
@@ -123,6 +148,7 @@ climenole serve                         # serve without the app (osascript · af
 climenole send [-level L] [-title T] [-source S] [-channel C,...] [-sound NAME] MESSAGE
 climenole hook                          # tell the event of a hook, read from stdin
 climenole mcp [-add] [-scope user]      # the command that registers climenole with Claude Code
+climenole config [-init]                # check the config (-init writes an example)
 ```
 
 `CLIMENOLE_ADDR` changes the address (loopback only).
@@ -136,6 +162,7 @@ design/            Goa + goa-ai design (the notify service, MCP tools notify · 
 gen/               generated code (do not edit)
 internal/service   history, defaults of the levels, mute, deduplication
 internal/server    REST (/api/notifications) and MCP (/mcp)
+internal/config    ~/.climenole/config.yaml (how each level is told, banner seconds), watched for changes
 internal/present   osascript · afplay · say (without the app)
 cmd/climenole      CLI
 app/               Wails v3 menu bar app (banners, glow, notification center)

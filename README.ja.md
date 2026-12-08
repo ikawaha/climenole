@@ -67,7 +67,32 @@ flowchart LR
 | 🟥 `error` | 失敗した | 残るバナー · 音 · 画面の光 | Basso |
 | 🟦 `attention` | 返事や許可を待っている | 残るバナー · 音 · 画面の光 | Ping |
 
-`channels`（`notification` / `banner` / `flash` / `sound` / `speech`）と `sound` を渡せば、知らせ方を変えられます。通知センターが許可されていないときは、通知の代わりにバナーで知らせます。
+`channels`（`notification` / `banner` / `flash` / `sound` / `speech`）と `sound` を渡せば、その通知だけ知らせ方を変えられます。level ごとの既定は[設定](#設定)で変えられます。通知センターが許可されていないときは、通知の代わりにバナーで知らせます。
+
+## 設定
+
+知らせ方は `~/.climenole/config.yaml` で変えられます（`CLIMENOLE_CONFIG` で別の場所も）。書かなかった項目は既定のままです。書き換えれば、アプリも `climenole serve` も再起動なしで反映します。
+
+```yaml
+levels:
+  success:
+    channels: [sound]                          # 終わったら音だけ
+  attention:
+    channels: [banner, sound, flash, speech]   # 待っているときは読み上げも
+    sound: Hero
+  info:
+    channels: []                               # info は履歴に残すだけ
+
+banner:
+  seconds: 15                                  # 残らないバナーの表示秒数（既定は 8）
+```
+
+```sh
+climenole config -init   # 例を書き出す
+climenole config         # 設定を確かめ、level ごとの知らせ方を表示する
+```
+
+誤りのある設定（知らない項目、存在しないチャンネルや音）は使わず、前の設定のまま動きます。アプリはメニューに、`climenole serve` はログに理由を出します。
 
 ## はじめかた
 
@@ -124,6 +149,7 @@ climenole serve                         # アプリなしで待ち受ける（os
 climenole send [-level L] [-title T] [-source S] [-channel C,...] [-sound NAME] MESSAGE
 climenole hook                          # フックの入力（stdin）から知らせる
 climenole mcp [-add] [-scope user]      # Claude Code への登録コマンド
+climenole config [-init]                # 設定を確かめる（-init で例を書き出す）
 ```
 
 待ち受けるアドレスは `CLIMENOLE_ADDR` で変えられます（ループバックのみ）。
@@ -137,6 +163,7 @@ design/            Goa + goa-ai の設計（notify サービス、MCP の道具 
 gen/               生成コード（手で編集しない）
 internal/service   履歴、level ごとの既定、ミュート、重複の抑止
 internal/server    REST（/api/notifications）と MCP（/mcp）
+internal/config    ~/.climenole/config.yaml（level ごとの知らせ方、バナーの秒数）と変更の監視
 internal/present   osascript · afplay · say による提示（アプリなしのとき）
 cmd/climenole      CLI
 app/               Wails v3 のメニューバーアプリ（バナー、画面の光、通知センター）

@@ -10,7 +10,7 @@ import (
 type texts struct {
 	serving, notServing, noNotifications, clearBanners string
 	mute, muted, test, testMessage, copyMCP, atLogin   string
-	quit                                               string
+	quit, configError                                  string
 }
 
 func textsFor(lang string) texts {
@@ -19,12 +19,14 @@ func textsFor(lang string) texts {
 			serving: "MCP: http://%s/mcp", notServing: "待ち受けできません", noNotifications: "通知はまだありません", clearBanners: "バナーをすべて閉じる",
 			mute: "通知を止める", muted: "通知を止めています", test: "試しに通知", testMessage: "climenole の通知の試しです",
 			copyMCP: "claude mcp add のコマンドをコピー", atLogin: "ログイン時に起動", quit: "climenole を終了",
+			configError: "設定を使えません（前の設定のまま）",
 		}
 	}
 	return texts{
 		serving: "MCP: http://%s/mcp", notServing: "Cannot listen", noNotifications: "No notifications yet", clearBanners: "Close all banners",
 		mute: "Mute", muted: "muted", test: "Send a test", testMessage: "A test of climenole",
 		copyMCP: "Copy the claude mcp add command", atLogin: "Start at login", quit: "Quit climenole",
+		configError: "Config not used (the one before stays)",
 	}
 }
 

@@ -6,6 +6,7 @@
 //	climenole send MESSAGE     send a notification
 //	climenole hook             send the notification of a hook of Claude Code (stdin)
 //	climenole mcp [-add]       print (or run) the command that registers climenole with Claude Code
+//	climenole config [-init]   check ~/.climenole/config.yaml and print how each level is told
 package main
 
 import (
@@ -22,10 +23,12 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
 
+	"github.com/ikawaha/climenole/internal/config"
 	"github.com/ikawaha/climenole/internal/present"
 	"github.com/ikawaha/climenole/internal/server"
 	"github.com/ikawaha/climenole/internal/service"
@@ -38,8 +41,10 @@ Usage:
   climenole send [flags] MESSAGE         send a notification
   climenole hook [flags]                 send the notification of a hook of Claude Code, read from stdin
   climenole mcp [-add] [-scope SCOPE]    print (or run) the command that registers climenole with Claude Code
+  climenole config [-init]               check the config and print how each level is told; -init writes an example
 
 The address is 127.0.0.1:7320, or CLIMENOLE_ADDR.
+The config is ~/.climenole/config.yaml, or CLIMENOLE_CONFIG.
 `
 
 func main() {
@@ -57,6 +62,8 @@ func main() {
 		cmdHook(args, os.Stdin)
 	case "mcp":
 		err = cmdMCP(args)
+	case "config":
+		err = cmdConfig(args, os.Stdout)
 	case "help", "-h", "--help":
 		fmt.Print(usage)
 	default:
@@ -89,6 +96,16 @@ func cmdServe(args []string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	svc := service.New(&present.Headless{})
+	path, err := config.Path()
+	if err != nil {
+		return err
+	}
+	config.Watch(ctx, path, config.WatchInterval,
+		func(c *config.Config) {
+			svc.SetStyles(c.Styles(service.DefaultStyles()))
+			slog.Info("config applied", "path", path)
+		},
+		func(err error) { slog.Error("config not applied; the one before stays", "err", err) })
 	slog.Info("climenole serves", "mcp", "http://"+*a+"/mcp")
 	return server.Serve(ctx, l, server.New(svc, *a))
 }
@@ -241,4 +258,54 @@ func cmdMCP(args []string) error {
 	cmd := exec.Command("claude", claudeArgs...)
 	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
 	return cmd.Run()
+}
+
+// cmdConfig checks config.yaml and prints how each level is told with it;
+// with -init, it writes an example where there is no config yet.
+func cmdConfig(args []string, out io.Writer) error {
+	fs := flag.NewFlagSet("config", flag.ContinueOnError)
+	initialize := fs.Bool("init", false, "write an example config where there is none")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	path, err := config.Path()
+	if err != nil {
+		return err
+	}
+	if *initialize {
+		if _, err := os.Stat(path); err == nil {
+			return fmt.Errorf("%s exists already", path)
+		}
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			return err
+		}
+		if err := os.WriteFile(path, []byte(config.Example), 0o600); err != nil {
+			return err
+		}
+		fmt.Fprintln(out, "wrote", path)
+	}
+	c, err := config.Load(path)
+	if err != nil {
+		return fmt.Errorf("%s: %w", path, err)
+	}
+	state := "ok"
+	if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
+		state = "none: the defaults; climenole config -init writes an example"
+	}
+	fmt.Fprintf(out, "config: %s (%s)\n\n", path, state)
+	styles := c.Styles(service.DefaultStyles())
+	for _, level := range config.Levels {
+		st := styles[level]
+		channels := strings.Join(st.Channels, ", ")
+		if channels == "" {
+			channels = "(none)"
+		}
+		sound := st.Sound
+		if sound == "" || !slices.Contains(st.Channels, service.Sound) {
+			sound = "-"
+		}
+		fmt.Fprintf(out, "%-10s %-16s %-36s %s\n", level, st.Title, channels, sound)
+	}
+	fmt.Fprintf(out, "\nbanner: %d seconds\n", c.BannerSeconds())
+	return nil
 }

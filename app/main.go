@@ -24,6 +24,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/services/notifications"
 
 	notify "github.com/ikawaha/climenole/gen/notify"
+	"github.com/ikawaha/climenole/internal/config"
 	"github.com/ikawaha/climenole/internal/server"
 	"github.com/ikawaha/climenole/internal/service"
 )
@@ -47,9 +48,10 @@ type app struct {
 	flash  *flashWindow
 	tray   *application.SystemTray
 
-	mu      sync.Mutex
-	notify  bool   // the notification center allows the notifications of the app
-	serving string // why the server does not serve, "" when it does
+	mu        sync.Mutex
+	notify    bool   // the notification center allows the notifications of the app
+	serving   string // why the server does not serve, "" when it does
+	configErr string // why the config was not applied, "" when it was
 }
 
 func main() {
@@ -87,11 +89,42 @@ func main() {
 
 	a.wails.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
 		go a.allowNotifications()
+		a.watchConfig()
 		go a.serve()
 	})
 	if err := a.wails.Run(); err != nil {
 		log.Fatal(err)
 	}
+}
+
+// watchConfig applies the config of the user, now and each time it changes.
+// A config that cannot be used is shown in the menu, and the one before
+// stays.
+func (a *app) watchConfig() {
+	path, err := config.Path()
+	if err != nil {
+		log.Printf("config: %v", err)
+		return
+	}
+	setErr := func(msg string) {
+		a.mu.Lock()
+		changed := a.configErr != msg
+		a.configErr = msg
+		a.mu.Unlock()
+		if changed {
+			a.updateMenu()
+		}
+	}
+	config.Watch(context.Background(), path, config.WatchInterval,
+		func(c *config.Config) {
+			a.svc.SetStyles(c.Styles(service.DefaultStyles()))
+			a.banner.seconds.Store(int64(c.BannerSeconds()))
+			setErr("")
+		},
+		func(err error) {
+			log.Printf("config not applied; the one before stays: %v", err)
+			setErr(err.Error())
+		})
 }
 
 // serve serves the MCP tools and the REST API until the app quits.
@@ -166,6 +199,17 @@ func (a *app) updateMenu() {
 		m.Add(tx.notServing + ": " + serving).SetEnabled(false)
 	} else {
 		m.Add(fmt.Sprintf(tx.serving, a.addr)).SetEnabled(false)
+	}
+	a.mu.Lock()
+	configErr := a.configErr
+	a.mu.Unlock()
+	if configErr != "" {
+		// The first line only: the whole of it is in the log.
+		line, _, _ := strings.Cut(configErr, "\n")
+		if r := []rune(line); len(r) > 80 {
+			line = string(r[:79]) + "…"
+		}
+		m.Add("⚠ " + tx.configError + ": " + line).SetEnabled(false)
 	}
 	m.AddSeparator()
 

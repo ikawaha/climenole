@@ -115,6 +115,28 @@ func (s *Service) Muted() bool {
 	return s.muted
 }
 
+// SetStyles replaces the styles of the levels, such as those of the
+// config of the user. A level it leaves out keeps its style.
+func (s *Service) SetStyles(styles map[string]Style) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	next := make(map[string]Style, len(s.styles))
+	for name, st := range s.styles {
+		next[name] = st
+	}
+	for name, st := range styles {
+		next[name] = st
+	}
+	s.styles = next
+}
+
+// Styles are the styles of the levels in use.
+func (s *Service) Styles() map[string]Style {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.styles
+}
+
 // Watch calls f with each notification sent, after it is told.
 func (s *Service) Watch(f func(*notify.Notification)) {
 	s.mu.Lock()
@@ -172,10 +194,13 @@ func (s *Service) Send(ctx context.Context, p *notify.SendPayload) (*notify.Noti
 // noticeOf is the notice of p, with the style of its level for what p
 // leaves out.
 func (s *Service) noticeOf(p *notify.SendPayload) Notice {
+	s.mu.Lock()
+	styles := s.styles
+	s.mu.Unlock()
 	level := p.Level
-	st, ok := s.styles[level]
+	st, ok := styles[level]
 	if !ok {
-		level, st = Info, s.styles[Info]
+		level, st = Info, styles[Info]
 	}
 	n := Notice{
 		At:       s.now(),
