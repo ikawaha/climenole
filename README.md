@@ -68,6 +68,12 @@ flowchart LR
 
 A click on a banner acknowledges it; its buttons "In 5 min" and "In 15 min" snooze it, to be told again then. The banner of a notification acknowledged elsewhere (by a hook, by Claude) goes.
 
+**Told again until acknowledged**: when Claude cannot go on without your decision and it is urgent (such as a production operation that waits for your approval), it sends with `repeat`. The notification is told again every interval until it is acknowledged or the time is over; the second time adds the glow of the screen, the third a voice. The interval is 1 to 60 minutes, the time at most 120 minutes, and at most 3 notifications repeat at a time.
+
+```json
+{ "message": "Waiting for your approval of the production migration", "level": "attention", "repeat": { "every_minutes": 10, "for_minutes": 60 } }
+```
+
 Pass `channels` (`notification`, `banner`, `flash`, `sound`, `speech`) and `sound` to choose otherwise for one notification; change the defaults of the levels in the [configuration](#configuration). When the notification center does not allow climenole, notifications are shown as banners.
 
 ## Configuration
@@ -155,6 +161,7 @@ A session is told by its `source` (the name of the working directory). With `Use
 climenole serve                         # serve without the app (osascript · afplay · say)
 climenole send [-level L] [-title T] [-source S] [-channel C,...] [-sound NAME] MESSAGE
 climenole hook                          # tell the event of a hook, read from stdin: send, or acknowledge
+climenole send -repeat-every 10 -repeat-for 60 -level attention MESSAGE   # every 10 minutes until acknowledged
 climenole ack ID | -source S            # acknowledge a notification (-source: all the open ones of a session)
 climenole snooze ID MINUTES             # tell a notification again after minutes
 climenole mcp [-add] [-scope user]      # the command that registers climenole with Claude Code

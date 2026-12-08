@@ -47,6 +47,7 @@ paths:
                                       message: All 128 tests passed.
                                       muted: true
                                       reminded: 1268773427421564157
+                                      repeat_until: "1999-05-11T17:15:54Z"
                                       snoozed_until: "1981-05-22T18:37:22Z"
                                       source: climenole
                                       status: open
@@ -61,6 +62,7 @@ paths:
                                       message: All 128 tests passed.
                                       muted: true
                                       reminded: 1268773427421564157
+                                      repeat_until: "1999-05-11T17:15:54Z"
                                       snoozed_until: "1981-05-22T18:37:22Z"
                                       source: climenole
                                       status: open
@@ -84,6 +86,9 @@ paths:
                                 - sound
                             level: error
                             message: The tests passed. Ready to commit?
+                            repeat:
+                                every_minutes: 10
+                                for_minutes: 60
                             sound: Purr
                             source: climenole
                             title: Tests finished
@@ -104,10 +109,24 @@ paths:
                                 message: All 128 tests passed.
                                 muted: false
                                 reminded: 617686713832827830
+                                repeat_until: "2015-02-20T12:32:28Z"
                                 snoozed_until: "1993-03-15T19:43:21Z"
                                 source: climenole
                                 status: open
                                 title: Build finished
+                "400":
+                    description: 'bad_request: repeat is not valid: for_minutes shorter than every_minutes, or too many notifications repeat already'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: bad_request
+                                temporary: false
+                                timeout: false
     /api/notifications/{id}/snooze:
         post:
             tags:
@@ -152,6 +171,7 @@ paths:
                                 message: All 128 tests passed.
                                 muted: false
                                 reminded: 724276120579164690
+                                repeat_until: "1993-12-05T20:17:41Z"
                                 snoozed_until: "1991-06-25T23:50:41Z"
                                 source: climenole
                                 status: acknowledged
@@ -291,7 +311,7 @@ components:
                 timeout:
                     type: boolean
                     description: Is the error a timeout?
-                    example: false
+                    example: true
             description: Error response result type
             example:
                 fault: true
@@ -299,7 +319,7 @@ components:
                 message: parameter 'p' must be an integer
                 name: bad_request
                 temporary: false
-                timeout: false
+                timeout: true
             required:
                 - name
                 - id
@@ -355,9 +375,14 @@ components:
                     example: false
                 reminded:
                     type: integer
-                    description: How many times it was told again, after a snooze
+                    description: How many times it was told again, after a snooze or by repeat
                     example: 617686713832827830
                     format: int64
+                repeat_until:
+                    type: string
+                    description: Until when it is told again, every every_minutes of repeat, while it is open; left out when it does not repeat, or no longer
+                    example: "2015-02-20T12:32:28Z"
+                    format: date-time
                 snoozed_until:
                     type: string
                     description: When it is told again, after the user snoozed it; left out when it is not snoozed
@@ -389,6 +414,7 @@ components:
                 message: All 128 tests passed.
                 muted: false
                 reminded: 617686713832827830
+                repeat_until: "2015-02-20T12:32:28Z"
                 snoozed_until: "1993-03-15T19:43:21Z"
                 source: climenole
                 status: open
@@ -421,6 +447,7 @@ components:
                           message: All 128 tests passed.
                           muted: true
                           reminded: 1268773427421564157
+                          repeat_until: "1999-05-11T17:15:54Z"
                           snoozed_until: "1981-05-22T18:37:22Z"
                           source: climenole
                           status: open
@@ -435,6 +462,7 @@ components:
                           message: All 128 tests passed.
                           muted: true
                           reminded: 1268773427421564157
+                          repeat_until: "1999-05-11T17:15:54Z"
                           snoozed_until: "1981-05-22T18:37:22Z"
                           source: climenole
                           status: open
@@ -452,6 +480,7 @@ components:
                       message: All 128 tests passed.
                       muted: true
                       reminded: 1268773427421564157
+                      repeat_until: "1999-05-11T17:15:54Z"
                       snoozed_until: "1981-05-22T18:37:22Z"
                       source: climenole
                       status: open
@@ -466,12 +495,37 @@ components:
                       message: All 128 tests passed.
                       muted: true
                       reminded: 1268773427421564157
+                      repeat_until: "1999-05-11T17:15:54Z"
                       snoozed_until: "1981-05-22T18:37:22Z"
                       source: climenole
                       status: open
                       title: Build finished
             required:
                 - notifications
+        Repeat:
+            type: object
+            properties:
+                every_minutes:
+                    type: integer
+                    description: Minutes between the times it is told
+                    example: 10
+                    format: int64
+                    minimum: 1
+                    maximum: 60
+                for_minutes:
+                    type: integer
+                    description: Minutes after which it is no longer told again; at least every_minutes
+                    example: 60
+                    format: int64
+                    minimum: 1
+                    maximum: 120
+            description: Tell the notification again every every_minutes, until it is acknowledged or for_minutes are over
+            example:
+                every_minutes: 10
+                for_minutes: 60
+            required:
+                - every_minutes
+                - for_minutes
         SendRequestBody:
             type: object
             properties:
@@ -507,6 +561,8 @@ components:
                     example: The tests passed. Ready to commit?
                     minLength: 1
                     maxLength: 1000
+                repeat:
+                    $ref: '#/components/schemas/Repeat'
                 sound:
                     type: string
                     description: 'A sound of the system to play instead of the one of the level: Basso, Blow, Bottle, Frog, Funk, Glass, Hero, Morse, Ping, Pop, Purr, Sosumi, Submarine or Tink'
@@ -543,6 +599,9 @@ components:
                     - sound
                 level: error
                 message: The tests passed. Ready to commit?
+                repeat:
+                    every_minutes: 10
+                    for_minutes: 60
                 sound: Purr
                 source: climenole
                 title: Tests finished

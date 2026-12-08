@@ -69,6 +69,12 @@ flowchart LR
 
 バナーをクリックすると確認済みになり、「5 分後」「15 分後」のボタンでスヌーズすると、その時間のあとにもう一度知らせます。確認済みになった通知（フックや Claude が済みにしたものも）のバナーは消えます。
 
+**確認されるまで知らせ直す**: ユーザーの判断がないと先に進めず、しかも急ぐとき（本番の操作の承認待ちなど）は、Claude が `repeat` を付けて送ります。確認済みになるか期間が過ぎるまで、間隔ごとに知らせ直します。2 回目からは画面の光、3 回目からは読み上げが加わります。間隔は 1〜60 分、期間は最長 120 分で、同時に繰り返せるのは 3 件までです。
+
+```json
+{ "message": "本番のマイグレーションの承認を待っています", "level": "attention", "repeat": { "every_minutes": 10, "for_minutes": 60 } }
+```
+
 `channels`（`notification` / `banner` / `flash` / `sound` / `speech`）と `sound` を渡せば、その通知だけ知らせ方を変えられます。level ごとの既定は[設定](#設定)で変えられます。通知センターが許可されていないときは、通知の代わりにバナーで知らせます。
 
 ## 設定
@@ -156,6 +162,7 @@ Claude Code のイベントで確実に知らせたいときは、`~/.claude/set
 climenole serve                         # アプリなしで待ち受ける（osascript · afplay · say）
 climenole send [-level L] [-title T] [-source S] [-channel C,...] [-sound NAME] MESSAGE
 climenole hook                          # フックの入力（stdin）から知らせる・確認済みにする
+climenole send -repeat-every 10 -repeat-for 60 -level attention MESSAGE   # 確認されるまで 10 分ごとに
 climenole ack ID | -source S            # 通知を確認済みにする（-source でそのセッションの全部）
 climenole snooze ID MINUTES             # 通知を何分後かにもう一度知らせる
 climenole mcp [-add] [-scope user]      # Claude Code への登録コマンド

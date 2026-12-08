@@ -41,7 +41,7 @@ const usage = `climenole: the flapper of Claude
 
 Usage:
   climenole serve [-addr ADDR]           serve without the app: notification center, sound, voice
-  climenole send [flags] MESSAGE         send a notification
+  climenole send [flags] MESSAGE         send a notification (-repeat-every MIN -repeat-for MIN: until acknowledged)
   climenole hook [flags]                 tell the event of a hook of Claude Code, read from stdin
   climenole ack ID | -source SOURCE      acknowledge a notification, or all the open ones of a source
   climenole snooze ID MINUTES            tell a notification again after minutes
@@ -140,6 +140,13 @@ type sendPayload struct {
 	Source   string   `json:"source,omitempty"`
 	Channels []string `json:"channels,omitempty"`
 	Sound    string   `json:"sound,omitempty"`
+	Repeat   *repeat  `json:"repeat,omitempty"`
+}
+
+// repeat is the repeat of a notification.
+type repeat struct {
+	EveryMinutes int `json:"every_minutes"`
+	ForMinutes   int `json:"for_minutes"`
 }
 
 func cmdSend(args []string) error {
@@ -151,8 +158,16 @@ func cmdSend(args []string) error {
 	fs.StringVar(&p.Source, "source", "", "what it is about, such as the name of the project")
 	fs.Var(&channels, "channel", "notification, banner, flash, sound or speech; may be repeated or comma separated")
 	fs.StringVar(&p.Sound, "sound", "", "a sound of the system (Glass, Ping, Basso, ...)")
+	every := fs.Int("repeat-every", 0, "tell it again every this many minutes until it is acknowledged (with -repeat-for)")
+	span := fs.Int("repeat-for", 0, "minutes after which it is no longer told again")
 	if err := fs.Parse(args); err != nil {
 		return err
+	}
+	if (*every == 0) != (*span == 0) {
+		return errors.New("send: give both -repeat-every and -repeat-for")
+	}
+	if *every > 0 {
+		p.Repeat = &repeat{EveryMinutes: *every, ForMinutes: *span}
 	}
 	p.Message = strings.Join(fs.Args(), " ")
 	if p.Message == "" {

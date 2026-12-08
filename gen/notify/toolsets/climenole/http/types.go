@@ -72,6 +72,13 @@ type (
 		// Bottle, Frog, Funk, Glass, Hero, Morse, Ping, Pop, Purr, Sosumi, Submarine
 		// or Tink
 		Sound *string `json:"sound,omitempty"`
+		// Only when you cannot go on without the decision of the user and it is urgent
+		// (such as a production operation that waits for an approval): tell it again
+		// every every_minutes until the user acknowledges it (or answers in the
+		// session), for for_minutes at most. The second time adds a flash of the
+		// screen, the third a voice. At most 3 notifications repeat at a time. Leave
+		// it out otherwise
+		Repeat *RepeatTransport `json:"repeat,omitempty"`
 	}
 	// NotifyResultTransport is the internal JSON transport type for NotifyResult.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -109,8 +116,11 @@ type (
 		// When it is told again, after the user snoozed it; left out when it is not
 		// snoozed
 		SnoozedUntil *string `json:"snoozed_until,omitempty"`
-		// How many times it was told again, after a snooze
+		// How many times it was told again, after a snooze or by repeat
 		Reminded *int `json:"reminded"`
+		// Until when it is told again, every every_minutes of repeat, while it is
+		// open; left out when it does not repeat, or no longer
+		RepeatUntil *string `json:"repeat_until,omitempty"`
 	}
 	// NotificationTransport is the internal JSON transport type for NotificationTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -148,7 +158,20 @@ type (
 		// When it is told again, after the user snoozed it; left out when it is not
 		// snoozed
 		SnoozedUntil *string `json:"snoozed_until,omitempty"`
-		// How many times it was told again, after a snooze
+		// How many times it was told again, after a snooze or by repeat
 		Reminded *int `json:"reminded"`
+		// Until when it is told again, every every_minutes of repeat, while it is
+		// open; left out when it does not repeat, or no longer
+		RepeatUntil *string `json:"repeat_until,omitempty"`
+	}
+	// RepeatTransport is the internal JSON transport type for RepeatTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	RepeatTransport struct {
+		// Minutes between the times it is told
+		EveryMinutes *int `json:"every_minutes"`
+		// Minutes after which it is no longer told again; at least every_minutes
+		ForMinutes *int `json:"for_minutes"`
 	}
 )

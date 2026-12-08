@@ -100,6 +100,11 @@ func ValidateNotifyPayloadTransport(body *NotifyPayloadTransport) (err error) {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.sound", *body.Sound, []any{"Basso", "Blow", "Bottle", "Frog", "Funk", "Glass", "Hero", "Morse", "Ping", "Pop", "Purr", "Sosumi", "Submarine", "Tink"}))
 		}
 	}
+	if body.Repeat != nil {
+		if err2 := ValidateRepeatTransport(body.Repeat); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -153,6 +158,9 @@ func ValidateNotifyResultTransport(body *NotifyResultTransport) (err error) {
 	if body.SnoozedUntil != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.snoozed_until", *body.SnoozedUntil, goa.FormatDateTime))
 	}
+	if body.RepeatUntil != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.repeat_until", *body.RepeatUntil, goa.FormatDateTime))
+	}
 	return
 }
 
@@ -205,6 +213,36 @@ func ValidateNotificationTransport(body *NotificationTransport) (err error) {
 	}
 	if body.SnoozedUntil != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.snoozed_until", *body.SnoozedUntil, goa.FormatDateTime))
+	}
+	if body.RepeatUntil != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.repeat_until", *body.RepeatUntil, goa.FormatDateTime))
+	}
+	return
+}
+
+// ValidateRepeatTransport runs the validations defined on RepeatTransport.
+func ValidateRepeatTransport(body *RepeatTransport) (err error) {
+	if body.EveryMinutes == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("every_minutes", "body"))
+	}
+	if body.ForMinutes == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("for_minutes", "body"))
+	}
+	if body.EveryMinutes != nil {
+		if *body.EveryMinutes < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.every_minutes", *body.EveryMinutes, 1, true))
+		}
+		if *body.EveryMinutes > 60 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.every_minutes", *body.EveryMinutes, 60, false))
+		}
+	}
+	if body.ForMinutes != nil {
+		if *body.ForMinutes < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.for_minutes", *body.ForMinutes, 1, true))
+		}
+		if *body.ForMinutes > 120 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.for_minutes", *body.ForMinutes, 120, false))
+		}
 	}
 	return
 }

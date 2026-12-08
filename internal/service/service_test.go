@@ -251,3 +251,97 @@ func TestRemindWhileMuted(t *testing.T) {
 		t.Errorf("told while muted")
 	}
 }
+
+func TestRepeat(t *testing.T) {
+	ctx := context.Background()
+	s, r, ft, _ := newTestService()
+	now := time.Date(2026, 12, 8, 15, 0, 0, 0, time.UTC)
+	s.now = func() time.Time { return now }
+	// tick fires the last timer after its duration.
+	tick := func() {
+		t.Helper()
+		last := ft.timers[len(ft.timers)-1]
+		now = now.Add(last.d)
+		ft.fire()
+	}
+
+	n, err := s.Send(ctx, &notify.SendPayload{Message: "approve", Level: Warning, Source: ptr("proj"),
+		Repeat: &notify.Repeat{EveryMinutes: 10, ForMinutes: 30}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n.RepeatUntil == nil || *n.RepeatUntil != "2026-12-08T15:30:00Z" || ft.timers[0].d != 10*time.Minute {
+		t.Fatalf("sent: %+v", n)
+	}
+	if !slices.Equal(r.got[0].Channels, []string{Banner, Sound}) {
+		t.Fatalf("first time: %v", r.got[0].Channels)
+	}
+
+	tick() // 15:10
+	if !slices.Equal(r.got[1].Channels, []string{Banner, Sound, Flash}) {
+		t.Errorf("second time: %v", r.got[1].Channels)
+	}
+	tick() // 15:20
+	if !slices.Equal(r.got[2].Channels, []string{Banner, Sound, Flash, Speech}) {
+		t.Errorf("third time: %v", r.got[2].Channels)
+	}
+	tick() // 15:30: the last one, at until
+	if len(r.got) != 4 {
+		t.Fatalf("told %d times, want 4", len(r.got))
+	}
+	l, _ := s.List(ctx, &notify.ListPayload{Limit: 1})
+	if got := l.Notifications[0]; got.RepeatUntil != nil || got.Reminded != 3 || got.Status != Open {
+		t.Errorf("after the repeat: %+v", got)
+	}
+	timers := len(ft.timers)
+	tick() // the last timer again: nothing is set after until
+	if len(ft.timers) != timers || len(r.got) != 4 {
+		t.Errorf("told after until")
+	}
+}
+
+func TestRepeatStopsOnAck(t *testing.T) {
+	ctx := context.Background()
+	s, r, ft, _ := newTestService()
+	n, _ := s.Send(ctx, &notify.SendPayload{Message: "m", Level: Attention, Source: ptr("proj"),
+		Repeat: &notify.Repeat{EveryMinutes: 1, ForMinutes: 60}})
+	s.Ack(ctx, &notify.AckPayload{Source: ptr("proj")})
+	ft.fire()
+	if len(r.got) != 1 {
+		t.Errorf("told after it was acknowledged")
+	}
+	l, _ := s.List(ctx, &notify.ListPayload{Limit: 1})
+	if l.Notifications[0].RepeatUntil != nil || l.Notifications[0].ID != n.ID {
+		t.Errorf("repeat_until kept after ack: %+v", l.Notifications[0])
+	}
+}
+
+func TestRepeatLimits(t *testing.T) {
+	ctx := context.Background()
+	s, _, _, _ := newTestService()
+	if _, err := s.Send(ctx, &notify.SendPayload{Message: "m", Level: Attention,
+		Repeat: &notify.Repeat{EveryMinutes: 10, ForMinutes: 5}}); err == nil {
+		t.Error("for shorter than every")
+	}
+	for i := 0; i < MaxRepeats; i++ {
+		if _, err := s.Send(ctx, &notify.SendPayload{Message: string(rune('a' + i)), Level: Attention,
+			Repeat: &notify.Repeat{EveryMinutes: 1, ForMinutes: 10}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, err := s.Send(ctx, &notify.SendPayload{Message: "one too many", Level: Attention,
+		Repeat: &notify.Repeat{EveryMinutes: 1, ForMinutes: 10}})
+	if err == nil {
+		t.Fatal("more than MaxRepeats repeat")
+	}
+	// Without repeat, it is sent.
+	if _, err := s.Send(ctx, &notify.SendPayload{Message: "plain", Level: Info}); err != nil {
+		t.Error(err)
+	}
+	// One acknowledged makes room.
+	s.Ack(ctx, &notify.AckPayload{ID: ptr(int64(1))})
+	if _, err := s.Send(ctx, &notify.SendPayload{Message: "now", Level: Attention,
+		Repeat: &notify.Repeat{EveryMinutes: 1, ForMinutes: 10}}); err != nil {
+		t.Error(err)
+	}
+}

@@ -36,6 +36,9 @@ const (
 // MaxHistory is how many notifications the history keeps.
 const MaxHistory = 200
 
+// MaxRepeats is how many notifications may repeat at a time.
+const MaxRepeats = 3
+
 // dedupWindow is how long a notification with the same source, title and
 // message as the one before is not told again: a hook and the notify tool
 // may tell the same thing at once.
@@ -113,6 +116,15 @@ type entry struct {
 	notice Notice
 	wire   *notify.Notification
 	timer  Timer
+	// every and until are the repeat of the notification: it is told again
+	// every every while it is open, until until. Zero for none.
+	every time.Duration
+	until time.Time
+}
+
+// repeating tells whether e is told again by its repeat at t.
+func (e *entry) repeating(t time.Time) bool {
+	return e.every > 0 && e.wire.Status == Open && !t.After(e.until)
 }
 
 var _ notify.Service = (*Service)(nil)
@@ -173,6 +185,24 @@ func (s *Service) Watch(f func(*notify.Notification)) {
 // Send tells the user the notification of p.
 func (s *Service) Send(ctx context.Context, p *notify.SendPayload) (*notify.Notification, error) {
 	n := s.noticeOf(p)
+	var every, span time.Duration
+	if r := p.Repeat; r != nil {
+		every, span = time.Duration(r.EveryMinutes)*time.Minute, time.Duration(r.ForMinutes)*time.Minute
+		if span < every {
+			return nil, notify.MakeBadRequest(fmt.Errorf("repeat: for_minutes (%d) is shorter than every_minutes (%d)", r.ForMinutes, r.EveryMinutes))
+		}
+		s.mu.Lock()
+		active := 0
+		for _, e := range s.history {
+			if e.repeating(n.At) {
+				active++
+			}
+		}
+		s.mu.Unlock()
+		if active >= MaxRepeats {
+			return nil, notify.MakeBadRequest(fmt.Errorf("repeat: %d notifications repeat already, the most at a time; acknowledge one first", active))
+		}
+	}
 
 	s.mu.Lock()
 	muted := s.muted
@@ -206,7 +236,15 @@ func (s *Service) Send(ctx context.Context, p *notify.SendPayload) (*notify.Noti
 	}
 
 	s.mu.Lock()
-	s.history = append(s.history, &entry{notice: n, wire: res})
+	e := &entry{notice: n, wire: res}
+	if every > 0 {
+		e.every, e.until = every, n.At.Add(span)
+		until := e.until.Format(time.RFC3339)
+		res.RepeatUntil = &until
+		id := n.ID
+		e.timer = s.after(every, func() { s.remind(id) })
+	}
+	s.history = append(s.history, e)
 	if over := len(s.history) - MaxHistory; over > 0 {
 		for _, e := range s.history[:over] {
 			if e.timer != nil {
@@ -282,6 +320,7 @@ func (s *Service) ackLocked(e *entry) *notify.Notification {
 	}
 	e.wire.Status = Acknowledged
 	e.wire.SnoozedUntil = nil
+	e.wire.RepeatUntil = nil
 	return clone(e.wire)
 }
 
@@ -310,12 +349,14 @@ func (s *Service) Snooze(_ context.Context, p *notify.SnoozePayload) (*notify.No
 	return clone(out), nil
 }
 
-// remind tells the notification of id again, when its snooze is over,
-// unless it was acknowledged meanwhile.
+// remind tells the notification of id again, when its snooze is over or
+// its repeat comes, unless it was acknowledged meanwhile; then it sets the
+// timer of the next time of its repeat, if any.
 func (s *Service) remind(id int64) {
 	s.mu.Lock()
 	e := s.find(id)
-	if e == nil || e.wire.Status != Open || e.wire.SnoozedUntil == nil {
+	now := s.now()
+	if e == nil || e.wire.Status != Open || (e.wire.SnoozedUntil == nil && !e.repeating(now)) {
 		s.mu.Unlock()
 		return
 	}
@@ -323,6 +364,15 @@ func (s *Service) remind(id int64) {
 	e.wire.SnoozedUntil = nil
 	e.wire.Reminded++
 	n, muted := e.notice, s.muted
+	if e.every > 0 {
+		n = escalate(n, e.wire.Reminded)
+	}
+	switch {
+	case e.repeating(now.Add(e.every)):
+		e.timer = s.after(e.every, func() { s.remind(id) })
+	case e.every > 0:
+		e.wire.RepeatUntil = nil // over
+	}
 	s.mu.Unlock()
 	if !muted {
 		s.presenter.Present(context.Background(), n)
@@ -331,6 +381,20 @@ func (s *Service) remind(id int64) {
 	out := clone(e.wire)
 	s.mu.Unlock()
 	s.changed(out)
+}
+
+// escalate makes n stronger the more times it was told again by its
+// repeat: a flash of the screen from the second time, a voice from the
+// third.
+func escalate(n Notice, reminded int) Notice {
+	n.Channels = slices.Clone(n.Channels)
+	if reminded >= 1 && !slices.Contains(n.Channels, Flash) {
+		n.Channels = append(n.Channels, Flash)
+	}
+	if reminded >= 2 && !slices.Contains(n.Channels, Speech) {
+		n.Channels = append(n.Channels, Speech)
+	}
+	return n
 }
 
 // clone is a copy of n that the caller may keep.
@@ -344,6 +408,10 @@ func clone(n *notify.Notification) *notify.Notification {
 	if n.SnoozedUntil != nil {
 		u := *n.SnoozedUntil
 		c.SnoozedUntil = &u
+	}
+	if n.RepeatUntil != nil {
+		u := *n.RepeatUntil
+		c.RepeatUntil = &u
 	}
 	return &c
 }

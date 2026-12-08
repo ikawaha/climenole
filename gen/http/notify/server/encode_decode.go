@@ -61,6 +61,35 @@ func DecodeSendRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.De
 	}
 }
 
+// EncodeSendError returns an encoder for errors returned by the send notify
+// endpoint.
+func EncodeSendError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "bad_request":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewSendBadRequestResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusBadRequest)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
 // EncodeAckResponse returns an encoder for responses returned by the notify
 // ack endpoint.
 func EncodeAckResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
@@ -281,6 +310,17 @@ func DecodeListRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.De
 	}
 }
 
+// unmarshalRepeatRequestBodyToNotifyRepeat builds a value of type
+// *notify.Repeat from a value of type *RepeatRequestBody.
+func unmarshalRepeatRequestBodyToNotifyRepeat(v *RepeatRequestBody) *notify.Repeat {
+	res := &notify.Repeat{
+		EveryMinutes: *v.EveryMinutes,
+		ForMinutes:   *v.ForMinutes,
+	}
+
+	return res
+}
+
 // marshalNotifyNotificationToNotificationResponseBody builds a value of type
 // *NotificationResponseBody from a value of type *notify.Notification.
 func marshalNotifyNotificationToNotificationResponseBody(v *notify.Notification) *NotificationResponseBody {
@@ -295,6 +335,7 @@ func marshalNotifyNotificationToNotificationResponseBody(v *notify.Notification)
 		Status:       v.Status,
 		SnoozedUntil: v.SnoozedUntil,
 		Reminded:     v.Reminded,
+		RepeatUntil:  v.RepeatUntil,
 	}
 	if v.Channels != nil {
 		res.Channels = make([]string, len(v.Channels))

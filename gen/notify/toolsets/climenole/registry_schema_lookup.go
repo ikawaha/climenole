@@ -22,7 +22,7 @@ func ToolSchema(name tools.Ident) (*genregistry.ToolSchema, bool) {
 	case "climenole.list_notifications":
 		return declarations.schema14(), true
 	case "climenole.notify":
-		return declarations.schema37(), true
+		return declarations.schema38(), true
 	default:
 		return nil, false
 	}

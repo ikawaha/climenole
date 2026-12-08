@@ -41,6 +41,13 @@ type SendRequestBody struct {
 	// Bottle, Frog, Funk, Glass, Hero, Morse, Ping, Pop, Purr, Sosumi, Submarine
 	// or Tink
 	Sound *string `form:"sound,omitempty" json:"sound,omitempty" xml:"sound,omitempty"`
+	// Only when you cannot go on without the decision of the user and it is urgent
+	// (such as a production operation that waits for an approval): tell it again
+	// every every_minutes until the user acknowledges it (or answers in the
+	// session), for for_minutes at most. The second time adds a flash of the
+	// screen, the third a voice. At most 3 notifications repeat at a time. Leave
+	// it out otherwise
+	Repeat *RepeatRequestBody `form:"repeat,omitempty" json:"repeat,omitempty" xml:"repeat,omitempty"`
 }
 
 // AckRequestBody is the type of the "notify" service "ack" endpoint HTTP
@@ -93,8 +100,11 @@ type SendResponseBody struct {
 	// When it is told again, after the user snoozed it; left out when it is not
 	// snoozed
 	SnoozedUntil *string `form:"snoozed_until,omitempty" json:"snoozed_until,omitempty" xml:"snoozed_until,omitempty"`
-	// How many times it was told again, after a snooze
+	// How many times it was told again, after a snooze or by repeat
 	Reminded *int `form:"reminded,omitempty" json:"reminded,omitempty" xml:"reminded,omitempty"`
+	// Until when it is told again, every every_minutes of repeat, while it is
+	// open; left out when it does not repeat, or no longer
+	RepeatUntil *string `form:"repeat_until,omitempty" json:"repeat_until,omitempty" xml:"repeat_until,omitempty"`
 }
 
 // AckResponseBody is the type of the "notify" service "ack" endpoint HTTP
@@ -138,14 +148,35 @@ type SnoozeResponseBody struct {
 	// When it is told again, after the user snoozed it; left out when it is not
 	// snoozed
 	SnoozedUntil *string `form:"snoozed_until,omitempty" json:"snoozed_until,omitempty" xml:"snoozed_until,omitempty"`
-	// How many times it was told again, after a snooze
+	// How many times it was told again, after a snooze or by repeat
 	Reminded *int `form:"reminded,omitempty" json:"reminded,omitempty" xml:"reminded,omitempty"`
+	// Until when it is told again, every every_minutes of repeat, while it is
+	// open; left out when it does not repeat, or no longer
+	RepeatUntil *string `form:"repeat_until,omitempty" json:"repeat_until,omitempty" xml:"repeat_until,omitempty"`
 }
 
 // ListResponseBody is the type of the "notify" service "list" endpoint HTTP
 // response body.
 type ListResponseBody struct {
 	Notifications []*NotificationResponseBody `form:"notifications,omitempty" json:"notifications,omitempty" xml:"notifications,omitempty"`
+}
+
+// SendBadRequestResponseBody is the type of the "notify" service "send"
+// endpoint HTTP response body for the "bad_request" error.
+type SendBadRequestResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
 }
 
 // AckNotFoundResponseBody is the type of the "notify" service "ack" endpoint
@@ -235,8 +266,19 @@ type NotificationResponseBody struct {
 	// When it is told again, after the user snoozed it; left out when it is not
 	// snoozed
 	SnoozedUntil *string `form:"snoozed_until,omitempty" json:"snoozed_until,omitempty" xml:"snoozed_until,omitempty"`
-	// How many times it was told again, after a snooze
+	// How many times it was told again, after a snooze or by repeat
 	Reminded *int `form:"reminded,omitempty" json:"reminded,omitempty" xml:"reminded,omitempty"`
+	// Until when it is told again, every every_minutes of repeat, while it is
+	// open; left out when it does not repeat, or no longer
+	RepeatUntil *string `form:"repeat_until,omitempty" json:"repeat_until,omitempty" xml:"repeat_until,omitempty"`
+}
+
+// RepeatRequestBody is used to define fields on request body types.
+type RepeatRequestBody struct {
+	// Minutes between the times it is told
+	EveryMinutes int `form:"every_minutes" json:"every_minutes" xml:"every_minutes"`
+	// Minutes after which it is no longer told again; at least every_minutes
+	ForMinutes int `form:"for_minutes" json:"for_minutes" xml:"for_minutes"`
 }
 
 // NewSendRequestBody builds the HTTP request body from the payload of the
@@ -260,6 +302,9 @@ func NewSendRequestBody(p *notify.SendPayload) *SendRequestBody {
 		for i, val := range p.Channels {
 			body.Channels[i] = val
 		}
+	}
+	if p.Repeat != nil {
+		body.Repeat = marshalNotifyRepeatToRepeatRequestBody(p.Repeat)
 	}
 	return body
 }
@@ -297,10 +342,25 @@ func NewSendNotificationOK(body *SendResponseBody) *notify.Notification {
 		Status:       *body.Status,
 		SnoozedUntil: body.SnoozedUntil,
 		Reminded:     *body.Reminded,
+		RepeatUntil:  body.RepeatUntil,
 	}
 	v.Channels = make([]string, len(body.Channels))
 	for i, val := range body.Channels {
 		v.Channels[i] = val
+	}
+
+	return v
+}
+
+// NewSendBadRequest builds a notify service send endpoint bad_request error.
+func NewSendBadRequest(body *SendBadRequestResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
 	}
 
 	return v
@@ -360,6 +420,7 @@ func NewSnoozeNotificationOK(body *SnoozeResponseBody) *notify.Notification {
 		Status:       *body.Status,
 		SnoozedUntil: body.SnoozedUntil,
 		Reminded:     *body.Reminded,
+		RepeatUntil:  body.RepeatUntil,
 	}
 	v.Channels = make([]string, len(body.Channels))
 	for i, val := range body.Channels {
@@ -449,6 +510,9 @@ func ValidateSendResponseBody(body *SendResponseBody) (err error) {
 	if body.SnoozedUntil != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.snoozed_until", *body.SnoozedUntil, goa.FormatDateTime))
 	}
+	if body.RepeatUntil != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.repeat_until", *body.RepeatUntil, goa.FormatDateTime))
+	}
 	return
 }
 
@@ -510,6 +574,9 @@ func ValidateSnoozeResponseBody(body *SnoozeResponseBody) (err error) {
 	if body.SnoozedUntil != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.snoozed_until", *body.SnoozedUntil, goa.FormatDateTime))
 	}
+	if body.RepeatUntil != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.repeat_until", *body.RepeatUntil, goa.FormatDateTime))
+	}
 	return
 }
 
@@ -524,6 +591,30 @@ func ValidateListResponseBody(body *ListResponseBody) (err error) {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
+	}
+	return
+}
+
+// ValidateSendBadRequestResponseBody runs the validations defined on
+// SendBadRequestResponseBody
+func ValidateSendBadRequestResponseBody(body *SendBadRequestResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
 	}
 	return
 }
@@ -650,6 +741,9 @@ func ValidateNotificationResponseBody(body *NotificationResponseBody) (err error
 	if body.SnoozedUntil != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.snoozed_until", *body.SnoozedUntil, goa.FormatDateTime))
 	}
+	if body.RepeatUntil != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.repeat_until", *body.RepeatUntil, goa.FormatDateTime))
+	}
 	return
 }
 
@@ -703,6 +797,44 @@ func validateNotificationResponseBody(body *NotificationResponseBody, path strin
 	}
 	if body.SnoozedUntil != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat(path+".snoozed_until", *body.SnoozedUntil, goa.FormatDateTime))
+	}
+	if body.RepeatUntil != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat(path+".repeat_until", *body.RepeatUntil, goa.FormatDateTime))
+	}
+	return
+}
+
+// ValidateRepeatRequestBody runs the validations defined on Repeat
+func ValidateRepeatRequestBody(body *RepeatRequestBody) (err error) {
+	if body.EveryMinutes < 1 {
+		err = goa.MergeErrors(err, goa.InvalidRangeError("body.every_minutes", body.EveryMinutes, 1, true))
+	}
+	if body.EveryMinutes > 60 {
+		err = goa.MergeErrors(err, goa.InvalidRangeError("body.every_minutes", body.EveryMinutes, 60, false))
+	}
+	if body.ForMinutes < 1 {
+		err = goa.MergeErrors(err, goa.InvalidRangeError("body.for_minutes", body.ForMinutes, 1, true))
+	}
+	if body.ForMinutes > 120 {
+		err = goa.MergeErrors(err, goa.InvalidRangeError("body.for_minutes", body.ForMinutes, 120, false))
+	}
+	return
+}
+
+// validateRepeatRequestBody checks Repeat and reports errors using the path
+// supplied by its caller
+func validateRepeatRequestBody(body *RepeatRequestBody, path string) (err error) {
+	if body.EveryMinutes < 1 {
+		err = goa.MergeErrors(err, goa.InvalidRangeError(path+".every_minutes", body.EveryMinutes, 1, true))
+	}
+	if body.EveryMinutes > 60 {
+		err = goa.MergeErrors(err, goa.InvalidRangeError(path+".every_minutes", body.EveryMinutes, 60, false))
+	}
+	if body.ForMinutes < 1 {
+		err = goa.MergeErrors(err, goa.InvalidRangeError(path+".for_minutes", body.ForMinutes, 1, true))
+	}
+	if body.ForMinutes > 120 {
+		err = goa.MergeErrors(err, goa.InvalidRangeError(path+".for_minutes", body.ForMinutes, 120, false))
 	}
 	return
 }

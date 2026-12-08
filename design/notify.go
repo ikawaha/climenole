@@ -20,6 +20,8 @@ const (
 	sourceDesc   = "What the notification is about, shown with the title: the name of the directory of the project (the last element of the working directory), so that the user knows which session it came from. When the user answers in that session, the hooks of Claude Code acknowledge the open notifications of the same source"
 )
 
+const repeatDesc = "Only when you cannot go on without the decision of the user and it is urgent (such as a production operation that waits for an approval): tell it again every every_minutes until the user acknowledges it (or answers in the session), for for_minutes at most. The second time adds a flash of the screen, the third a voice. At most 3 notifications repeat at a time. Leave it out otherwise"
+
 var levelDSL = func() {
 	Enum("info", "success", "warning", "error", "attention")
 }
@@ -52,7 +54,25 @@ var NotificationType = Type("Notification", func() {
 	Attribute("snoozed_until", String, "When it is told again, after the user snoozed it; left out when it is not snoozed", func() {
 		Format(FormatDateTime)
 	})
-	RequiredAttribute("reminded", Int, "How many times it was told again, after a snooze")
+	RequiredAttribute("reminded", Int, "How many times it was told again, after a snooze or by repeat")
+	Attribute("repeat_until", String, "Until when it is told again, every every_minutes of repeat, while it is open; left out when it does not repeat, or no longer", func() {
+		Format(FormatDateTime)
+	})
+})
+
+// Repeat is how a notification is told again until it is acknowledged.
+var Repeat = Type("Repeat", func() {
+	Description("Tell the notification again every every_minutes, until it is acknowledged or for_minutes are over")
+	RequiredAttribute("every_minutes", Int, "Minutes between the times it is told", func() {
+		Minimum(1)
+		Maximum(60)
+		Example(10)
+	})
+	RequiredAttribute("for_minutes", Int, "Minutes after which it is no longer told again; at least every_minutes", func() {
+		Minimum(1)
+		Maximum(120)
+		Example(60)
+	})
 })
 
 var NotificationList = Type("NotificationList", func() {
@@ -63,6 +83,7 @@ var NotificationList = Type("NotificationList", func() {
 const mcpInstructions = `climenole is the flapper of the user: it taps the user on the shoulder on this Mac, with a notification, a banner, a flash of the screen, a sound or a voice, so that the user can do other things while you work.
 Call notify when the user would want to come back to this session: a long task (a build, tests, a migration, a long investigation) is finished or failed, or you wait for the user (a question, a choice, a permission, a review). Use level attention when you wait for the user, error when a task failed, success when it is done, and info for the rest.
 Do not notify for each step, nor when the user is clearly watching the conversation and answers at once: one notification at the end of a task, or when you start to wait, is enough. Keep the message short (one sentence that tells what happened and what is wanted), and give source (the name of the directory of the project) so that the user knows which session it came from.
+Use repeat only when you cannot go on without the decision of the user and it is urgent; never for a finished task.
 When you no longer wait for what a notification asked (the user answered in another way, or the task went on without it), acknowledge it with acknowledge_notification and its id, so that it is not told again. When the user answers in the session, the hooks of Claude Code acknowledge it.`
 
 var _ = Service("notify", func() {
@@ -95,10 +116,13 @@ var _ = Service("notify", func() {
 			})
 			Attribute("channels", ArrayOf(String, channelDSL), channelsDesc)
 			Attribute("sound", String, soundDesc, soundDSL)
+			Attribute("repeat", Repeat, repeatDesc)
 		})
 		Result(NotificationType)
+		Error("bad_request", ErrorResult, "repeat is not valid: for_minutes shorter than every_minutes, or too many notifications repeat already")
 		HTTP(func() {
 			POST("/api/notifications")
+			Response("bad_request", StatusBadRequest)
 		})
 		Tool("notify", "Tap the user on the shoulder: tell the user that a long task finished or failed, or that you wait for an answer, with a notification, a banner, a flash of the screen, a sound or a voice. Use it once at the end of a task or when you start to wait, not for each step", func() {
 			ReadOnlyHint(false)

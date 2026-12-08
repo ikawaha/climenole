@@ -262,7 +262,12 @@ var listNotificationsResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("notifications"), tools.DynamicField{}, tools.FixedField("reminded")},
 		JSONType:    "integer",
-		Description: "How many times it was told again, after a snooze",
+		Description: "How many times it was told again, after a snooze or by repeat",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("notifications"), tools.DynamicField{}, tools.FixedField("repeat_until")},
+		JSONType:    "string",
+		Description: "Until when it is told again, every every_minutes of repeat, while it is open; left out when it does not repeat, or no longer",
 	},
 }
 var notifyPayloadFields = []tools.FieldMetadata{
@@ -303,6 +308,21 @@ var notifyPayloadFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("sound")},
 		JSONType:    "string",
 		Description: "A sound of the system to play instead of the one of the level: Basso, Blow, Bottle, Frog, Funk, Glass, Hero, Morse, Ping, Pop, Purr, Sosumi, Submarine or Tink",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("repeat")},
+		JSONType:    "object",
+		Description: "Only when you cannot go on without the decision of the user and it is urgent (such as a production operation that waits for an approval): tell it again every every_minutes until the user acknowledges it (or answers in the session), for for_minutes at most. The second time adds a flash of the screen, the third a voice. At most 3 notifications repeat at a time. Leave it out otherwise",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("repeat"), tools.FixedField("every_minutes")},
+		JSONType:    "integer",
+		Description: "Minutes between the times it is told",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("repeat"), tools.FixedField("for_minutes")},
+		JSONType:    "integer",
+		Description: "Minutes after which it is no longer told again; at least every_minutes",
 	},
 }
 var notifyResultFields = []tools.FieldMetadata{
@@ -368,7 +388,12 @@ var notifyResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("reminded")},
 		JSONType:    "integer",
-		Description: "How many times it was told again, after a snooze",
+		Description: "How many times it was told again, after a snooze or by repeat",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("repeat_until")},
+		JSONType:    "string",
+		Description: "Until when it is told again, every every_minutes of repeat, while it is open; left out when it does not repeat, or no longer",
 	},
 }
 
@@ -895,6 +920,9 @@ func MarshalNotifyPayload(v *NotifyPayload) ([]byte, error) {
 			out.Channels[i] = val
 		}
 	}
+	if in.Repeat != nil {
+		out.Repeat = encodeRepeatToRepeatTransport(in.Repeat)
+	}
 	return json.Marshal(out)
 }
 
@@ -936,6 +964,9 @@ func UnmarshalNotifyPayload(data []byte) (*NotifyPayload, error) {
 			out.Channels[i] = val
 		}
 	}
+	if in.Repeat != nil {
+		out.Repeat = decodeRepeatTransportToRepeat(in.Repeat)
+	}
 	return out, nil
 }
 
@@ -958,6 +989,7 @@ func MarshalNotifyResult(v *NotifyResult) ([]byte, error) {
 		Status:       &in.Status,
 		SnoozedUntil: in.SnoozedUntil,
 		Reminded:     &in.Reminded,
+		RepeatUntil:  in.RepeatUntil,
 	}
 	out.Channels = make([]string, len(in.Channels))
 	for i, val := range in.Channels {
@@ -997,6 +1029,7 @@ func UnmarshalNotifyResult(data []byte) (*NotifyResult, error) {
 		Status:       *in.Status,
 		SnoozedUntil: in.SnoozedUntil,
 		Reminded:     *in.Reminded,
+		RepeatUntil:  in.RepeatUntil,
 	}
 	out.Channels = make([]string, len(in.Channels))
 	for i, val := range in.Channels {
@@ -1228,6 +1261,13 @@ func validateNotifyPayloadJSONValue(path string, value any, description string) 
 			); err != nil {
 				return err
 			}
+		case "repeat":
+			if err := validateNotifyPayloadRepeatTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Only when you cannot go on without the decision of the user and it is urgent (such as a production operation that waits for an approval): tell it again every every_minutes until the user acknowledges it (or answers in the session), for for_minutes at most. The second time adds a flash of the screen, the third a voice. At most 3 notifications repeat at a time. Leave it out otherwise",
+			); err != nil {
+				return err
+			}
 		case "sound":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -1254,6 +1294,7 @@ func validateNotifyPayloadJSONValue(path string, value any, description string) 
 				"channels",
 				"level",
 				"message",
+				"repeat",
 				"sound",
 				"source",
 				"title",
@@ -1299,6 +1340,69 @@ func validateStringJSONValue(path string, value any, description string) error {
 	_, ok := value.(string)
 	if !ok {
 		return invalidGeneratedFieldTypeError(field, "string", decodedJSONType(value), description)
+	}
+	return nil
+}
+
+// validateNotifyPayloadRepeatTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateNotifyPayloadRepeatTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "every_minutes":
+			if err := validateIntJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Minutes between the times it is told",
+			); err != nil {
+				return err
+			}
+		case "for_minutes":
+			if err := validateIntJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Minutes after which it is no longer told again; at least every_minutes",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"every_minutes",
+				"for_minutes",
+			})
+		}
+	}
+	return nil
+}
+
+// validateIntJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateIntJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "integer", "null", description)
+	}
+	typed, ok := value.(json.Number)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "integer", decodedJSONType(value), description)
+	}
+	if _, err := strconv.ParseInt(typed.String(), 10, strconv.IntSize); err != nil {
+		return invalidGeneratedFieldTypeError(field, "integer", "number", description)
 	}
 	return nil
 }
@@ -1368,7 +1472,14 @@ func validateNotifyResultJSONValue(path string, value any, description string) e
 		case "reminded":
 			if err := validateIntJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "How many times it was told again, after a snooze",
+				typed[key], "How many times it was told again, after a snooze or by repeat",
+			); err != nil {
+				return err
+			}
+		case "repeat_until":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Until when it is told again, every every_minutes of repeat, while it is open; left out when it does not repeat, or no longer",
 			); err != nil {
 				return err
 			}
@@ -1409,6 +1520,7 @@ func validateNotifyResultJSONValue(path string, value any, description string) e
 				"message",
 				"muted",
 				"reminded",
+				"repeat_until",
 				"snoozed_until",
 				"source",
 				"status",
@@ -1450,25 +1562,6 @@ func validateBooleanJSONValue(path string, value any, description string) error 
 	_, ok := value.(bool)
 	if !ok {
 		return invalidGeneratedFieldTypeError(field, "boolean", decodedJSONType(value), description)
-	}
-	return nil
-}
-
-// validateIntJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateIntJSONValue(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "integer", "null", description)
-	}
-	typed, ok := value.(json.Number)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "integer", decodedJSONType(value), description)
-	}
-	if _, err := strconv.ParseInt(typed.String(), 10, strconv.IntSize); err != nil {
-		return invalidGeneratedFieldTypeError(field, "integer", "number", description)
 	}
 	return nil
 }
@@ -1788,6 +1881,7 @@ func decodeNotificationTransportToNotification(v *toolhttp.NotificationTransport
 		Status:       *v.Status,
 		SnoozedUntil: v.SnoozedUntil,
 		Reminded:     *v.Reminded,
+		RepeatUntil:  v.RepeatUntil,
 	}
 	res.Channels = make([]string, len(v.Channels))
 	for i, val := range v.Channels {
@@ -1808,10 +1902,27 @@ func encodeNotificationToNotificationTransport(v *Notification) *toolhttp.Notifi
 		Status:       &v.Status,
 		SnoozedUntil: v.SnoozedUntil,
 		Reminded:     &v.Reminded,
+		RepeatUntil:  v.RepeatUntil,
 	}
 	res.Channels = make([]string, len(v.Channels))
 	for i, val := range v.Channels {
 		res.Channels[i] = val
+	}
+
+	return res
+}
+func decodeRepeatTransportToRepeat(v *toolhttp.RepeatTransport) *Repeat {
+	res := &Repeat{
+		EveryMinutes: *v.EveryMinutes,
+		ForMinutes:   *v.ForMinutes,
+	}
+
+	return res
+}
+func encodeRepeatToRepeatTransport(v *Repeat) *toolhttp.RepeatTransport {
+	res := &toolhttp.RepeatTransport{
+		EveryMinutes: &v.EveryMinutes,
+		ForMinutes:   &v.ForMinutes,
 	}
 
 	return res

@@ -155,8 +155,11 @@ type ListResultNotificationTransport struct {
 	// When it is told again, after the user snoozed it; left out when it is not
 	// snoozed
 	SnoozedUntil *string `json:"snoozed_until,omitempty"`
-	// How many times it was told again, after a snooze
+	// How many times it was told again, after a snooze or by repeat
 	Reminded *int `json:"reminded"`
+	// Until when it is told again, every every_minutes of repeat, while it is
+	// open; left out when it does not repeat, or no longer
+	RepeatUntil *string `json:"repeat_until,omitempty"`
 }
 
 // ValidateListResultNotificationTransport checks decoded JSON before it becomes a service value.
@@ -212,6 +215,9 @@ func ValidateListResultNotificationTransport(value *ListResultNotificationTransp
 	if value.SnoozedUntil != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.snoozed_until", *value.SnoozedUntil, goa.FormatDateTime))
 	}
+	if value.RepeatUntil != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.repeat_until", *value.RepeatUntil, goa.FormatDateTime))
+	}
 	return err
 }
 
@@ -233,6 +239,64 @@ func ValidateListResultTransport(value *ListResultTransport) (err error) {
 			if err2 := ValidateListResultNotificationTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	return err
+}
+
+// SendPayloadIntTransport stores JSON fields until they have been validated.
+type SendPayloadIntTransport int
+
+// UnmarshalJSON reads an exact whole JSON number and stores it within this type's
+// declared range. Decimal and exponent spellings do not change its value.
+func (value *SendPayloadIntTransport) UnmarshalJSON(data []byte) error {
+	number, err := rawjson.DecodeInteger[int](data)
+	if err != nil {
+		return fmt.Errorf("decode SendPayloadIntTransport integer: %w", err)
+	}
+	*value = SendPayloadIntTransport(number)
+	return nil
+}
+
+// ValidateSendPayloadIntTransport checks decoded JSON before it becomes a service value.
+func ValidateSendPayloadIntTransport(value SendPayloadIntTransport) (err error) {
+
+	return err
+}
+
+// SendPayloadRepeatTransport stores JSON fields until they have been validated.
+type SendPayloadRepeatTransport struct {
+	// Minutes between the times it is told
+	EveryMinutes *SendPayloadIntTransport `json:"every_minutes"`
+	// Minutes after which it is no longer told again; at least every_minutes
+	ForMinutes *SendPayloadIntTransport `json:"for_minutes"`
+}
+
+// ValidateSendPayloadRepeatTransport checks decoded JSON before it becomes a service value.
+func ValidateSendPayloadRepeatTransport(value *SendPayloadRepeatTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.EveryMinutes == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("every_minutes", "body"))
+	}
+	if value.ForMinutes == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("for_minutes", "body"))
+	}
+	if value.EveryMinutes != nil {
+		if int(*value.EveryMinutes) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.every_minutes", int(*value.EveryMinutes), 1, true))
+		}
+		if int(*value.EveryMinutes) > 60 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.every_minutes", int(*value.EveryMinutes), 60, false))
+		}
+	}
+	if value.ForMinutes != nil {
+		if int(*value.ForMinutes) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.for_minutes", int(*value.ForMinutes), 1, true))
+		}
+		if int(*value.ForMinutes) > 120 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.for_minutes", int(*value.ForMinutes), 120, false))
 		}
 	}
 	return err
@@ -266,6 +330,13 @@ type SendPayloadTransport struct {
 	// Bottle, Frog, Funk, Glass, Hero, Morse, Ping, Pop, Purr, Sosumi, Submarine
 	// or Tink
 	Sound *string `json:"sound,omitempty"`
+	// Only when you cannot go on without the decision of the user and it is urgent
+	// (such as a production operation that waits for an approval): tell it again
+	// every every_minutes until the user acknowledges it (or answers in the
+	// session), for for_minutes at most. The second time adds a flash of the
+	// screen, the third a voice. At most 3 notifications repeat at a time. Leave
+	// it out otherwise
+	Repeat *SendPayloadRepeatTransport `json:"repeat,omitempty"`
 }
 
 // ValidateSendPayloadTransport checks decoded JSON before it becomes a service value.
@@ -309,6 +380,11 @@ func ValidateSendPayloadTransport(value *SendPayloadTransport) (err error) {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.sound", *value.Sound, []any{"Basso", "Blow", "Bottle", "Frog", "Funk", "Glass", "Hero", "Morse", "Ping", "Pop", "Purr", "Sosumi", "Submarine", "Tink"}))
 		}
 	}
+	if value.Repeat != nil {
+		if err2 := ValidateSendPayloadRepeatTransport(value.Repeat); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return err
 }
 
@@ -345,8 +421,11 @@ type SendResultTransport struct {
 	// When it is told again, after the user snoozed it; left out when it is not
 	// snoozed
 	SnoozedUntil *string `json:"snoozed_until,omitempty"`
-	// How many times it was told again, after a snooze
+	// How many times it was told again, after a snooze or by repeat
 	Reminded *int `json:"reminded"`
+	// Until when it is told again, every every_minutes of repeat, while it is
+	// open; left out when it does not repeat, or no longer
+	RepeatUntil *string `json:"repeat_until,omitempty"`
 }
 
 // ValidateSendResultTransport checks decoded JSON before it becomes a service value.
@@ -401,6 +480,9 @@ func ValidateSendResultTransport(value *SendResultTransport) (err error) {
 	}
 	if value.SnoozedUntil != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.snoozed_until", *value.SnoozedUntil, goa.FormatDateTime))
+	}
+	if value.RepeatUntil != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.repeat_until", *value.RepeatUntil, goa.FormatDateTime))
 	}
 	return err
 }
@@ -543,6 +625,9 @@ func DecodeSendPayload(data []byte) (out *notify.SendPayload, err error) {
 				out.Channels[i] = val
 			}
 		}
+		if body.Repeat != nil {
+			out.Repeat = decodeSendPayloadRepeatTransportToRepeat(body.Repeat)
+		}
 	}
 	return out, nil
 }
@@ -562,6 +647,7 @@ func EncodeSendResult(in *notify.Notification) ([]byte, error) {
 			Status:       &in.Status,
 			SnoozedUntil: in.SnoozedUntil,
 			Reminded:     &in.Reminded,
+			RepeatUntil:  in.RepeatUntil,
 		}
 		body.Channels = make([]string, len(in.Channels))
 		for i, val := range in.Channels {
@@ -578,6 +664,15 @@ func EncodeSendResult(in *notify.Notification) ([]byte, error) {
 	return data, nil
 }
 
+func decodeSendPayloadRepeatTransportToRepeat(v *SendPayloadRepeatTransport) *notify.Repeat {
+	res := &notify.Repeat{
+		EveryMinutes: int(*v.EveryMinutes),
+		ForMinutes:   int(*v.ForMinutes),
+	}
+
+	return res
+}
+
 func encodeNotificationToListResultNotificationTransport(v *notify.Notification) *ListResultNotificationTransport {
 	res := &ListResultNotificationTransport{
 		ID:           &v.ID,
@@ -590,6 +685,7 @@ func encodeNotificationToListResultNotificationTransport(v *notify.Notification)
 		Status:       &v.Status,
 		SnoozedUntil: v.SnoozedUntil,
 		Reminded:     &v.Reminded,
+		RepeatUntil:  v.RepeatUntil,
 	}
 	res.Channels = make([]string, len(v.Channels))
 	for i, val := range v.Channels {

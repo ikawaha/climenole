@@ -318,6 +318,8 @@ func menuLabel(n *notify.Notification) string {
 		mark = "✓"
 	case n.SnoozedUntil != nil:
 		mark = "z"
+	case n.RepeatUntil != nil:
+		mark = "↻"
 	}
 	return mark + " " + at + "  " + text
 }

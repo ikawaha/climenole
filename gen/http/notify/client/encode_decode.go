@@ -55,6 +55,9 @@ func EncodeSendRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.R
 // DecodeSendResponse returns a decoder for responses returned by the notify
 // send endpoint. restoreBody controls whether the response body should be
 // restored after having been read.
+// DecodeSendResponse may return the following errors:
+//   - "bad_request" (type *goa.ServiceError): http.StatusBadRequest
+//   - error: internal error
 func DecodeSendResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
 	return func(resp *http.Response) (result any, decodeErr error) {
 		responseBody := resp.Body
@@ -91,6 +94,20 @@ func DecodeSendResponse(decoder func(*http.Response) goahttp.Decoder, restoreBod
 			}
 			res := NewSendNotificationOK(&body)
 			return res, nil
+		case http.StatusBadRequest:
+			var (
+				body SendBadRequestResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("notify", "send", err)
+			}
+			err = ValidateSendBadRequestResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("notify", "send", err)
+			}
+			return nil, NewSendBadRequest(&body)
 		default:
 			body, err := io.ReadAll(resp.Body)
 			if err != nil {
@@ -401,6 +418,28 @@ func DecodeListResponse(decoder func(*http.Response) goahttp.Decoder, restoreBod
 	}
 }
 
+// marshalNotifyRepeatToRepeatRequestBody builds a value of type
+// *RepeatRequestBody from a value of type *notify.Repeat.
+func marshalNotifyRepeatToRepeatRequestBody(v *notify.Repeat) *RepeatRequestBody {
+	res := &RepeatRequestBody{
+		EveryMinutes: v.EveryMinutes,
+		ForMinutes:   v.ForMinutes,
+	}
+
+	return res
+}
+
+// marshalRepeatRequestBodyToNotifyRepeat builds a value of type *notify.Repeat
+// from a value of type *RepeatRequestBody.
+func marshalRepeatRequestBodyToNotifyRepeat(v *RepeatRequestBody) *notify.Repeat {
+	res := &notify.Repeat{
+		EveryMinutes: v.EveryMinutes,
+		ForMinutes:   v.ForMinutes,
+	}
+
+	return res
+}
+
 // unmarshalNotificationResponseBodyToNotifyNotification builds a value of type
 // *notify.Notification from a value of type *NotificationResponseBody.
 func unmarshalNotificationResponseBodyToNotifyNotification(v *NotificationResponseBody) *notify.Notification {
@@ -415,6 +454,7 @@ func unmarshalNotificationResponseBodyToNotifyNotification(v *NotificationRespon
 		Status:       *v.Status,
 		SnoozedUntil: v.SnoozedUntil,
 		Reminded:     *v.Reminded,
+		RepeatUntil:  v.RepeatUntil,
 	}
 	res.Channels = make([]string, len(v.Channels))
 	for i, val := range v.Channels {
