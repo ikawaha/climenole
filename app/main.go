@@ -25,6 +25,7 @@ import (
 
 	notify "github.com/ikawaha/climenole/gen/notify"
 	"github.com/ikawaha/climenole/internal/config"
+	"github.com/ikawaha/climenole/internal/forward"
 	"github.com/ikawaha/climenole/internal/server"
 	"github.com/ikawaha/climenole/internal/service"
 )
@@ -44,9 +45,10 @@ type app struct {
 	texts texts
 	addr  string
 
-	banner *bannerWindow
-	flash  *flashWindow
-	tray   *application.SystemTray
+	banner  *bannerWindow
+	forward *forward.Forwarder
+	flash   *flashWindow
+	tray    *application.SystemTray
 
 	mu        sync.Mutex
 	notify    bool   // the notification center allows the notifications of the app
@@ -60,7 +62,9 @@ func main() {
 		addr = server.DefaultAddr
 	}
 	a := &app{notes: notifications.New(), set: loadSettings(), texts: textsFor(systemLang()), addr: addr}
-	a.svc = service.New(&presenter{a: a})
+	a.forward = forward.New()
+	a.forward.Start(context.Background())
+	a.svc = service.New(a.forward.Wrap(&presenter{a: a}))
 	a.svc.SetMuted(a.set.Muted)
 	a.svc.SetSummary(func(n int) service.Notice {
 		return service.Notice{Title: "climenole", Message: fmt.Sprintf(a.texts.quietSummary, n),
@@ -144,6 +148,7 @@ func (a *app) watchConfig() {
 			a.svc.SetStyles(c.Styles(service.DefaultStyles()))
 			a.banner.seconds.Store(int64(c.BannerSeconds()))
 			a.banner.which.Store(c.BannerScreen())
+			a.forward.SetRule(c.ForwardRule())
 			setErr("")
 		},
 		func(err error) {

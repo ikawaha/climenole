@@ -106,6 +106,21 @@ climenole config         # check the config and print how each level is told
 
 A config with a mistake (a field it does not know, a channel or a sound that does not exist) is not used: the one before stays, and the app tells why in its menu, `climenole serve` in its log.
 
+### Forward to your phone while you are away
+
+climenole sends nothing outside the Mac by itself. Give it a command, and it runs the command on the notifications of `error` and `attention` while the Mac has not been used for 5 minutes, so that the command sends them on: to [ntfy](https://ntfy.sh), Pushover, a webhook of Slack, anything with a command line.
+
+```yaml
+forward:
+  command: curl -fsS -H "Title: $CLIMENOLE_TITLE" -d "$CLIMENOLE_MESSAGE" https://ntfy.sh/<a long random topic>
+  levels: [error, attention]   # the default
+  away_minutes: 5              # 0 to forward always
+```
+
+- The notification is in `CLIMENOLE_ID`, `CLIMENOLE_LEVEL`, `CLIMENOLE_TITLE`, `CLIMENOLE_MESSAGE`, `CLIMENOLE_SOURCE` and `CLIMENOLE_AT`. Quote them (`"$CLIMENOLE_MESSAGE"`); the text is never pasted into the command
+- The command runs by `/bin/sh -c` in your home directory, one at a time, for a minute at most; a level whose `channels` are `[]` is forwarded all the same. Nothing is forwarded while muted or quiet
+- What Claude wrote leaves your Mac: send the title alone if the messages may hold what should not. A topic of ntfy.sh is read by anyone who knows its name, so make it long and random. When the command holds a secret, `chmod 600` the config; `climenole config` warns when others may read it
+
 ## Getting started
 
 **1. Build and open the app**

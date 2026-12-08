@@ -107,6 +107,21 @@ climenole config         # 設定を確かめ、level ごとの知らせ方を�
 
 誤りのある設定（知らない項目、存在しないチャンネルや音）は使わず、前の設定のまま動きます。アプリはメニューに、`climenole serve` はログに理由を出します。
 
+### 離席中はスマホへ転送する
+
+climenole は自分では Mac の外に何も送りません。コマンドを書いておくと、Mac が 5 分使われていないときに、`error` と `attention` の知らせでそのコマンドを実行します。転送先は [ntfy](https://ntfy.sh)、Pushover、Slack の Webhook など、コマンドで送れるものなら何でも使えます。
+
+```yaml
+forward:
+  command: curl -fsS -H "Title: $CLIMENOLE_TITLE" -d "$CLIMENOLE_MESSAGE" https://ntfy.sh/<長いランダムなトピック>
+  levels: [error, attention]   # 既定
+  away_minutes: 5              # 0 ならいつでも転送する
+```
+
+- 知らせの中身は環境変数 `CLIMENOLE_ID`・`CLIMENOLE_LEVEL`・`CLIMENOLE_TITLE`・`CLIMENOLE_MESSAGE`・`CLIMENOLE_SOURCE`・`CLIMENOLE_AT` で渡します。`"$CLIMENOLE_MESSAGE"` のように引用符で囲んで使ってください。文字列がコマンドに埋め込まれることはありません
+- コマンドはホームディレクトリで `/bin/sh -c` で実行します。1 つずつ順に、最長 1 分です。`channels: []` の level も転送します。ミュート中・しばらく静かにしている間は転送しません
+- Claude の書いた内容が Mac の外に出ます。見られて困る内容がありうるなら、タイトルだけ送ってください。ntfy.sh のトピックは名前を知っていれば誰でも読めるので、長くランダムな名前にしてください。コマンドに秘密が含まれるなら設定ファイルを `chmod 600` に。`climenole config` は、ほかの人が読めるときに警告します
+
 ## はじめかた
 
 **1. アプリを作って起動する**

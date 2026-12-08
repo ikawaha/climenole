@@ -33,6 +33,7 @@ import (
 	"time"
 
 	"github.com/ikawaha/climenole/internal/config"
+	"github.com/ikawaha/climenole/internal/forward"
 	"github.com/ikawaha/climenole/internal/present"
 	"github.com/ikawaha/climenole/internal/server"
 	"github.com/ikawaha/climenole/internal/service"
@@ -108,7 +109,9 @@ func cmdServe(args []string) error {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	svc := service.New(&present.Headless{})
+	fw := forward.New()
+	fw.Start(ctx)
+	svc := service.New(fw.Wrap(&present.Headless{}))
 	path, err := config.Path()
 	if err != nil {
 		return err
@@ -116,6 +119,7 @@ func cmdServe(args []string) error {
 	config.Watch(ctx, path, config.WatchInterval,
 		func(c *config.Config) {
 			svc.SetStyles(c.Styles(service.DefaultStyles()))
+			fw.SetRule(c.ForwardRule())
 			slog.Info("config applied", "path", path)
 		},
 		func(err error) { slog.Error("config not applied; the one before stays", "err", err) })
@@ -421,6 +425,19 @@ func cmdConfig(args []string, out io.Writer) error {
 		fmt.Fprintf(out, "%-10s %-16s %-36s %s\n", level, st.Title, channels, sound)
 	}
 	fmt.Fprintf(out, "\nbanner: %d seconds, on the screen of the %s\n", c.BannerSeconds(), map[string]string{config.ScreenMouse: "mouse pointer", config.ScreenPrimary: "menu bar"}[c.BannerScreen()])
+	switch r := c.ForwardRule(); {
+	case r.Command == "":
+		fmt.Fprintln(out, "forward: none")
+	default:
+		when := "always"
+		if r.Away > 0 {
+			when = fmt.Sprintf("when the Mac has not been used for %s", r.Away)
+		}
+		fmt.Fprintf(out, "forward: %s, %s\n  %s\n", strings.Join(r.Levels, ", "), when, r.Command)
+		if fi, err := os.Stat(path); err == nil && fi.Mode().Perm()&0o077 != 0 {
+			fmt.Fprintf(out, "  warning: others may read %s (%s); chmod 600 it if the command holds a secret\n", path, fi.Mode().Perm())
+		}
+	}
 	return nil
 }
 

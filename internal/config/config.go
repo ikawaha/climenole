@@ -27,6 +27,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"github.com/ikawaha/climenole/internal/forward"
 	"github.com/ikawaha/climenole/internal/present"
 	"github.com/ikawaha/climenole/internal/service"
 )
@@ -45,9 +46,33 @@ const maxBannerSeconds = 600
 type Config struct {
 	// Levels changes how each level is told, by its name (info, success,
 	// warning, error, attention).
-	Levels map[string]Level `yaml:"levels"`
-	Banner Banner           `yaml:"banner"`
+	Levels  map[string]Level `yaml:"levels"`
+	Banner  Banner           `yaml:"banner"`
+	Forward Forward          `yaml:"forward"`
 }
+
+// Forward is a command run on notifications while the user is away from the
+// Mac, which sends them on, as to a phone.
+type Forward struct {
+	// Command is run by /bin/sh -c with the notification in CLIMENOLE_ID,
+	// CLIMENOLE_LEVEL, CLIMENOLE_TITLE, CLIMENOLE_MESSAGE, CLIMENOLE_SOURCE
+	// and CLIMENOLE_AT; empty for none.
+	Command string `yaml:"command"`
+	// Levels are the levels forwarded; error and attention when left out.
+	Levels []string `yaml:"levels"`
+	// AwayMinutes is how long the Mac must not have been used for a
+	// notification to be forwarded; 0 for always, 5 when left out.
+	AwayMinutes *int `yaml:"away_minutes"`
+}
+
+// The defaults of forward.
+var (
+	DefaultForwardLevels = []string{service.Error, service.Attention}
+	DefaultAwayMinutes   = 5
+)
+
+// maxAwayMinutes is the longest forward.away_minutes.
+const maxAwayMinutes = 1440
 
 // Level is how a level is told; a field left out keeps the default.
 type Level struct {
@@ -178,6 +203,17 @@ func (c *Config) Validate() error {
 	if c.Banner.Screen != "" && !slices.Contains(Screens, c.Banner.Screen) {
 		errs = append(errs, fmt.Errorf("banner.screen: no such screen %q (%s)", c.Banner.Screen, strings.Join(Screens, ", ")))
 	}
+	for _, l := range c.Forward.Levels {
+		if !slices.Contains(Levels, l) {
+			errs = append(errs, fmt.Errorf("forward.levels: no such level %q (%s)", l, strings.Join(Levels, ", ")))
+		}
+	}
+	if m := c.Forward.AwayMinutes; m != nil && (*m < 0 || *m > maxAwayMinutes) {
+		errs = append(errs, fmt.Errorf("forward.away_minutes: %d is not from 0 to %d", *m, maxAwayMinutes))
+	}
+	if strings.TrimSpace(c.Forward.Command) == "" && (c.Forward.Levels != nil || c.Forward.AwayMinutes != nil) {
+		errs = append(errs, errors.New("forward.command: empty; the other fields of forward do nothing without it"))
+	}
 	return errors.Join(errs...)
 }
 
@@ -217,6 +253,23 @@ func (c *Config) BannerScreen() string {
 		return c.Banner.Screen
 	}
 	return ScreenMouse
+}
+
+// ForwardRule is when and how notifications are forwarded; a rule of no
+// command when the config has none.
+func (c *Config) ForwardRule() forward.Rule {
+	f := c.Forward
+	if strings.TrimSpace(f.Command) == "" {
+		return forward.Rule{}
+	}
+	r := forward.Rule{Command: f.Command, Levels: slices.Clone(DefaultForwardLevels), Away: time.Duration(DefaultAwayMinutes) * time.Minute}
+	if f.Levels != nil {
+		r.Levels = slices.Clone(f.Levels)
+	}
+	if f.AwayMinutes != nil {
+		r.Away = time.Duration(*f.AwayMinutes) * time.Minute
+	}
+	return r
 }
 
 // Watch calls apply with the config at path, now and each time the file
@@ -276,4 +329,15 @@ levels:
 banner:
   seconds: 8 # how long a banner of info, success and warning stays
   screen: mouse # mouse: the screen with the mouse pointer; primary: the one with the menu bar
+
+# forward runs a command on notifications while you are away from the Mac,
+# to send them on, as to your phone. The notification is in the variables
+# CLIMENOLE_ID, CLIMENOLE_LEVEL, CLIMENOLE_TITLE, CLIMENOLE_MESSAGE,
+# CLIMENOLE_SOURCE and CLIMENOLE_AT: use them as "$CLIMENOLE_MESSAGE", never
+# pasted into the command. What is sent leaves this Mac; keep this file to
+# yourself (chmod 600) when the command holds a secret.
+# forward:
+#   command: curl -fsS -H "Title: $CLIMENOLE_TITLE" -d "$CLIMENOLE_MESSAGE" https://ntfy.sh/<a long random topic>
+#   levels: [error, attention]  # the default
+#   away_minutes: 5             # forward when the Mac has not been used this long; 0 for always
 `
