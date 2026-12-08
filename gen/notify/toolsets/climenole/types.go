@@ -107,6 +107,8 @@ type (
 		// open until the user (or Claude, or a hook when the user answered in the
 		// session) acknowledges it
 		Status string
+		// When it was acknowledged; left out while it is open
+		AcknowledgedAt *string
 		// When it is told again, after the user snoozed it; left out when it is not
 		// snoozed
 		SnoozedUntil *string
@@ -153,6 +155,8 @@ type (
 		// open until the user (or Claude, or a hook when the user answered in the
 		// session) acknowledges it
 		Status string
+		// When it was acknowledged; left out while it is open
+		AcknowledgedAt *string
 		// When it is told again, after the user snoozed it; left out when it is not
 		// snoozed
 		SnoozedUntil *string

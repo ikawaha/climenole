@@ -1,0 +1,104 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>climenole</title>
+<style>
+  :root { color-scheme: light dark; --info: #6b7f99; --success: #2e9e5b; --warning: #d99a00; --error: #d64541; --attention: #3478f6; }
+  html, body { margin: 0; padding: 0; background: Canvas; color: CanvasText;
+    font: 13px/1.45 -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Segoe UI", sans-serif; -webkit-user-select: none; user-select: none; }
+  header { position: sticky; top: 0; padding: 14px 16px 10px; background: Canvas; border-bottom: .5px solid color-mix(in srgb, CanvasText 15%, transparent); }
+  h1 { margin: 0; font-size: 15px; font-weight: 600; }
+  h1 .count { margin-left: 6px; padding: 0 7px; border-radius: 9px; font-size: 12px; font-weight: 600;
+    background: var(--attention); color: white; vertical-align: 1px; }
+  h1 .count:empty { display: none; }
+  ul { list-style: none; margin: 0; padding: 6px 8px; }
+  li { display: grid; grid-template-columns: 22px 1fr; gap: 2px 8px; padding: 8px; border-radius: 8px; position: relative; }
+  li.go { cursor: pointer; }
+  li.go:hover { background: color-mix(in srgb, CanvasText 6%, transparent); }
+  li::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 2px; background: var(--c); }
+  li.error { --c: var(--error); } li.attention { --c: var(--attention); }
+  input[type=checkbox] { grid-row: 1 / 3; margin: 2px 0 0 4px; width: 15px; height: 15px; cursor: pointer; accent-color: var(--c); }
+  .head { display: flex; gap: 8px; align-items: baseline; min-width: 0; }
+  .title { font-weight: 600; white-space: nowrap; }
+  .source { color: color-mix(in srgb, CanvasText 55%, transparent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .time { margin-left: auto; color: color-mix(in srgb, CanvasText 45%, transparent); font-size: 11px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .msg { grid-column: 2; overflow-wrap: anywhere; color: color-mix(in srgb, CanvasText 85%, transparent); }
+  .empty { padding: 40px 16px; text-align: center; color: color-mix(in srgb, CanvasText 50%, transparent); }
+  .empty .balloon { font-size: 28px; display: block; margin-bottom: 6px; }
+  details { margin: 4px 8px 12px; }
+  summary { padding: 6px 8px; cursor: pointer; color: color-mix(in srgb, CanvasText 60%, transparent); font-size: 12px; }
+  details li { opacity: .6; }
+  details li .title { font-weight: 500; text-decoration: line-through; text-decoration-color: color-mix(in srgb, CanvasText 40%, transparent); }
+  details input { pointer-events: none; }
+</style>
+</head>
+<body>
+<header><h1><span id="title"></span><span class="count" id="count"></span></h1></header>
+<main id="main"></main>
+<script>
+  const post = m => (window.webkit?.messageHandlers?.external ?? window.chrome?.webview)?.postMessage(m);
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  let open = false; // whether the list of the done ones was open
+
+  // item is the row of a TODO; done ones are checked, and cannot be
+  // unchecked.
+  function item(t, done, texts) {
+    const li = el("li", t.level);
+    const box = el("input");
+    box.type = "checkbox";
+    box.checked = done;
+    box.title = done ? "" : texts.check;
+    box.addEventListener("click", e => {
+      e.stopPropagation();
+      if (!done) { box.disabled = true; post(`climenole:todo:done:${t.id}`); }
+    });
+    const head = el("div", "head");
+    head.append(el("span", "title", t.title));
+    if (t.source) head.append(el("span", "source", t.source));
+    head.append(el("span", "time", t.time));
+    li.append(box, head, el("div", "msg", t.message));
+    if (t.app) {
+      li.classList.add("go");
+      li.title = texts.go;
+      li.addEventListener("click", () => post(`climenole:todo:go:${t.id}`));
+    }
+    return li;
+  }
+
+  window.climenole = {
+    // render shows the TODOs: v.open, the newest first, and v.done below.
+    render(v) {
+      const t = v.texts;
+      document.title = t.title;
+      document.getElementById("title").textContent = t.title;
+      document.getElementById("count").textContent = v.open.length || "";
+      const main = document.getElementById("main");
+      const details = main.querySelector("details");
+      if (details) open = details.open;
+      main.replaceChildren();
+      if (v.open.length) {
+        const ul = el("ul");
+        for (const it of v.open) ul.append(item(it, false, t));
+        main.append(ul);
+      } else {
+        const e = el("div", "empty");
+        e.append(el("span", "balloon", "🎈"), el("span", "", t.empty));
+        main.append(e);
+      }
+      if (v.done.length) {
+        const d = el("details");
+        d.open = open;
+        d.append(el("summary", "", `${t.done} (${v.done.length})`));
+        const ul = el("ul");
+        for (const it of v.done) ul.append(item(it, true, t));
+        d.append(ul);
+        main.append(d);
+      }
+    },
+  };
+  post("wails:runtime:ready");
+</script>
+</body>
+</html>

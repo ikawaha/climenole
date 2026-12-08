@@ -379,19 +379,20 @@ func unmarshalRepeatRequestBodyToNotifyRepeat(v *RepeatRequestBody) *notify.Repe
 // *NotificationResponseBody from a value of type *notify.Notification.
 func marshalNotifyNotificationToNotificationResponseBody(v *notify.Notification) *NotificationResponseBody {
 	res := &NotificationResponseBody{
-		ID:           v.ID,
-		At:           v.At,
-		Title:        v.Title,
-		Message:      v.Message,
-		Level:        v.Level,
-		Source:       v.Source,
-		App:          v.App,
-		Muted:        v.Muted,
-		QuietUntil:   v.QuietUntil,
-		Status:       v.Status,
-		SnoozedUntil: v.SnoozedUntil,
-		Reminded:     v.Reminded,
-		RepeatUntil:  v.RepeatUntil,
+		ID:             v.ID,
+		At:             v.At,
+		Title:          v.Title,
+		Message:        v.Message,
+		Level:          v.Level,
+		Source:         v.Source,
+		App:            v.App,
+		Muted:          v.Muted,
+		QuietUntil:     v.QuietUntil,
+		Status:         v.Status,
+		AcknowledgedAt: v.AcknowledgedAt,
+		SnoozedUntil:   v.SnoozedUntil,
+		Reminded:       v.Reminded,
+		RepeatUntil:    v.RepeatUntil,
 	}
 	if v.Channels != nil {
 		res.Channels = make([]string, len(v.Channels))

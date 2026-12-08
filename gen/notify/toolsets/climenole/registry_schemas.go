@@ -29,7 +29,7 @@ func ToolSchemas() []*genregistry.ToolSchema {
 	return []*genregistry.ToolSchema{
 		declarations.schema1(),
 		declarations.schema14(),
-		declarations.schema40(),
+		declarations.schema41(),
 	}
 } // schema1 constructs one generated schema declaration.
 func (declarations registryDeclarations) schema1() *genregistry.ToolSchema {
@@ -217,7 +217,7 @@ func (declarations registryDeclarations) schema14() *genregistry.ToolSchema {
 		Description:            &registryText1,
 		PayloadSchema:          []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"limit\":{\"default\":20,\"description\":\"Maximum number of notifications\",\"format\":\"int64\",\"maximum\":200,\"minimum\":1,\"type\":\"integer\"}},\"type\":\"object\"}"),
 		ExecutionPayloadSchema: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"limit\":{\"default\":20,\"description\":\"Maximum number of notifications\",\"format\":\"int64\",\"maximum\":200,\"minimum\":1,\"type\":\"integer\"}},\"type\":\"object\"}"),
-		ResultSchema:           []byte("{\"$defs\":{\"Notification\":{\"additionalProperties\":false,\"description\":\"A notification sent to the user\",\"properties\":{\"app\":{\"description\":\"The bundle identifier of the app brought to the front when the user clicks the notification\",\"example\":\"com.apple.Terminal\",\"maxLength\":255,\"pattern\":\"^[A-Za-z0-9][A-Za-z0-9.-]*$\",\"type\":\"string\"},\"at\":{\"description\":\"When it was sent\",\"example\":\"2026-12-08T15:00:00+09:00\",\"format\":\"date-time\",\"type\":\"string\"},\"channels\":{\"description\":\"How it was told; empty when the user muted the notifications or none of the channels worked\",\"items\":{\"enum\":[\"notification\",\"banner\",\"flash\",\"sound\",\"speech\"],\"type\":\"string\"},\"type\":\"array\"},\"id\":{\"description\":\"ID of the notification\",\"format\":\"int64\",\"type\":\"integer\"},\"level\":{\"description\":\"How much it asks of the user, which chooses how it is told when channels is left out: info (a notification), success (a notification and a sound), warning (a banner and a sound), error and attention (a banner, a sound and a flash of the screen). attention is for when Claude waits for the user: a question, a permission, a choice\",\"enum\":[\"info\",\"success\",\"warning\",\"error\",\"attention\"],\"type\":\"string\"},\"message\":{\"description\":\"Message\",\"example\":\"All 128 tests passed.\",\"type\":\"string\"},\"muted\":{\"description\":\"The user muted the notifications, or made them quiet for a while (quiet_until): it was kept in the history but not told\",\"type\":\"boolean\"},\"quiet_until\":{\"description\":\"Until when the user made the notifications quiet, when it was not told for that; the open ones are summed up when it is over\",\"format\":\"date-time\",\"type\":\"string\"},\"reminded\":{\"description\":\"How many times it was told again, after a snooze or by repeat\",\"format\":\"int64\",\"type\":\"integer\"},\"repeat_until\":{\"description\":\"Until when it is told again, every every_minutes of repeat, while it is open; left out when it does not repeat, or no longer\",\"format\":\"date-time\",\"type\":\"string\"},\"snoozed_until\":{\"description\":\"When it is told again, after the user snoozed it; left out when it is not snoozed\",\"format\":\"date-time\",\"type\":\"string\"},\"source\":{\"description\":\"What the notification is about, shown with the title: the name of the directory of the project (the last element of the working directory), so that the user knows which session it came from. When the user answers in that session, the hooks of Claude Code acknowledge the open notifications of the same source\",\"example\":\"climenole\",\"type\":\"string\"},\"status\":{\"description\":\"open until the user (or Claude, or a hook when the user answered in the session) acknowledges it\",\"enum\":[\"open\",\"acknowledged\"],\"type\":\"string\"},\"title\":{\"description\":\"Title\",\"example\":\"Build finished\",\"type\":\"string\"}},\"required\":[\"id\",\"at\",\"title\",\"message\",\"level\",\"channels\",\"muted\",\"status\",\"reminded\"],\"title\":\"Notification\",\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"description\":\"Notifications sent, the newest first\",\"properties\":{\"notifications\":{\"items\":{\"$ref\":\"#/$defs/Notification\"},\"type\":\"array\"}},\"required\":[\"notifications\"],\"type\":\"object\"}"),
+		ResultSchema:           []byte("{\"$defs\":{\"Notification\":{\"additionalProperties\":false,\"description\":\"A notification sent to the user\",\"properties\":{\"acknowledged_at\":{\"description\":\"When it was acknowledged; left out while it is open\",\"format\":\"date-time\",\"type\":\"string\"},\"app\":{\"description\":\"The bundle identifier of the app brought to the front when the user clicks the notification\",\"example\":\"com.apple.Terminal\",\"maxLength\":255,\"pattern\":\"^[A-Za-z0-9][A-Za-z0-9.-]*$\",\"type\":\"string\"},\"at\":{\"description\":\"When it was sent\",\"example\":\"2026-12-08T15:00:00+09:00\",\"format\":\"date-time\",\"type\":\"string\"},\"channels\":{\"description\":\"How it was told; empty when the user muted the notifications or none of the channels worked\",\"items\":{\"enum\":[\"notification\",\"banner\",\"flash\",\"sound\",\"speech\"],\"type\":\"string\"},\"type\":\"array\"},\"id\":{\"description\":\"ID of the notification\",\"format\":\"int64\",\"type\":\"integer\"},\"level\":{\"description\":\"How much it asks of the user, which chooses how it is told when channels is left out: info (a notification), success (a notification and a sound), warning (a banner and a sound), error and attention (a banner, a sound and a flash of the screen). attention is for when Claude waits for the user: a question, a permission, a choice\",\"enum\":[\"info\",\"success\",\"warning\",\"error\",\"attention\"],\"type\":\"string\"},\"message\":{\"description\":\"Message\",\"example\":\"All 128 tests passed.\",\"type\":\"string\"},\"muted\":{\"description\":\"The user muted the notifications, or made them quiet for a while (quiet_until): it was kept in the history but not told\",\"type\":\"boolean\"},\"quiet_until\":{\"description\":\"Until when the user made the notifications quiet, when it was not told for that; the open ones are summed up when it is over\",\"format\":\"date-time\",\"type\":\"string\"},\"reminded\":{\"description\":\"How many times it was told again, after a snooze or by repeat\",\"format\":\"int64\",\"type\":\"integer\"},\"repeat_until\":{\"description\":\"Until when it is told again, every every_minutes of repeat, while it is open; left out when it does not repeat, or no longer\",\"format\":\"date-time\",\"type\":\"string\"},\"snoozed_until\":{\"description\":\"When it is told again, after the user snoozed it; left out when it is not snoozed\",\"format\":\"date-time\",\"type\":\"string\"},\"source\":{\"description\":\"What the notification is about, shown with the title: the name of the directory of the project (the last element of the working directory), so that the user knows which session it came from. When the user answers in that session, the hooks of Claude Code acknowledge the open notifications of the same source\",\"example\":\"climenole\",\"type\":\"string\"},\"status\":{\"description\":\"open until the user (or Claude, or a hook when the user answered in the session) acknowledges it\",\"enum\":[\"open\",\"acknowledged\"],\"type\":\"string\"},\"title\":{\"description\":\"Title\",\"example\":\"Build finished\",\"type\":\"string\"}},\"required\":[\"id\",\"at\",\"title\",\"message\",\"level\",\"channels\",\"muted\",\"status\",\"reminded\"],\"title\":\"Notification\",\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"description\":\"Notifications sent, the newest first\",\"properties\":{\"notifications\":{\"items\":{\"$ref\":\"#/$defs/Notification\"},\"type\":\"array\"}},\"required\":[\"notifications\"],\"type\":\"object\"}"),
 		ConsumerContract: &genregistry.ConsumerContract{
 			Kind:  "service",
 			Title: "List Notifications",
@@ -234,7 +234,7 @@ func (declarations registryDeclarations) schema14() *genregistry.ToolSchema {
 					Terms:  map[string]int{"climenole": 1, "each": 1, "first": 1, "how": 1, "list": 3, "muted": 1, "newest": 1, "notifications": 3, "or": 1, "sent": 1, "that": 1, "the": 4, "them": 1, "to": 1, "told": 1, "user": 2, "was": 1, "with": 1},
 				},
 				PayloadSchema: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"limit\":{\"default\":20,\"description\":\"Maximum number of notifications\",\"format\":\"int64\",\"maximum\":200,\"minimum\":1,\"type\":\"integer\"}},\"type\":\"object\"}"),
-				Payload:       declarations.metadata37(),
+				Payload:       declarations.metadata38(),
 			},
 			Payload: declarations.metadata15(),
 			Result:  declarations.metadata18(),
@@ -281,7 +281,7 @@ func (declarations registryDeclarations) metadata18() *genregistry.ToolTypeMetad
 	registryText1 := "ListNotificationsResult"
 	return &genregistry.ToolTypeMetadata{
 		Name:                     &registryText1,
-		SchemaWithoutRootExample: []byte("{\"$defs\":{\"Notification\":{\"additionalProperties\":false,\"description\":\"A notification sent to the user\",\"properties\":{\"app\":{\"description\":\"The bundle identifier of the app brought to the front when the user clicks the notification\",\"example\":\"com.apple.Terminal\",\"maxLength\":255,\"pattern\":\"^[A-Za-z0-9][A-Za-z0-9.-]*$\",\"type\":\"string\"},\"at\":{\"description\":\"When it was sent\",\"example\":\"2026-12-08T15:00:00+09:00\",\"format\":\"date-time\",\"type\":\"string\"},\"channels\":{\"description\":\"How it was told; empty when the user muted the notifications or none of the channels worked\",\"items\":{\"enum\":[\"notification\",\"banner\",\"flash\",\"sound\",\"speech\"],\"type\":\"string\"},\"type\":\"array\"},\"id\":{\"description\":\"ID of the notification\",\"format\":\"int64\",\"type\":\"integer\"},\"level\":{\"description\":\"How much it asks of the user, which chooses how it is told when channels is left out: info (a notification), success (a notification and a sound), warning (a banner and a sound), error and attention (a banner, a sound and a flash of the screen). attention is for when Claude waits for the user: a question, a permission, a choice\",\"enum\":[\"info\",\"success\",\"warning\",\"error\",\"attention\"],\"type\":\"string\"},\"message\":{\"description\":\"Message\",\"example\":\"All 128 tests passed.\",\"type\":\"string\"},\"muted\":{\"description\":\"The user muted the notifications, or made them quiet for a while (quiet_until): it was kept in the history but not told\",\"type\":\"boolean\"},\"quiet_until\":{\"description\":\"Until when the user made the notifications quiet, when it was not told for that; the open ones are summed up when it is over\",\"format\":\"date-time\",\"type\":\"string\"},\"reminded\":{\"description\":\"How many times it was told again, after a snooze or by repeat\",\"format\":\"int64\",\"type\":\"integer\"},\"repeat_until\":{\"description\":\"Until when it is told again, every every_minutes of repeat, while it is open; left out when it does not repeat, or no longer\",\"format\":\"date-time\",\"type\":\"string\"},\"snoozed_until\":{\"description\":\"When it is told again, after the user snoozed it; left out when it is not snoozed\",\"format\":\"date-time\",\"type\":\"string\"},\"source\":{\"description\":\"What the notification is about, shown with the title: the name of the directory of the project (the last element of the working directory), so that the user knows which session it came from. When the user answers in that session, the hooks of Claude Code acknowledge the open notifications of the same source\",\"example\":\"climenole\",\"type\":\"string\"},\"status\":{\"description\":\"open until the user (or Claude, or a hook when the user answered in the session) acknowledges it\",\"enum\":[\"open\",\"acknowledged\"],\"type\":\"string\"},\"title\":{\"description\":\"Title\",\"example\":\"Build finished\",\"type\":\"string\"}},\"required\":[\"id\",\"at\",\"title\",\"message\",\"level\",\"channels\",\"muted\",\"status\",\"reminded\"],\"title\":\"Notification\",\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"description\":\"Notifications sent, the newest first\",\"properties\":{\"notifications\":{\"items\":{\"$ref\":\"#/$defs/Notification\"},\"type\":\"array\"}},\"required\":[\"notifications\"],\"type\":\"object\"}"),
+		SchemaWithoutRootExample: []byte("{\"$defs\":{\"Notification\":{\"additionalProperties\":false,\"description\":\"A notification sent to the user\",\"properties\":{\"acknowledged_at\":{\"description\":\"When it was acknowledged; left out while it is open\",\"format\":\"date-time\",\"type\":\"string\"},\"app\":{\"description\":\"The bundle identifier of the app brought to the front when the user clicks the notification\",\"example\":\"com.apple.Terminal\",\"maxLength\":255,\"pattern\":\"^[A-Za-z0-9][A-Za-z0-9.-]*$\",\"type\":\"string\"},\"at\":{\"description\":\"When it was sent\",\"example\":\"2026-12-08T15:00:00+09:00\",\"format\":\"date-time\",\"type\":\"string\"},\"channels\":{\"description\":\"How it was told; empty when the user muted the notifications or none of the channels worked\",\"items\":{\"enum\":[\"notification\",\"banner\",\"flash\",\"sound\",\"speech\"],\"type\":\"string\"},\"type\":\"array\"},\"id\":{\"description\":\"ID of the notification\",\"format\":\"int64\",\"type\":\"integer\"},\"level\":{\"description\":\"How much it asks of the user, which chooses how it is told when channels is left out: info (a notification), success (a notification and a sound), warning (a banner and a sound), error and attention (a banner, a sound and a flash of the screen). attention is for when Claude waits for the user: a question, a permission, a choice\",\"enum\":[\"info\",\"success\",\"warning\",\"error\",\"attention\"],\"type\":\"string\"},\"message\":{\"description\":\"Message\",\"example\":\"All 128 tests passed.\",\"type\":\"string\"},\"muted\":{\"description\":\"The user muted the notifications, or made them quiet for a while (quiet_until): it was kept in the history but not told\",\"type\":\"boolean\"},\"quiet_until\":{\"description\":\"Until when the user made the notifications quiet, when it was not told for that; the open ones are summed up when it is over\",\"format\":\"date-time\",\"type\":\"string\"},\"reminded\":{\"description\":\"How many times it was told again, after a snooze or by repeat\",\"format\":\"int64\",\"type\":\"integer\"},\"repeat_until\":{\"description\":\"Until when it is told again, every every_minutes of repeat, while it is open; left out when it does not repeat, or no longer\",\"format\":\"date-time\",\"type\":\"string\"},\"snoozed_until\":{\"description\":\"When it is told again, after the user snoozed it; left out when it is not snoozed\",\"format\":\"date-time\",\"type\":\"string\"},\"source\":{\"description\":\"What the notification is about, shown with the title: the name of the directory of the project (the last element of the working directory), so that the user knows which session it came from. When the user answers in that session, the hooks of Claude Code acknowledge the open notifications of the same source\",\"example\":\"climenole\",\"type\":\"string\"},\"status\":{\"description\":\"open until the user (or Claude, or a hook when the user answered in the session) acknowledges it\",\"enum\":[\"open\",\"acknowledged\"],\"type\":\"string\"},\"title\":{\"description\":\"Title\",\"example\":\"Build finished\",\"type\":\"string\"}},\"required\":[\"id\",\"at\",\"title\",\"message\",\"level\",\"channels\",\"muted\",\"status\",\"reminded\"],\"title\":\"Notification\",\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"description\":\"Notifications sent, the newest first\",\"properties\":{\"notifications\":{\"items\":{\"$ref\":\"#/$defs/Notification\"},\"type\":\"array\"}},\"required\":[\"notifications\"],\"type\":\"object\"}"),
 		Fields: []*genregistry.ToolFieldMetadata{
 			declarations.field19(),
 			declarations.field20(),
@@ -301,6 +301,7 @@ func (declarations registryDeclarations) metadata18() *genregistry.ToolTypeMetad
 			declarations.field34(),
 			declarations.field35(),
 			declarations.field36(),
+			declarations.field37(),
 		},
 	}
 }
@@ -524,6 +525,21 @@ func (registryDeclarations) field33() *genregistry.ToolFieldMetadata {
 // field34 constructs one generated field declaration.
 func (registryDeclarations) field34() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
+	registryText2 := "When it was acknowledged; left out while it is open"
+	return &genregistry.ToolFieldMetadata{
+		Path: []*genregistry.ToolFieldPathSegment{
+			{Segment: genregistry.NewToolFieldSegmentField("notifications")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+			{Segment: genregistry.NewToolFieldSegmentField("acknowledged_at")},
+		},
+		JSONType:    &registryText1,
+		Description: &registryText2,
+	}
+}
+
+// field35 constructs one generated field declaration.
+func (registryDeclarations) field35() *genregistry.ToolFieldMetadata {
+	registryText1 := "string"
 	registryText2 := "When it is told again, after the user snoozed it; left out when it is not snoozed"
 	return &genregistry.ToolFieldMetadata{
 		Path: []*genregistry.ToolFieldPathSegment{
@@ -536,8 +552,8 @@ func (registryDeclarations) field34() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field35 constructs one generated field declaration.
-func (registryDeclarations) field35() *genregistry.ToolFieldMetadata {
+// field36 constructs one generated field declaration.
+func (registryDeclarations) field36() *genregistry.ToolFieldMetadata {
 	registryText1 := "integer"
 	registryText2 := "How many times it was told again, after a snooze or by repeat"
 	return &genregistry.ToolFieldMetadata{
@@ -551,8 +567,8 @@ func (registryDeclarations) field35() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field36 constructs one generated field declaration.
-func (registryDeclarations) field36() *genregistry.ToolFieldMetadata {
+// field37 constructs one generated field declaration.
+func (registryDeclarations) field37() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Until when it is told again, every every_minutes of repeat, while it is open; left out when it does not repeat, or no longer"
 	return &genregistry.ToolFieldMetadata{
@@ -566,29 +582,29 @@ func (registryDeclarations) field36() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// metadata37 constructs one generated metadata declaration.
-func (declarations registryDeclarations) metadata37() *genregistry.ToolTypeMetadata {
+// metadata38 constructs one generated metadata declaration.
+func (declarations registryDeclarations) metadata38() *genregistry.ToolTypeMetadata {
 	registryText1 := "ListNotificationsPayload"
 	return &genregistry.ToolTypeMetadata{
 		Name:                     &registryText1,
 		SchemaWithoutRootExample: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"limit\":{\"default\":20,\"description\":\"Maximum number of notifications\",\"format\":\"int64\",\"maximum\":200,\"minimum\":1,\"type\":\"integer\"}},\"type\":\"object\"}"),
 		Fields: []*genregistry.ToolFieldMetadata{
-			declarations.field38(),
 			declarations.field39(),
+			declarations.field40(),
 		},
 	}
 }
 
-// field38 constructs one generated field declaration.
-func (registryDeclarations) field38() *genregistry.ToolFieldMetadata {
+// field39 constructs one generated field declaration.
+func (registryDeclarations) field39() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	return &genregistry.ToolFieldMetadata{
 		JSONType: &registryText1,
 	}
 }
 
-// field39 constructs one generated field declaration.
-func (registryDeclarations) field39() *genregistry.ToolFieldMetadata {
+// field40 constructs one generated field declaration.
+func (registryDeclarations) field40() *genregistry.ToolFieldMetadata {
 	registryText1 := "integer"
 	registryText2 := "Maximum number of notifications"
 	return &genregistry.ToolFieldMetadata{
@@ -600,15 +616,15 @@ func (registryDeclarations) field39() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// schema40 constructs one generated schema declaration.
-func (declarations registryDeclarations) schema40() *genregistry.ToolSchema {
+// schema41 constructs one generated schema declaration.
+func (declarations registryDeclarations) schema41() *genregistry.ToolSchema {
 	registryText1 := "Tap the user on the shoulder: tell the user that a long task finished or failed, or that you wait for an answer, with a notification, a banner, a flash of the screen, a sound or a voice. Use it once at the end of a task or when you start to wait, not for each step"
 	return &genregistry.ToolSchema{
 		Name:                   "climenole.notify",
 		Description:            &registryText1,
 		PayloadSchema:          []byte("{\"$defs\":{\"Repeat\":{\"additionalProperties\":false,\"description\":\"Tell the notification again every every_minutes, until it is acknowledged or for_minutes are over\",\"properties\":{\"every_minutes\":{\"description\":\"Minutes between the times it is told\",\"example\":10,\"format\":\"int64\",\"maximum\":60,\"minimum\":1,\"type\":\"integer\"},\"for_minutes\":{\"description\":\"Minutes after which it is no longer told again; at least every_minutes\",\"example\":60,\"format\":\"int64\",\"maximum\":120,\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"every_minutes\",\"for_minutes\"],\"title\":\"Repeat\",\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"app\":{\"description\":\"Leave it out: the hooks of Claude Code set it. The bundle identifier of the app the session runs in (such as com.apple.Terminal), brought to the front when the user clicks the notification; when left out, the one the hooks told last for the same source\",\"example\":\"com.apple.Terminal\",\"maxLength\":255,\"pattern\":\"^[A-Za-z0-9][A-Za-z0-9.-]*$\",\"type\":\"string\"},\"channels\":{\"description\":\"How to tell it, instead of the ones of the level: notification (the notification center of macOS), banner (a banner at the top right of the screen that stays until clicked for error and attention), flash (the edges of the screen glow for a moment), sound (a sound of the system), speech (the message read aloud). Leave it out to let the user's settings decide\",\"items\":{\"enum\":[\"notification\",\"banner\",\"flash\",\"sound\",\"speech\"],\"type\":\"string\"},\"type\":\"array\"},\"level\":{\"default\":\"info\",\"description\":\"How much it asks of the user, which chooses how it is told when channels is left out: info (a notification), success (a notification and a sound), warning (a banner and a sound), error and attention (a banner, a sound and a flash of the screen). attention is for when Claude waits for the user: a question, a permission, a choice\",\"enum\":[\"info\",\"success\",\"warning\",\"error\",\"attention\"],\"type\":\"string\"},\"message\":{\"description\":\"What to tell, in one or two short sentences\",\"example\":\"The tests passed. Ready to commit?\",\"maxLength\":1000,\"minLength\":1,\"type\":\"string\"},\"repeat\":{\"$ref\":\"#/$defs/Repeat\",\"description\":\"Only when you cannot go on without the decision of the user and it is urgent (such as a production operation that waits for an approval): tell it again every every_minutes until the user acknowledges it (or answers in the session), for for_minutes at most. The second time adds a flash of the screen, the third a voice. At most 3 notifications repeat at a time. Leave it out otherwise\"},\"sound\":{\"description\":\"A sound of the system to play instead of the one of the level: Basso, Blow, Bottle, Frog, Funk, Glass, Hero, Morse, Ping, Pop, Purr, Sosumi, Submarine or Tink\",\"enum\":[\"Basso\",\"Blow\",\"Bottle\",\"Frog\",\"Funk\",\"Glass\",\"Hero\",\"Morse\",\"Ping\",\"Pop\",\"Purr\",\"Sosumi\",\"Submarine\",\"Tink\"],\"type\":\"string\"},\"source\":{\"description\":\"What the notification is about, shown with the title: the name of the directory of the project (the last element of the working directory), so that the user knows which session it came from. When the user answers in that session, the hooks of Claude Code acknowledge the open notifications of the same source\",\"example\":\"climenole\",\"maxLength\":100,\"type\":\"string\"},\"title\":{\"description\":\"Title; by default the one of the level (Done, Failed, Waiting for you, ...)\",\"example\":\"Tests finished\",\"maxLength\":200,\"type\":\"string\"}},\"required\":[\"message\"],\"type\":\"object\"}"),
 		ExecutionPayloadSchema: []byte("{\"$defs\":{\"Repeat\":{\"additionalProperties\":false,\"description\":\"Tell the notification again every every_minutes, until it is acknowledged or for_minutes are over\",\"properties\":{\"every_minutes\":{\"description\":\"Minutes between the times it is told\",\"example\":10,\"format\":\"int64\",\"maximum\":60,\"minimum\":1,\"type\":\"integer\"},\"for_minutes\":{\"description\":\"Minutes after which it is no longer told again; at least every_minutes\",\"example\":60,\"format\":\"int64\",\"maximum\":120,\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"every_minutes\",\"for_minutes\"],\"title\":\"Repeat\",\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"app\":{\"description\":\"Leave it out: the hooks of Claude Code set it. The bundle identifier of the app the session runs in (such as com.apple.Terminal), brought to the front when the user clicks the notification; when left out, the one the hooks told last for the same source\",\"example\":\"com.apple.Terminal\",\"maxLength\":255,\"pattern\":\"^[A-Za-z0-9][A-Za-z0-9.-]*$\",\"type\":\"string\"},\"channels\":{\"description\":\"How to tell it, instead of the ones of the level: notification (the notification center of macOS), banner (a banner at the top right of the screen that stays until clicked for error and attention), flash (the edges of the screen glow for a moment), sound (a sound of the system), speech (the message read aloud). Leave it out to let the user's settings decide\",\"items\":{\"enum\":[\"notification\",\"banner\",\"flash\",\"sound\",\"speech\"],\"type\":\"string\"},\"type\":\"array\"},\"level\":{\"default\":\"info\",\"description\":\"How much it asks of the user, which chooses how it is told when channels is left out: info (a notification), success (a notification and a sound), warning (a banner and a sound), error and attention (a banner, a sound and a flash of the screen). attention is for when Claude waits for the user: a question, a permission, a choice\",\"enum\":[\"info\",\"success\",\"warning\",\"error\",\"attention\"],\"type\":\"string\"},\"message\":{\"description\":\"What to tell, in one or two short sentences\",\"example\":\"The tests passed. Ready to commit?\",\"maxLength\":1000,\"minLength\":1,\"type\":\"string\"},\"repeat\":{\"$ref\":\"#/$defs/Repeat\",\"description\":\"Only when you cannot go on without the decision of the user and it is urgent (such as a production operation that waits for an approval): tell it again every every_minutes until the user acknowledges it (or answers in the session), for for_minutes at most. The second time adds a flash of the screen, the third a voice. At most 3 notifications repeat at a time. Leave it out otherwise\"},\"sound\":{\"description\":\"A sound of the system to play instead of the one of the level: Basso, Blow, Bottle, Frog, Funk, Glass, Hero, Morse, Ping, Pop, Purr, Sosumi, Submarine or Tink\",\"enum\":[\"Basso\",\"Blow\",\"Bottle\",\"Frog\",\"Funk\",\"Glass\",\"Hero\",\"Morse\",\"Ping\",\"Pop\",\"Purr\",\"Sosumi\",\"Submarine\",\"Tink\"],\"type\":\"string\"},\"source\":{\"description\":\"What the notification is about, shown with the title: the name of the directory of the project (the last element of the working directory), so that the user knows which session it came from. When the user answers in that session, the hooks of Claude Code acknowledge the open notifications of the same source\",\"example\":\"climenole\",\"maxLength\":100,\"type\":\"string\"},\"title\":{\"description\":\"Title; by default the one of the level (Done, Failed, Waiting for you, ...)\",\"example\":\"Tests finished\",\"maxLength\":200,\"type\":\"string\"}},\"required\":[\"message\"],\"type\":\"object\"}"),
-		ResultSchema:           []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"description\":\"A notification sent to the user\",\"properties\":{\"app\":{\"description\":\"The bundle identifier of the app brought to the front when the user clicks the notification\",\"example\":\"com.apple.Terminal\",\"maxLength\":255,\"pattern\":\"^[A-Za-z0-9][A-Za-z0-9.-]*$\",\"type\":\"string\"},\"at\":{\"description\":\"When it was sent\",\"example\":\"2026-12-08T15:00:00+09:00\",\"format\":\"date-time\",\"type\":\"string\"},\"channels\":{\"description\":\"How it was told; empty when the user muted the notifications or none of the channels worked\",\"items\":{\"enum\":[\"notification\",\"banner\",\"flash\",\"sound\",\"speech\"],\"type\":\"string\"},\"type\":\"array\"},\"id\":{\"description\":\"ID of the notification\",\"format\":\"int64\",\"type\":\"integer\"},\"level\":{\"description\":\"How much it asks of the user, which chooses how it is told when channels is left out: info (a notification), success (a notification and a sound), warning (a banner and a sound), error and attention (a banner, a sound and a flash of the screen). attention is for when Claude waits for the user: a question, a permission, a choice\",\"enum\":[\"info\",\"success\",\"warning\",\"error\",\"attention\"],\"type\":\"string\"},\"message\":{\"description\":\"Message\",\"example\":\"All 128 tests passed.\",\"type\":\"string\"},\"muted\":{\"description\":\"The user muted the notifications, or made them quiet for a while (quiet_until): it was kept in the history but not told\",\"type\":\"boolean\"},\"quiet_until\":{\"description\":\"Until when the user made the notifications quiet, when it was not told for that; the open ones are summed up when it is over\",\"format\":\"date-time\",\"type\":\"string\"},\"reminded\":{\"description\":\"How many times it was told again, after a snooze or by repeat\",\"format\":\"int64\",\"type\":\"integer\"},\"repeat_until\":{\"description\":\"Until when it is told again, every every_minutes of repeat, while it is open; left out when it does not repeat, or no longer\",\"format\":\"date-time\",\"type\":\"string\"},\"snoozed_until\":{\"description\":\"When it is told again, after the user snoozed it; left out when it is not snoozed\",\"format\":\"date-time\",\"type\":\"string\"},\"source\":{\"description\":\"What the notification is about, shown with the title: the name of the directory of the project (the last element of the working directory), so that the user knows which session it came from. When the user answers in that session, the hooks of Claude Code acknowledge the open notifications of the same source\",\"example\":\"climenole\",\"type\":\"string\"},\"status\":{\"description\":\"open until the user (or Claude, or a hook when the user answered in the session) acknowledges it\",\"enum\":[\"open\",\"acknowledged\"],\"type\":\"string\"},\"title\":{\"description\":\"Title\",\"example\":\"Build finished\",\"type\":\"string\"}},\"required\":[\"id\",\"at\",\"title\",\"message\",\"level\",\"channels\",\"muted\",\"status\",\"reminded\"],\"type\":\"object\"}"),
+		ResultSchema:           []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"description\":\"A notification sent to the user\",\"properties\":{\"acknowledged_at\":{\"description\":\"When it was acknowledged; left out while it is open\",\"format\":\"date-time\",\"type\":\"string\"},\"app\":{\"description\":\"The bundle identifier of the app brought to the front when the user clicks the notification\",\"example\":\"com.apple.Terminal\",\"maxLength\":255,\"pattern\":\"^[A-Za-z0-9][A-Za-z0-9.-]*$\",\"type\":\"string\"},\"at\":{\"description\":\"When it was sent\",\"example\":\"2026-12-08T15:00:00+09:00\",\"format\":\"date-time\",\"type\":\"string\"},\"channels\":{\"description\":\"How it was told; empty when the user muted the notifications or none of the channels worked\",\"items\":{\"enum\":[\"notification\",\"banner\",\"flash\",\"sound\",\"speech\"],\"type\":\"string\"},\"type\":\"array\"},\"id\":{\"description\":\"ID of the notification\",\"format\":\"int64\",\"type\":\"integer\"},\"level\":{\"description\":\"How much it asks of the user, which chooses how it is told when channels is left out: info (a notification), success (a notification and a sound), warning (a banner and a sound), error and attention (a banner, a sound and a flash of the screen). attention is for when Claude waits for the user: a question, a permission, a choice\",\"enum\":[\"info\",\"success\",\"warning\",\"error\",\"attention\"],\"type\":\"string\"},\"message\":{\"description\":\"Message\",\"example\":\"All 128 tests passed.\",\"type\":\"string\"},\"muted\":{\"description\":\"The user muted the notifications, or made them quiet for a while (quiet_until): it was kept in the history but not told\",\"type\":\"boolean\"},\"quiet_until\":{\"description\":\"Until when the user made the notifications quiet, when it was not told for that; the open ones are summed up when it is over\",\"format\":\"date-time\",\"type\":\"string\"},\"reminded\":{\"description\":\"How many times it was told again, after a snooze or by repeat\",\"format\":\"int64\",\"type\":\"integer\"},\"repeat_until\":{\"description\":\"Until when it is told again, every every_minutes of repeat, while it is open; left out when it does not repeat, or no longer\",\"format\":\"date-time\",\"type\":\"string\"},\"snoozed_until\":{\"description\":\"When it is told again, after the user snoozed it; left out when it is not snoozed\",\"format\":\"date-time\",\"type\":\"string\"},\"source\":{\"description\":\"What the notification is about, shown with the title: the name of the directory of the project (the last element of the working directory), so that the user knows which session it came from. When the user answers in that session, the hooks of Claude Code acknowledge the open notifications of the same source\",\"example\":\"climenole\",\"type\":\"string\"},\"status\":{\"description\":\"open until the user (or Claude, or a hook when the user answered in the session) acknowledges it\",\"enum\":[\"open\",\"acknowledged\"],\"type\":\"string\"},\"title\":{\"description\":\"Title\",\"example\":\"Build finished\",\"type\":\"string\"}},\"required\":[\"id\",\"at\",\"title\",\"message\",\"level\",\"channels\",\"muted\",\"status\",\"reminded\"],\"type\":\"object\"}"),
 		ConsumerContract: &genregistry.ConsumerContract{
 			Kind:  "service",
 			Title: "Notify",
@@ -625,22 +641,21 @@ func (declarations registryDeclarations) schema40() *genregistry.ToolSchema {
 					Terms:  map[string]int{"a": 7, "an": 1, "answer": 1, "at": 1, "banner": 1, "climenole": 1, "each": 1, "end": 1, "failed": 1, "finished": 1, "flash": 1, "for": 2, "it": 1, "long": 1, "not": 1, "notification": 1, "notify": 2, "of": 2, "on": 1, "once": 1, "or": 4, "screen": 1, "shoulder": 1, "sound": 1, "start": 1, "step": 1, "tap": 1, "task": 2, "tell": 1, "that": 2, "the": 5, "to": 1, "use": 1, "user": 2, "voice": 1, "wait": 2, "when": 1, "with": 1, "you": 2},
 				},
 				PayloadSchema: []byte("{\"$defs\":{\"Repeat\":{\"additionalProperties\":false,\"description\":\"Tell the notification again every every_minutes, until it is acknowledged or for_minutes are over\",\"properties\":{\"every_minutes\":{\"description\":\"Minutes between the times it is told\",\"example\":10,\"format\":\"int64\",\"maximum\":60,\"minimum\":1,\"type\":\"integer\"},\"for_minutes\":{\"description\":\"Minutes after which it is no longer told again; at least every_minutes\",\"example\":60,\"format\":\"int64\",\"maximum\":120,\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"every_minutes\",\"for_minutes\"],\"title\":\"Repeat\",\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"app\":{\"description\":\"Leave it out: the hooks of Claude Code set it. The bundle identifier of the app the session runs in (such as com.apple.Terminal), brought to the front when the user clicks the notification; when left out, the one the hooks told last for the same source\",\"example\":\"com.apple.Terminal\",\"maxLength\":255,\"pattern\":\"^[A-Za-z0-9][A-Za-z0-9.-]*$\",\"type\":\"string\"},\"channels\":{\"description\":\"How to tell it, instead of the ones of the level: notification (the notification center of macOS), banner (a banner at the top right of the screen that stays until clicked for error and attention), flash (the edges of the screen glow for a moment), sound (a sound of the system), speech (the message read aloud). Leave it out to let the user's settings decide\",\"items\":{\"enum\":[\"notification\",\"banner\",\"flash\",\"sound\",\"speech\"],\"type\":\"string\"},\"type\":\"array\"},\"level\":{\"default\":\"info\",\"description\":\"How much it asks of the user, which chooses how it is told when channels is left out: info (a notification), success (a notification and a sound), warning (a banner and a sound), error and attention (a banner, a sound and a flash of the screen). attention is for when Claude waits for the user: a question, a permission, a choice\",\"enum\":[\"info\",\"success\",\"warning\",\"error\",\"attention\"],\"type\":\"string\"},\"message\":{\"description\":\"What to tell, in one or two short sentences\",\"example\":\"The tests passed. Ready to commit?\",\"maxLength\":1000,\"minLength\":1,\"type\":\"string\"},\"repeat\":{\"$ref\":\"#/$defs/Repeat\",\"description\":\"Only when you cannot go on without the decision of the user and it is urgent (such as a production operation that waits for an approval): tell it again every every_minutes until the user acknowledges it (or answers in the session), for for_minutes at most. The second time adds a flash of the screen, the third a voice. At most 3 notifications repeat at a time. Leave it out otherwise\"},\"sound\":{\"description\":\"A sound of the system to play instead of the one of the level: Basso, Blow, Bottle, Frog, Funk, Glass, Hero, Morse, Ping, Pop, Purr, Sosumi, Submarine or Tink\",\"enum\":[\"Basso\",\"Blow\",\"Bottle\",\"Frog\",\"Funk\",\"Glass\",\"Hero\",\"Morse\",\"Ping\",\"Pop\",\"Purr\",\"Sosumi\",\"Submarine\",\"Tink\"],\"type\":\"string\"},\"source\":{\"description\":\"What the notification is about, shown with the title: the name of the directory of the project (the last element of the working directory), so that the user knows which session it came from. When the user answers in that session, the hooks of Claude Code acknowledge the open notifications of the same source\",\"example\":\"climenole\",\"maxLength\":100,\"type\":\"string\"},\"title\":{\"description\":\"Title; by default the one of the level (Done, Failed, Waiting for you, ...)\",\"example\":\"Tests finished\",\"maxLength\":200,\"type\":\"string\"}},\"required\":[\"message\"],\"type\":\"object\"}"),
-				Payload:       declarations.metadata71(),
+				Payload:       declarations.metadata73(),
 			},
-			Payload: declarations.metadata41(),
-			Result:  declarations.metadata54(),
+			Payload: declarations.metadata42(),
+			Result:  declarations.metadata55(),
 		},
 	}
 }
 
-// metadata41 constructs one generated metadata declaration.
-func (declarations registryDeclarations) metadata41() *genregistry.ToolTypeMetadata {
+// metadata42 constructs one generated metadata declaration.
+func (declarations registryDeclarations) metadata42() *genregistry.ToolTypeMetadata {
 	registryText1 := "NotifyPayload"
 	return &genregistry.ToolTypeMetadata{
 		Name:                     &registryText1,
 		SchemaWithoutRootExample: []byte("{\"$defs\":{\"Repeat\":{\"additionalProperties\":false,\"description\":\"Tell the notification again every every_minutes, until it is acknowledged or for_minutes are over\",\"properties\":{\"every_minutes\":{\"description\":\"Minutes between the times it is told\",\"example\":10,\"format\":\"int64\",\"maximum\":60,\"minimum\":1,\"type\":\"integer\"},\"for_minutes\":{\"description\":\"Minutes after which it is no longer told again; at least every_minutes\",\"example\":60,\"format\":\"int64\",\"maximum\":120,\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"every_minutes\",\"for_minutes\"],\"title\":\"Repeat\",\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"app\":{\"description\":\"Leave it out: the hooks of Claude Code set it. The bundle identifier of the app the session runs in (such as com.apple.Terminal), brought to the front when the user clicks the notification; when left out, the one the hooks told last for the same source\",\"example\":\"com.apple.Terminal\",\"maxLength\":255,\"pattern\":\"^[A-Za-z0-9][A-Za-z0-9.-]*$\",\"type\":\"string\"},\"channels\":{\"description\":\"How to tell it, instead of the ones of the level: notification (the notification center of macOS), banner (a banner at the top right of the screen that stays until clicked for error and attention), flash (the edges of the screen glow for a moment), sound (a sound of the system), speech (the message read aloud). Leave it out to let the user's settings decide\",\"items\":{\"enum\":[\"notification\",\"banner\",\"flash\",\"sound\",\"speech\"],\"type\":\"string\"},\"type\":\"array\"},\"level\":{\"default\":\"info\",\"description\":\"How much it asks of the user, which chooses how it is told when channels is left out: info (a notification), success (a notification and a sound), warning (a banner and a sound), error and attention (a banner, a sound and a flash of the screen). attention is for when Claude waits for the user: a question, a permission, a choice\",\"enum\":[\"info\",\"success\",\"warning\",\"error\",\"attention\"],\"type\":\"string\"},\"message\":{\"description\":\"What to tell, in one or two short sentences\",\"example\":\"The tests passed. Ready to commit?\",\"maxLength\":1000,\"minLength\":1,\"type\":\"string\"},\"repeat\":{\"$ref\":\"#/$defs/Repeat\",\"description\":\"Only when you cannot go on without the decision of the user and it is urgent (such as a production operation that waits for an approval): tell it again every every_minutes until the user acknowledges it (or answers in the session), for for_minutes at most. The second time adds a flash of the screen, the third a voice. At most 3 notifications repeat at a time. Leave it out otherwise\"},\"sound\":{\"description\":\"A sound of the system to play instead of the one of the level: Basso, Blow, Bottle, Frog, Funk, Glass, Hero, Morse, Ping, Pop, Purr, Sosumi, Submarine or Tink\",\"enum\":[\"Basso\",\"Blow\",\"Bottle\",\"Frog\",\"Funk\",\"Glass\",\"Hero\",\"Morse\",\"Ping\",\"Pop\",\"Purr\",\"Sosumi\",\"Submarine\",\"Tink\"],\"type\":\"string\"},\"source\":{\"description\":\"What the notification is about, shown with the title: the name of the directory of the project (the last element of the working directory), so that the user knows which session it came from. When the user answers in that session, the hooks of Claude Code acknowledge the open notifications of the same source\",\"example\":\"climenole\",\"maxLength\":100,\"type\":\"string\"},\"title\":{\"description\":\"Title; by default the one of the level (Done, Failed, Waiting for you, ...)\",\"example\":\"Tests finished\",\"maxLength\":200,\"type\":\"string\"}},\"required\":[\"message\"],\"type\":\"object\"}"),
 		Fields: []*genregistry.ToolFieldMetadata{
-			declarations.field42(),
 			declarations.field43(),
 			declarations.field44(),
 			declarations.field45(),
@@ -652,20 +667,21 @@ func (declarations registryDeclarations) metadata41() *genregistry.ToolTypeMetad
 			declarations.field51(),
 			declarations.field52(),
 			declarations.field53(),
+			declarations.field54(),
 		},
 	}
 }
 
-// field42 constructs one generated field declaration.
-func (registryDeclarations) field42() *genregistry.ToolFieldMetadata {
+// field43 constructs one generated field declaration.
+func (registryDeclarations) field43() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	return &genregistry.ToolFieldMetadata{
 		JSONType: &registryText1,
 	}
 }
 
-// field43 constructs one generated field declaration.
-func (registryDeclarations) field43() *genregistry.ToolFieldMetadata {
+// field44 constructs one generated field declaration.
+func (registryDeclarations) field44() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "What to tell, in one or two short sentences"
 	return &genregistry.ToolFieldMetadata{
@@ -677,8 +693,8 @@ func (registryDeclarations) field43() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field44 constructs one generated field declaration.
-func (registryDeclarations) field44() *genregistry.ToolFieldMetadata {
+// field45 constructs one generated field declaration.
+func (registryDeclarations) field45() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Title; by default the one of the level (Done, Failed, Waiting for you, ...)"
 	return &genregistry.ToolFieldMetadata{
@@ -690,8 +706,8 @@ func (registryDeclarations) field44() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field45 constructs one generated field declaration.
-func (registryDeclarations) field45() *genregistry.ToolFieldMetadata {
+// field46 constructs one generated field declaration.
+func (registryDeclarations) field46() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "How much it asks of the user, which chooses how it is told when channels is left out: info (a notification), success (a notification and a sound), warning (a banner and a sound), error and attention (a banner, a sound and a flash of the screen). attention is for when Claude waits for the user: a question, a permission, a choice"
 	return &genregistry.ToolFieldMetadata{
@@ -703,8 +719,8 @@ func (registryDeclarations) field45() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field46 constructs one generated field declaration.
-func (registryDeclarations) field46() *genregistry.ToolFieldMetadata {
+// field47 constructs one generated field declaration.
+func (registryDeclarations) field47() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "What the notification is about, shown with the title: the name of the directory of the project (the last element of the working directory), so that the user knows which session it came from. When the user answers in that session, the hooks of Claude Code acknowledge the open notifications of the same source"
 	return &genregistry.ToolFieldMetadata{
@@ -716,8 +732,8 @@ func (registryDeclarations) field46() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field47 constructs one generated field declaration.
-func (registryDeclarations) field47() *genregistry.ToolFieldMetadata {
+// field48 constructs one generated field declaration.
+func (registryDeclarations) field48() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "How to tell it, instead of the ones of the level: notification (the notification center of macOS), banner (a banner at the top right of the screen that stays until clicked for error and attention), flash (the edges of the screen glow for a moment), sound (a sound of the system), speech (the message read aloud). Leave it out to let the user's settings decide"
 	return &genregistry.ToolFieldMetadata{
@@ -729,8 +745,8 @@ func (registryDeclarations) field47() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field48 constructs one generated field declaration.
-func (registryDeclarations) field48() *genregistry.ToolFieldMetadata {
+// field49 constructs one generated field declaration.
+func (registryDeclarations) field49() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "How to tell it, instead of the ones of the level: notification (the notification center of macOS), banner (a banner at the top right of the screen that stays until clicked for error and attention), flash (the edges of the screen glow for a moment), sound (a sound of the system), speech (the message read aloud). Leave it out to let the user's settings decide"
 	return &genregistry.ToolFieldMetadata{
@@ -743,8 +759,8 @@ func (registryDeclarations) field48() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field49 constructs one generated field declaration.
-func (registryDeclarations) field49() *genregistry.ToolFieldMetadata {
+// field50 constructs one generated field declaration.
+func (registryDeclarations) field50() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "A sound of the system to play instead of the one of the level: Basso, Blow, Bottle, Frog, Funk, Glass, Hero, Morse, Ping, Pop, Purr, Sosumi, Submarine or Tink"
 	return &genregistry.ToolFieldMetadata{
@@ -756,8 +772,8 @@ func (registryDeclarations) field49() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field50 constructs one generated field declaration.
-func (registryDeclarations) field50() *genregistry.ToolFieldMetadata {
+// field51 constructs one generated field declaration.
+func (registryDeclarations) field51() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Only when you cannot go on without the decision of the user and it is urgent (such as a production operation that waits for an approval): tell it again every every_minutes until the user acknowledges it (or answers in the session), for for_minutes at most. The second time adds a flash of the screen, the third a voice. At most 3 notifications repeat at a time. Leave it out otherwise"
 	return &genregistry.ToolFieldMetadata{
@@ -769,8 +785,8 @@ func (registryDeclarations) field50() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field51 constructs one generated field declaration.
-func (registryDeclarations) field51() *genregistry.ToolFieldMetadata {
+// field52 constructs one generated field declaration.
+func (registryDeclarations) field52() *genregistry.ToolFieldMetadata {
 	registryText1 := "integer"
 	registryText2 := "Minutes between the times it is told"
 	return &genregistry.ToolFieldMetadata{
@@ -783,8 +799,8 @@ func (registryDeclarations) field51() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field52 constructs one generated field declaration.
-func (registryDeclarations) field52() *genregistry.ToolFieldMetadata {
+// field53 constructs one generated field declaration.
+func (registryDeclarations) field53() *genregistry.ToolFieldMetadata {
 	registryText1 := "integer"
 	registryText2 := "Minutes after which it is no longer told again; at least every_minutes"
 	return &genregistry.ToolFieldMetadata{
@@ -797,8 +813,8 @@ func (registryDeclarations) field52() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field53 constructs one generated field declaration.
-func (registryDeclarations) field53() *genregistry.ToolFieldMetadata {
+// field54 constructs one generated field declaration.
+func (registryDeclarations) field54() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Leave it out: the hooks of Claude Code set it. The bundle identifier of the app the session runs in (such as com.apple.Terminal), brought to the front when the user clicks the notification; when left out, the one the hooks told last for the same source"
 	return &genregistry.ToolFieldMetadata{
@@ -810,14 +826,13 @@ func (registryDeclarations) field53() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// metadata54 constructs one generated metadata declaration.
-func (declarations registryDeclarations) metadata54() *genregistry.ToolTypeMetadata {
+// metadata55 constructs one generated metadata declaration.
+func (declarations registryDeclarations) metadata55() *genregistry.ToolTypeMetadata {
 	registryText1 := "NotifyResult"
 	return &genregistry.ToolTypeMetadata{
 		Name:                     &registryText1,
-		SchemaWithoutRootExample: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"description\":\"A notification sent to the user\",\"properties\":{\"app\":{\"description\":\"The bundle identifier of the app brought to the front when the user clicks the notification\",\"example\":\"com.apple.Terminal\",\"maxLength\":255,\"pattern\":\"^[A-Za-z0-9][A-Za-z0-9.-]*$\",\"type\":\"string\"},\"at\":{\"description\":\"When it was sent\",\"example\":\"2026-12-08T15:00:00+09:00\",\"format\":\"date-time\",\"type\":\"string\"},\"channels\":{\"description\":\"How it was told; empty when the user muted the notifications or none of the channels worked\",\"items\":{\"enum\":[\"notification\",\"banner\",\"flash\",\"sound\",\"speech\"],\"type\":\"string\"},\"type\":\"array\"},\"id\":{\"description\":\"ID of the notification\",\"format\":\"int64\",\"type\":\"integer\"},\"level\":{\"description\":\"How much it asks of the user, which chooses how it is told when channels is left out: info (a notification), success (a notification and a sound), warning (a banner and a sound), error and attention (a banner, a sound and a flash of the screen). attention is for when Claude waits for the user: a question, a permission, a choice\",\"enum\":[\"info\",\"success\",\"warning\",\"error\",\"attention\"],\"type\":\"string\"},\"message\":{\"description\":\"Message\",\"example\":\"All 128 tests passed.\",\"type\":\"string\"},\"muted\":{\"description\":\"The user muted the notifications, or made them quiet for a while (quiet_until): it was kept in the history but not told\",\"type\":\"boolean\"},\"quiet_until\":{\"description\":\"Until when the user made the notifications quiet, when it was not told for that; the open ones are summed up when it is over\",\"format\":\"date-time\",\"type\":\"string\"},\"reminded\":{\"description\":\"How many times it was told again, after a snooze or by repeat\",\"format\":\"int64\",\"type\":\"integer\"},\"repeat_until\":{\"description\":\"Until when it is told again, every every_minutes of repeat, while it is open; left out when it does not repeat, or no longer\",\"format\":\"date-time\",\"type\":\"string\"},\"snoozed_until\":{\"description\":\"When it is told again, after the user snoozed it; left out when it is not snoozed\",\"format\":\"date-time\",\"type\":\"string\"},\"source\":{\"description\":\"What the notification is about, shown with the title: the name of the directory of the project (the last element of the working directory), so that the user knows which session it came from. When the user answers in that session, the hooks of Claude Code acknowledge the open notifications of the same source\",\"example\":\"climenole\",\"type\":\"string\"},\"status\":{\"description\":\"open until the user (or Claude, or a hook when the user answered in the session) acknowledges it\",\"enum\":[\"open\",\"acknowledged\"],\"type\":\"string\"},\"title\":{\"description\":\"Title\",\"example\":\"Build finished\",\"type\":\"string\"}},\"required\":[\"id\",\"at\",\"title\",\"message\",\"level\",\"channels\",\"muted\",\"status\",\"reminded\"],\"type\":\"object\"}"),
+		SchemaWithoutRootExample: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"description\":\"A notification sent to the user\",\"properties\":{\"acknowledged_at\":{\"description\":\"When it was acknowledged; left out while it is open\",\"format\":\"date-time\",\"type\":\"string\"},\"app\":{\"description\":\"The bundle identifier of the app brought to the front when the user clicks the notification\",\"example\":\"com.apple.Terminal\",\"maxLength\":255,\"pattern\":\"^[A-Za-z0-9][A-Za-z0-9.-]*$\",\"type\":\"string\"},\"at\":{\"description\":\"When it was sent\",\"example\":\"2026-12-08T15:00:00+09:00\",\"format\":\"date-time\",\"type\":\"string\"},\"channels\":{\"description\":\"How it was told; empty when the user muted the notifications or none of the channels worked\",\"items\":{\"enum\":[\"notification\",\"banner\",\"flash\",\"sound\",\"speech\"],\"type\":\"string\"},\"type\":\"array\"},\"id\":{\"description\":\"ID of the notification\",\"format\":\"int64\",\"type\":\"integer\"},\"level\":{\"description\":\"How much it asks of the user, which chooses how it is told when channels is left out: info (a notification), success (a notification and a sound), warning (a banner and a sound), error and attention (a banner, a sound and a flash of the screen). attention is for when Claude waits for the user: a question, a permission, a choice\",\"enum\":[\"info\",\"success\",\"warning\",\"error\",\"attention\"],\"type\":\"string\"},\"message\":{\"description\":\"Message\",\"example\":\"All 128 tests passed.\",\"type\":\"string\"},\"muted\":{\"description\":\"The user muted the notifications, or made them quiet for a while (quiet_until): it was kept in the history but not told\",\"type\":\"boolean\"},\"quiet_until\":{\"description\":\"Until when the user made the notifications quiet, when it was not told for that; the open ones are summed up when it is over\",\"format\":\"date-time\",\"type\":\"string\"},\"reminded\":{\"description\":\"How many times it was told again, after a snooze or by repeat\",\"format\":\"int64\",\"type\":\"integer\"},\"repeat_until\":{\"description\":\"Until when it is told again, every every_minutes of repeat, while it is open; left out when it does not repeat, or no longer\",\"format\":\"date-time\",\"type\":\"string\"},\"snoozed_until\":{\"description\":\"When it is told again, after the user snoozed it; left out when it is not snoozed\",\"format\":\"date-time\",\"type\":\"string\"},\"source\":{\"description\":\"What the notification is about, shown with the title: the name of the directory of the project (the last element of the working directory), so that the user knows which session it came from. When the user answers in that session, the hooks of Claude Code acknowledge the open notifications of the same source\",\"example\":\"climenole\",\"type\":\"string\"},\"status\":{\"description\":\"open until the user (or Claude, or a hook when the user answered in the session) acknowledges it\",\"enum\":[\"open\",\"acknowledged\"],\"type\":\"string\"},\"title\":{\"description\":\"Title\",\"example\":\"Build finished\",\"type\":\"string\"}},\"required\":[\"id\",\"at\",\"title\",\"message\",\"level\",\"channels\",\"muted\",\"status\",\"reminded\"],\"type\":\"object\"}"),
 		Fields: []*genregistry.ToolFieldMetadata{
-			declarations.field55(),
 			declarations.field56(),
 			declarations.field57(),
 			declarations.field58(),
@@ -833,12 +848,14 @@ func (declarations registryDeclarations) metadata54() *genregistry.ToolTypeMetad
 			declarations.field68(),
 			declarations.field69(),
 			declarations.field70(),
+			declarations.field71(),
+			declarations.field72(),
 		},
 	}
 }
 
-// field55 constructs one generated field declaration.
-func (registryDeclarations) field55() *genregistry.ToolFieldMetadata {
+// field56 constructs one generated field declaration.
+func (registryDeclarations) field56() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "A notification sent to the user"
 	return &genregistry.ToolFieldMetadata{
@@ -847,8 +864,8 @@ func (registryDeclarations) field55() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field56 constructs one generated field declaration.
-func (registryDeclarations) field56() *genregistry.ToolFieldMetadata {
+// field57 constructs one generated field declaration.
+func (registryDeclarations) field57() *genregistry.ToolFieldMetadata {
 	registryText1 := "integer"
 	registryText2 := "ID of the notification"
 	return &genregistry.ToolFieldMetadata{
@@ -860,8 +877,8 @@ func (registryDeclarations) field56() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field57 constructs one generated field declaration.
-func (registryDeclarations) field57() *genregistry.ToolFieldMetadata {
+// field58 constructs one generated field declaration.
+func (registryDeclarations) field58() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "When it was sent"
 	return &genregistry.ToolFieldMetadata{
@@ -873,8 +890,8 @@ func (registryDeclarations) field57() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field58 constructs one generated field declaration.
-func (registryDeclarations) field58() *genregistry.ToolFieldMetadata {
+// field59 constructs one generated field declaration.
+func (registryDeclarations) field59() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Title"
 	return &genregistry.ToolFieldMetadata{
@@ -886,8 +903,8 @@ func (registryDeclarations) field58() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field59 constructs one generated field declaration.
-func (registryDeclarations) field59() *genregistry.ToolFieldMetadata {
+// field60 constructs one generated field declaration.
+func (registryDeclarations) field60() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Message"
 	return &genregistry.ToolFieldMetadata{
@@ -899,8 +916,8 @@ func (registryDeclarations) field59() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field60 constructs one generated field declaration.
-func (registryDeclarations) field60() *genregistry.ToolFieldMetadata {
+// field61 constructs one generated field declaration.
+func (registryDeclarations) field61() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "How much it asks of the user, which chooses how it is told when channels is left out: info (a notification), success (a notification and a sound), warning (a banner and a sound), error and attention (a banner, a sound and a flash of the screen). attention is for when Claude waits for the user: a question, a permission, a choice"
 	return &genregistry.ToolFieldMetadata{
@@ -912,8 +929,8 @@ func (registryDeclarations) field60() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field61 constructs one generated field declaration.
-func (registryDeclarations) field61() *genregistry.ToolFieldMetadata {
+// field62 constructs one generated field declaration.
+func (registryDeclarations) field62() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "What the notification is about, shown with the title: the name of the directory of the project (the last element of the working directory), so that the user knows which session it came from. When the user answers in that session, the hooks of Claude Code acknowledge the open notifications of the same source"
 	return &genregistry.ToolFieldMetadata{
@@ -925,8 +942,8 @@ func (registryDeclarations) field61() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field62 constructs one generated field declaration.
-func (registryDeclarations) field62() *genregistry.ToolFieldMetadata {
+// field63 constructs one generated field declaration.
+func (registryDeclarations) field63() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "The bundle identifier of the app brought to the front when the user clicks the notification"
 	return &genregistry.ToolFieldMetadata{
@@ -938,8 +955,8 @@ func (registryDeclarations) field62() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field63 constructs one generated field declaration.
-func (registryDeclarations) field63() *genregistry.ToolFieldMetadata {
+// field64 constructs one generated field declaration.
+func (registryDeclarations) field64() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "How it was told; empty when the user muted the notifications or none of the channels worked"
 	return &genregistry.ToolFieldMetadata{
@@ -951,8 +968,8 @@ func (registryDeclarations) field63() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field64 constructs one generated field declaration.
-func (registryDeclarations) field64() *genregistry.ToolFieldMetadata {
+// field65 constructs one generated field declaration.
+func (registryDeclarations) field65() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "How it was told; empty when the user muted the notifications or none of the channels worked"
 	return &genregistry.ToolFieldMetadata{
@@ -965,8 +982,8 @@ func (registryDeclarations) field64() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field65 constructs one generated field declaration.
-func (registryDeclarations) field65() *genregistry.ToolFieldMetadata {
+// field66 constructs one generated field declaration.
+func (registryDeclarations) field66() *genregistry.ToolFieldMetadata {
 	registryText1 := "boolean"
 	registryText2 := "The user muted the notifications, or made them quiet for a while (quiet_until): it was kept in the history but not told"
 	return &genregistry.ToolFieldMetadata{
@@ -978,8 +995,8 @@ func (registryDeclarations) field65() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field66 constructs one generated field declaration.
-func (registryDeclarations) field66() *genregistry.ToolFieldMetadata {
+// field67 constructs one generated field declaration.
+func (registryDeclarations) field67() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Until when the user made the notifications quiet, when it was not told for that; the open ones are summed up when it is over"
 	return &genregistry.ToolFieldMetadata{
@@ -991,8 +1008,8 @@ func (registryDeclarations) field66() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field67 constructs one generated field declaration.
-func (registryDeclarations) field67() *genregistry.ToolFieldMetadata {
+// field68 constructs one generated field declaration.
+func (registryDeclarations) field68() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "open until the user (or Claude, or a hook when the user answered in the session) acknowledges it"
 	return &genregistry.ToolFieldMetadata{
@@ -1004,8 +1021,21 @@ func (registryDeclarations) field67() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field68 constructs one generated field declaration.
-func (registryDeclarations) field68() *genregistry.ToolFieldMetadata {
+// field69 constructs one generated field declaration.
+func (registryDeclarations) field69() *genregistry.ToolFieldMetadata {
+	registryText1 := "string"
+	registryText2 := "When it was acknowledged; left out while it is open"
+	return &genregistry.ToolFieldMetadata{
+		Path: []*genregistry.ToolFieldPathSegment{
+			{Segment: genregistry.NewToolFieldSegmentField("acknowledged_at")},
+		},
+		JSONType:    &registryText1,
+		Description: &registryText2,
+	}
+}
+
+// field70 constructs one generated field declaration.
+func (registryDeclarations) field70() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "When it is told again, after the user snoozed it; left out when it is not snoozed"
 	return &genregistry.ToolFieldMetadata{
@@ -1017,8 +1047,8 @@ func (registryDeclarations) field68() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field69 constructs one generated field declaration.
-func (registryDeclarations) field69() *genregistry.ToolFieldMetadata {
+// field71 constructs one generated field declaration.
+func (registryDeclarations) field71() *genregistry.ToolFieldMetadata {
 	registryText1 := "integer"
 	registryText2 := "How many times it was told again, after a snooze or by repeat"
 	return &genregistry.ToolFieldMetadata{
@@ -1030,8 +1060,8 @@ func (registryDeclarations) field69() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field70 constructs one generated field declaration.
-func (registryDeclarations) field70() *genregistry.ToolFieldMetadata {
+// field72 constructs one generated field declaration.
+func (registryDeclarations) field72() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Until when it is told again, every every_minutes of repeat, while it is open; left out when it does not repeat, or no longer"
 	return &genregistry.ToolFieldMetadata{
@@ -1043,15 +1073,13 @@ func (registryDeclarations) field70() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// metadata71 constructs one generated metadata declaration.
-func (declarations registryDeclarations) metadata71() *genregistry.ToolTypeMetadata {
+// metadata73 constructs one generated metadata declaration.
+func (declarations registryDeclarations) metadata73() *genregistry.ToolTypeMetadata {
 	registryText1 := "NotifyPayload"
 	return &genregistry.ToolTypeMetadata{
 		Name:                     &registryText1,
 		SchemaWithoutRootExample: []byte("{\"$defs\":{\"Repeat\":{\"additionalProperties\":false,\"description\":\"Tell the notification again every every_minutes, until it is acknowledged or for_minutes are over\",\"properties\":{\"every_minutes\":{\"description\":\"Minutes between the times it is told\",\"example\":10,\"format\":\"int64\",\"maximum\":60,\"minimum\":1,\"type\":\"integer\"},\"for_minutes\":{\"description\":\"Minutes after which it is no longer told again; at least every_minutes\",\"example\":60,\"format\":\"int64\",\"maximum\":120,\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"every_minutes\",\"for_minutes\"],\"title\":\"Repeat\",\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"app\":{\"description\":\"Leave it out: the hooks of Claude Code set it. The bundle identifier of the app the session runs in (such as com.apple.Terminal), brought to the front when the user clicks the notification; when left out, the one the hooks told last for the same source\",\"example\":\"com.apple.Terminal\",\"maxLength\":255,\"pattern\":\"^[A-Za-z0-9][A-Za-z0-9.-]*$\",\"type\":\"string\"},\"channels\":{\"description\":\"How to tell it, instead of the ones of the level: notification (the notification center of macOS), banner (a banner at the top right of the screen that stays until clicked for error and attention), flash (the edges of the screen glow for a moment), sound (a sound of the system), speech (the message read aloud). Leave it out to let the user's settings decide\",\"items\":{\"enum\":[\"notification\",\"banner\",\"flash\",\"sound\",\"speech\"],\"type\":\"string\"},\"type\":\"array\"},\"level\":{\"default\":\"info\",\"description\":\"How much it asks of the user, which chooses how it is told when channels is left out: info (a notification), success (a notification and a sound), warning (a banner and a sound), error and attention (a banner, a sound and a flash of the screen). attention is for when Claude waits for the user: a question, a permission, a choice\",\"enum\":[\"info\",\"success\",\"warning\",\"error\",\"attention\"],\"type\":\"string\"},\"message\":{\"description\":\"What to tell, in one or two short sentences\",\"example\":\"The tests passed. Ready to commit?\",\"maxLength\":1000,\"minLength\":1,\"type\":\"string\"},\"repeat\":{\"$ref\":\"#/$defs/Repeat\",\"description\":\"Only when you cannot go on without the decision of the user and it is urgent (such as a production operation that waits for an approval): tell it again every every_minutes until the user acknowledges it (or answers in the session), for for_minutes at most. The second time adds a flash of the screen, the third a voice. At most 3 notifications repeat at a time. Leave it out otherwise\"},\"sound\":{\"description\":\"A sound of the system to play instead of the one of the level: Basso, Blow, Bottle, Frog, Funk, Glass, Hero, Morse, Ping, Pop, Purr, Sosumi, Submarine or Tink\",\"enum\":[\"Basso\",\"Blow\",\"Bottle\",\"Frog\",\"Funk\",\"Glass\",\"Hero\",\"Morse\",\"Ping\",\"Pop\",\"Purr\",\"Sosumi\",\"Submarine\",\"Tink\"],\"type\":\"string\"},\"source\":{\"description\":\"What the notification is about, shown with the title: the name of the directory of the project (the last element of the working directory), so that the user knows which session it came from. When the user answers in that session, the hooks of Claude Code acknowledge the open notifications of the same source\",\"example\":\"climenole\",\"maxLength\":100,\"type\":\"string\"},\"title\":{\"description\":\"Title; by default the one of the level (Done, Failed, Waiting for you, ...)\",\"example\":\"Tests finished\",\"maxLength\":200,\"type\":\"string\"}},\"required\":[\"message\"],\"type\":\"object\"}"),
 		Fields: []*genregistry.ToolFieldMetadata{
-			declarations.field72(),
-			declarations.field73(),
 			declarations.field74(),
 			declarations.field75(),
 			declarations.field76(),
@@ -1062,20 +1090,22 @@ func (declarations registryDeclarations) metadata71() *genregistry.ToolTypeMetad
 			declarations.field81(),
 			declarations.field82(),
 			declarations.field83(),
+			declarations.field84(),
+			declarations.field85(),
 		},
 	}
 }
 
-// field72 constructs one generated field declaration.
-func (registryDeclarations) field72() *genregistry.ToolFieldMetadata {
+// field74 constructs one generated field declaration.
+func (registryDeclarations) field74() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	return &genregistry.ToolFieldMetadata{
 		JSONType: &registryText1,
 	}
 }
 
-// field73 constructs one generated field declaration.
-func (registryDeclarations) field73() *genregistry.ToolFieldMetadata {
+// field75 constructs one generated field declaration.
+func (registryDeclarations) field75() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "What to tell, in one or two short sentences"
 	return &genregistry.ToolFieldMetadata{
@@ -1087,8 +1117,8 @@ func (registryDeclarations) field73() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field74 constructs one generated field declaration.
-func (registryDeclarations) field74() *genregistry.ToolFieldMetadata {
+// field76 constructs one generated field declaration.
+func (registryDeclarations) field76() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Title; by default the one of the level (Done, Failed, Waiting for you, ...)"
 	return &genregistry.ToolFieldMetadata{
@@ -1100,8 +1130,8 @@ func (registryDeclarations) field74() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field75 constructs one generated field declaration.
-func (registryDeclarations) field75() *genregistry.ToolFieldMetadata {
+// field77 constructs one generated field declaration.
+func (registryDeclarations) field77() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "How much it asks of the user, which chooses how it is told when channels is left out: info (a notification), success (a notification and a sound), warning (a banner and a sound), error and attention (a banner, a sound and a flash of the screen). attention is for when Claude waits for the user: a question, a permission, a choice"
 	return &genregistry.ToolFieldMetadata{
@@ -1113,8 +1143,8 @@ func (registryDeclarations) field75() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field76 constructs one generated field declaration.
-func (registryDeclarations) field76() *genregistry.ToolFieldMetadata {
+// field78 constructs one generated field declaration.
+func (registryDeclarations) field78() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "What the notification is about, shown with the title: the name of the directory of the project (the last element of the working directory), so that the user knows which session it came from. When the user answers in that session, the hooks of Claude Code acknowledge the open notifications of the same source"
 	return &genregistry.ToolFieldMetadata{
@@ -1126,8 +1156,8 @@ func (registryDeclarations) field76() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field77 constructs one generated field declaration.
-func (registryDeclarations) field77() *genregistry.ToolFieldMetadata {
+// field79 constructs one generated field declaration.
+func (registryDeclarations) field79() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "How to tell it, instead of the ones of the level: notification (the notification center of macOS), banner (a banner at the top right of the screen that stays until clicked for error and attention), flash (the edges of the screen glow for a moment), sound (a sound of the system), speech (the message read aloud). Leave it out to let the user's settings decide"
 	return &genregistry.ToolFieldMetadata{
@@ -1139,8 +1169,8 @@ func (registryDeclarations) field77() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field78 constructs one generated field declaration.
-func (registryDeclarations) field78() *genregistry.ToolFieldMetadata {
+// field80 constructs one generated field declaration.
+func (registryDeclarations) field80() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "How to tell it, instead of the ones of the level: notification (the notification center of macOS), banner (a banner at the top right of the screen that stays until clicked for error and attention), flash (the edges of the screen glow for a moment), sound (a sound of the system), speech (the message read aloud). Leave it out to let the user's settings decide"
 	return &genregistry.ToolFieldMetadata{
@@ -1153,8 +1183,8 @@ func (registryDeclarations) field78() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field79 constructs one generated field declaration.
-func (registryDeclarations) field79() *genregistry.ToolFieldMetadata {
+// field81 constructs one generated field declaration.
+func (registryDeclarations) field81() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "A sound of the system to play instead of the one of the level: Basso, Blow, Bottle, Frog, Funk, Glass, Hero, Morse, Ping, Pop, Purr, Sosumi, Submarine or Tink"
 	return &genregistry.ToolFieldMetadata{
@@ -1166,8 +1196,8 @@ func (registryDeclarations) field79() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field80 constructs one generated field declaration.
-func (registryDeclarations) field80() *genregistry.ToolFieldMetadata {
+// field82 constructs one generated field declaration.
+func (registryDeclarations) field82() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Only when you cannot go on without the decision of the user and it is urgent (such as a production operation that waits for an approval): tell it again every every_minutes until the user acknowledges it (or answers in the session), for for_minutes at most. The second time adds a flash of the screen, the third a voice. At most 3 notifications repeat at a time. Leave it out otherwise"
 	return &genregistry.ToolFieldMetadata{
@@ -1179,8 +1209,8 @@ func (registryDeclarations) field80() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field81 constructs one generated field declaration.
-func (registryDeclarations) field81() *genregistry.ToolFieldMetadata {
+// field83 constructs one generated field declaration.
+func (registryDeclarations) field83() *genregistry.ToolFieldMetadata {
 	registryText1 := "integer"
 	registryText2 := "Minutes between the times it is told"
 	return &genregistry.ToolFieldMetadata{
@@ -1193,8 +1223,8 @@ func (registryDeclarations) field81() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field82 constructs one generated field declaration.
-func (registryDeclarations) field82() *genregistry.ToolFieldMetadata {
+// field84 constructs one generated field declaration.
+func (registryDeclarations) field84() *genregistry.ToolFieldMetadata {
 	registryText1 := "integer"
 	registryText2 := "Minutes after which it is no longer told again; at least every_minutes"
 	return &genregistry.ToolFieldMetadata{
@@ -1207,8 +1237,8 @@ func (registryDeclarations) field82() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field83 constructs one generated field declaration.
-func (registryDeclarations) field83() *genregistry.ToolFieldMetadata {
+// field85 constructs one generated field declaration.
+func (registryDeclarations) field85() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Leave it out: the hooks of Claude Code set it. The bundle identifier of the app the session runs in (such as com.apple.Terminal), brought to the front when the user clicks the notification; when left out, the one the hooks told last for the same source"
 	return &genregistry.ToolFieldMetadata{

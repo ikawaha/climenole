@@ -48,6 +48,8 @@ type app struct {
 	addr  string
 
 	banner  *bannerWindow
+	todo    *todoWindow
+	todos   *todoStore
 	forward *forward.Forwarder
 	flash   *flashWindow
 	tray    *application.SystemTray
@@ -68,6 +70,8 @@ func main() {
 	a.forward.Start(context.Background())
 	a.svc = service.New(a.forward.Wrap(&presenter{a: a}))
 	a.svc.SetMuted(a.set.Muted)
+	a.todos = newTodoStore()
+	a.svc.Restore(a.todos.load())
 	a.notes.OnNotificationResponse(a.onNotificationClicked)
 	a.svc.SetSummary(func(n int) service.Notice {
 		return service.Notice{Title: "climenole", Message: fmt.Sprintf(a.texts.quietSummary, n),
@@ -92,6 +96,7 @@ func main() {
 	})
 	a.banner = newBannerWindow(a.wails, a.texts)
 	a.flash = newFlashWindow(a.wails)
+	a.todo = newTodoWindow(a.wails, a.texts)
 	a.tray = a.wails.SystemTray.New()
 	a.tray.SetTemplateIcon(trayIcon())
 	a.tray.SetTooltip("climenole")
@@ -102,6 +107,11 @@ func main() {
 		// by the presenter.
 		if n.Status == service.Acknowledged || n.SnoozedUntil != nil {
 			a.banner.remove(n.ID)
+		}
+		if service.IsTodo(n.Level) {
+			todos := a.svc.Todos()
+			a.todos.save(todos, time.Now())
+			a.todo.render(todos)
 		}
 		a.updateMenu()
 	})
@@ -222,6 +232,18 @@ func (a *app) onMessage(w application.Window, msg string, _ *application.OriginI
 		if _, err := fmt.Sscan(strings.TrimPrefix(msg, "climenole:open:"), &id); err == nil {
 			go a.open(id)
 		}
+	case strings.HasPrefix(msg, "climenole:todo:done:"):
+		var id int64
+		if _, err := fmt.Sscan(strings.TrimPrefix(msg, "climenole:todo:done:"), &id); err == nil {
+			go a.svc.Ack(context.Background(), &notify.AckPayload{ID: &id})
+		}
+	case strings.HasPrefix(msg, "climenole:todo:go:"):
+		var id int64
+		if _, err := fmt.Sscan(strings.TrimPrefix(msg, "climenole:todo:go:"), &id); err == nil {
+			if app := a.svc.App(id); app != "" {
+				go activate(app)
+			}
+		}
 	case strings.HasPrefix(msg, "climenole:ack:"):
 		var id int64
 		if _, err := fmt.Sscan(strings.TrimPrefix(msg, "climenole:ack:"), &id); err == nil {
@@ -299,6 +321,11 @@ func (a *app) updateMenu() {
 	}
 	m.AddSeparator()
 
+	m.Add(fmt.Sprintf(tx.todoMenu, openTodos(a.svc.Todos()))).OnClick(func(*application.Context) {
+		a.todo.show(a.svc.Todos())
+	})
+	m.AddSeparator()
+
 	list, _ := a.svc.List(context.Background(), &notify.ListPayload{Limit: recentItems})
 	if len(list.Notifications) == 0 {
 		m.Add(tx.noNotifications).SetEnabled(false)
@@ -365,20 +392,33 @@ func (a *app) updateMenu() {
 	a.updateTray()
 }
 
-// updateTray shows in the menu bar whether the notifications are muted.
+// updateTray shows in the menu bar whether the notifications are muted or
+// quiet, and how many TODOs are open.
 func (a *app) updateTray() {
-	if a.svc.Muted() {
-		a.tray.SetLabel("×")
-		a.tray.SetTooltip("climenole: " + a.texts.muted)
-		return
+	label, tip := "", "climenole"
+	switch until := a.svc.QuietUntil(); {
+	case a.svc.Muted():
+		label, tip = "×", "climenole: "+a.texts.muted
+	case !until.IsZero():
+		label, tip = "z", "climenole: "+fmt.Sprintf(a.texts.quietNow, until.Local().Format("15:04"))
 	}
-	if until := a.svc.QuietUntil(); !until.IsZero() {
-		a.tray.SetLabel("z")
-		a.tray.SetTooltip("climenole: " + fmt.Sprintf(a.texts.quietNow, until.Local().Format("15:04")))
-		return
+	if n := openTodos(a.svc.Todos()); n > 0 {
+		label = strings.TrimSpace(label + " " + strconv.Itoa(n))
+		tip += "\n" + fmt.Sprintf(a.texts.todoMenu, n)
 	}
-	a.tray.SetLabel("")
-	a.tray.SetTooltip("climenole")
+	a.tray.SetLabel(label)
+	a.tray.SetTooltip(tip)
+}
+
+// openTodos is how many of todos are open.
+func openTodos(todos []*notify.Notification) int {
+	n := 0
+	for _, t := range todos {
+		if t.Status == service.Open {
+			n++
+		}
+	}
+	return n
 }
 
 // menuLabel is the item of the menu of n.

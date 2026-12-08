@@ -221,6 +221,11 @@ definitions:
         title: Notification
         type: object
         properties:
+            acknowledged_at:
+                type: string
+                description: When it was acknowledged; left out while it is open
+                example: "1982-04-22T18:39:06Z"
+                format: date-time
             app:
                 type: string
                 description: The bundle identifier of the app brought to the front when the user clicks the notification
@@ -307,6 +312,7 @@ definitions:
                 example: Build finished
         description: A notification sent to the user
         example:
+            acknowledged_at: "1982-04-22T18:39:06Z"
             app: com.apple.Terminal
             at: "2026-12-08T15:00:00+09:00"
             channels:
@@ -342,7 +348,8 @@ definitions:
                 items:
                     $ref: '#/definitions/Notification'
                 example:
-                    - app: com.apple.Terminal
+                    - acknowledged_at: "1977-03-07T16:36:56Z"
+                      app: com.apple.Terminal
                       at: "2026-12-08T15:00:00+09:00"
                       channels:
                         - sound
@@ -359,7 +366,8 @@ definitions:
                       source: climenole
                       status: open
                       title: Build finished
-                    - app: com.apple.Terminal
+                    - acknowledged_at: "1977-03-07T16:36:56Z"
+                      app: com.apple.Terminal
                       at: "2026-12-08T15:00:00+09:00"
                       channels:
                         - sound
@@ -379,7 +387,8 @@ definitions:
         description: Notifications sent, the newest first
         example:
             notifications:
-                - app: com.apple.Terminal
+                - acknowledged_at: "1977-03-07T16:36:56Z"
+                  app: com.apple.Terminal
                   at: "2026-12-08T15:00:00+09:00"
                   channels:
                     - sound
@@ -396,7 +405,8 @@ definitions:
                   source: climenole
                   status: open
                   title: Build finished
-                - app: com.apple.Terminal
+                - acknowledged_at: "1977-03-07T16:36:56Z"
+                  app: com.apple.Terminal
                   at: "2026-12-08T15:00:00+09:00"
                   channels:
                     - sound

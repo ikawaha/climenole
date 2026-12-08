@@ -460,3 +460,60 @@ func TestApp(t *testing.T) {
 		t.Error("no such notification")
 	}
 }
+
+func TestTodos(t *testing.T) {
+	ctx := context.Background()
+	s, _, _, _ := newTestService()
+	todo, _ := s.Send(ctx, &notify.SendPayload{Message: "permission?", Level: Attention, Source: ptr("proj"), App: ptr("com.apple.Terminal")})
+	failed, _ := s.Send(ctx, &notify.SendPayload{Message: "failed", Level: Error})
+	s.Send(ctx, &notify.SendPayload{Message: "done", Level: Success})
+
+	got := s.Todos()
+	if len(got) != 2 || got[0].ID != todo.ID || got[1].ID != failed.ID {
+		t.Fatalf("todos: %+v", got)
+	}
+	if got[0].AcknowledgedAt != nil {
+		t.Errorf("open with acknowledged_at: %+v", got[0])
+	}
+	s.Ack(ctx, &notify.AckPayload{ID: &failed.ID})
+	if got := s.Todos()[1]; got.Status != Acknowledged || got.AcknowledgedAt == nil {
+		t.Errorf("acknowledged: %+v", got)
+	}
+	// A snooze opens it again.
+	sn, _ := s.Snooze(ctx, &notify.SnoozePayload{ID: failed.ID, Minutes: 5})
+	if sn.AcknowledgedAt != nil {
+		t.Errorf("snoozed: %+v", sn)
+	}
+
+	// The open TODOs stay past the limit of the history; the news goes.
+	for i := range MaxHistory {
+		s.Send(ctx, &notify.SendPayload{Message: fmt.Sprint("news ", i), Level: Info})
+	}
+	l, _ := s.List(ctx, &notify.ListPayload{Limit: MaxHistory})
+	if n := len(l.Notifications); n != MaxHistory {
+		t.Errorf("history of %d", n)
+	}
+	if got := s.Todos(); len(got) != 2 || got[0].ID != todo.ID {
+		t.Errorf("todos pushed out: %+v", got)
+	}
+
+	// Another run restores them, after which IDs go on.
+	saved := s.Todos()
+	s2, r2, _, _ := newTestService()
+	s2.Restore(saved)
+	s2.Restore(saved) // twice is once
+	got = s2.Todos()
+	if len(got) != 2 || got[0].ID != todo.ID || got[0].App == nil || *got[0].App != "com.apple.Terminal" || got[1].SnoozedUntil != nil {
+		t.Fatalf("restored: %+v", got)
+	}
+	if s2.App(todo.ID) != "com.apple.Terminal" || len(r2.got) != 0 {
+		t.Errorf("app %q, told %d", s2.App(todo.ID), len(r2.got))
+	}
+	next, _ := s2.Send(ctx, &notify.SendPayload{Message: "next"})
+	if next.ID <= saved[1].ID {
+		t.Errorf("next id %d, after %d", next.ID, saved[1].ID)
+	}
+	if res, err := s2.Ack(ctx, &notify.AckPayload{Source: ptr("proj")}); err != nil || len(res.Acknowledged) != 1 {
+		t.Errorf("ack of a restored one: %+v, %v", res, err)
+	}
+}

@@ -4,6 +4,7 @@
 package service
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -394,18 +395,86 @@ func (s *Service) Send(ctx context.Context, p *notify.SendPayload) (*notify.Noti
 	if quiet && !s.muted {
 		s.missed = append(s.missed, n.ID)
 	}
-	if over := len(s.history) - MaxHistory; over > 0 {
-		for _, e := range s.history[:over] {
-			if e.timer != nil {
-				e.timer.Stop()
-			}
-		}
-		s.history = slices.Delete(s.history, 0, over)
-	}
+	s.trimLocked()
 	out := clone(res)
 	s.mu.Unlock()
 	s.changed(out)
 	return clone(out), nil
+}
+
+// trimLocked takes the oldest notifications out of the history past
+// MaxHistory: those that are not open TODOs first, so that what the user has
+// to do is not pushed out by news. Call it with s.mu held.
+func (s *Service) trimLocked() {
+	over := len(s.history) - MaxHistory
+	if over <= 0 {
+		return
+	}
+	drop := func(e *entry) bool {
+		if over == 0 {
+			return false
+		}
+		over--
+		if e.timer != nil {
+			e.timer.Stop()
+		}
+		return true
+	}
+	s.history = slices.DeleteFunc(s.history, func(e *entry) bool {
+		return !(IsTodo(e.wire.Level) && e.wire.Status == Open) && drop(e)
+	})
+	s.history = slices.DeleteFunc(s.history, drop) // all are open TODOs
+}
+
+// TodoLevels are the levels of the notifications that are TODOs: the user
+// has something to do for them (an answer, a permission, a failure), until
+// they are acknowledged.
+var TodoLevels = []string{Error, Attention}
+
+// IsTodo tells whether a notification of level is a TODO.
+func IsTodo(level string) bool { return slices.Contains(TodoLevels, level) }
+
+// Todos are the notifications that are TODOs, open or acknowledged, the
+// oldest first.
+func (s *Service) Todos() []*notify.Notification {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []*notify.Notification
+	for _, e := range s.history {
+		if IsTodo(e.wire.Level) {
+			out = append(out, clone(e.wire))
+		}
+	}
+	return out
+}
+
+// Restore puts the TODOs of an earlier run back into the history, before
+// the notifications of this run, as they were saved; the IDs given next
+// come after theirs. They are not told again, nor snoozed nor repeated.
+func (s *Service) Restore(todos []*notify.Notification) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var restored []*entry
+	for _, w := range todos {
+		if w == nil || !IsTodo(w.Level) || s.find(w.ID) != nil {
+			continue
+		}
+		w = clone(w)
+		w.SnoozedUntil, w.RepeatUntil, w.QuietUntil = nil, nil, nil
+		n := Notice{ID: w.ID, Title: w.Title, Message: w.Message, Level: w.Level}
+		n.At, _ = time.Parse(time.RFC3339, w.At)
+		if w.Source != nil {
+			n.Source = *w.Source
+		}
+		if w.App != nil {
+			n.App = *w.App
+		}
+		restored = append(restored, &entry{notice: n, wire: w})
+		s.nextID = max(s.nextID, w.ID+1)
+	}
+	slices.SortFunc(restored, func(a, b *entry) int { return cmp.Compare(a.wire.ID, b.wire.ID) })
+	s.history = append(restored, s.history...)
+	s.trimLocked()
 }
 
 // changed tells the watchers of a change of n, a copy.
@@ -479,6 +548,8 @@ func (s *Service) ackLocked(e *entry) *notify.Notification {
 		e.timer = nil
 	}
 	e.wire.Status = Acknowledged
+	at := s.now().Format(time.RFC3339)
+	e.wire.AcknowledgedAt = &at
 	e.wire.SnoozedUntil = nil
 	e.wire.RepeatUntil = nil
 	return clone(e.wire)
@@ -501,6 +572,7 @@ func (s *Service) Snooze(_ context.Context, p *notify.SnoozePayload) (*notify.No
 	id := p.ID
 	e.timer = s.after(d, func() { s.remind(id) })
 	e.wire.Status = Open
+	e.wire.AcknowledgedAt = nil
 	until := s.now().Add(d).Format(time.RFC3339)
 	e.wire.SnoozedUntil = &until
 	out := clone(e.wire)
@@ -571,6 +643,10 @@ func clone(n *notify.Notification) *notify.Notification {
 	if n.App != nil {
 		app := *n.App
 		c.App = &app
+	}
+	if n.AcknowledgedAt != nil {
+		u := *n.AcknowledgedAt
+		c.AcknowledgedAt = &u
 	}
 	if n.SnoozedUntil != nil {
 		u := *n.SnoozedUntil

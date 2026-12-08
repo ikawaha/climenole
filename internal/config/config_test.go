@@ -162,6 +162,7 @@ func TestPaths(t *testing.T) {
 	}
 	check("config", Path, filepath.Join(home, ".config", "climenole", "config.yaml"))
 	check("state", StatePath, filepath.Join(home, ".local", "state", "climenole", "state.json"))
+	check("todos", TodosPath, filepath.Join(home, ".local", "state", "climenole", "todos.json"))
 
 	t.Setenv("XDG_CONFIG_HOME", "/x/config")
 	t.Setenv("XDG_STATE_HOME", "/x/state")

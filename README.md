@@ -106,6 +106,10 @@ climenole config         # check the config and print how each level is told
 
 A config with a mistake (a field it does not know, a channel or a sound that does not exist) is not used: the one before stays, and the app tells why in its menu, `climenole serve` in its log.
 
+### To do
+
+The notifications of `error` and `attention`, for which you have something to do, are your TODOs until you acknowledge them. **To do (N)…** in the menu opens a window of them: check one off when it is done, or click it to go back to the app it came from. The menu bar shows how many are open next to the balloon. They are kept in `~/.local/state/climenole/todos.json` across restarts; done ones stay below for 3 days.
+
 ### Forward to your phone while you are away
 
 climenole sends nothing outside the Mac by itself. Give it a command, and it runs the command on the notifications of `error` and `attention` while the Mac has not been used for 5 minutes, so that the command sends them on: to [ntfy](https://ntfy.sh), Pushover, a webhook of Slack, anything with a command line.

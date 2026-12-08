@@ -128,6 +128,16 @@ func StatePath() (string, error) {
 	return filepath.Join(d, "climenole", "state.json"), nil
 }
 
+// TodosPath is the path of the TODOs the app keeps between its runs:
+// todos.json beside the state (StatePath).
+func TodosPath() (string, error) {
+	p, err := StatePath()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(filepath.Dir(p), "todos.json"), nil
+}
+
 // base is the directory of the variable env of XDG, or def under the home
 // directory when it is not set or not absolute, as the specification says.
 func base(env, def string) (string, error) {

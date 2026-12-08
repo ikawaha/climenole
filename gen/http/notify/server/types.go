@@ -118,6 +118,8 @@ type SendResponseBody struct {
 	// open until the user (or Claude, or a hook when the user answered in the
 	// session) acknowledges it
 	Status string `form:"status" json:"status" xml:"status"`
+	// When it was acknowledged; left out while it is open
+	AcknowledgedAt *string `form:"acknowledged_at,omitempty" json:"acknowledged_at,omitempty" xml:"acknowledged_at,omitempty"`
 	// When it is told again, after the user snoozed it; left out when it is not
 	// snoozed
 	SnoozedUntil *string `form:"snoozed_until,omitempty" json:"snoozed_until,omitempty" xml:"snoozed_until,omitempty"`
@@ -173,6 +175,8 @@ type SnoozeResponseBody struct {
 	// open until the user (or Claude, or a hook when the user answered in the
 	// session) acknowledges it
 	Status string `form:"status" json:"status" xml:"status"`
+	// When it was acknowledged; left out while it is open
+	AcknowledgedAt *string `form:"acknowledged_at,omitempty" json:"acknowledged_at,omitempty" xml:"acknowledged_at,omitempty"`
 	// When it is told again, after the user snoozed it; left out when it is not
 	// snoozed
 	SnoozedUntil *string `form:"snoozed_until,omitempty" json:"snoozed_until,omitempty" xml:"snoozed_until,omitempty"`
@@ -316,6 +320,8 @@ type NotificationResponseBody struct {
 	// open until the user (or Claude, or a hook when the user answered in the
 	// session) acknowledges it
 	Status string `form:"status" json:"status" xml:"status"`
+	// When it was acknowledged; left out while it is open
+	AcknowledgedAt *string `form:"acknowledged_at,omitempty" json:"acknowledged_at,omitempty" xml:"acknowledged_at,omitempty"`
 	// When it is told again, after the user snoozed it; left out when it is not
 	// snoozed
 	SnoozedUntil *string `form:"snoozed_until,omitempty" json:"snoozed_until,omitempty" xml:"snoozed_until,omitempty"`
@@ -338,19 +344,20 @@ type RepeatRequestBody struct {
 // "send" endpoint of the "notify" service.
 func NewSendResponseBody(res *notify.Notification) *SendResponseBody {
 	body := &SendResponseBody{
-		ID:           res.ID,
-		At:           res.At,
-		Title:        res.Title,
-		Message:      res.Message,
-		Level:        res.Level,
-		Source:       res.Source,
-		App:          res.App,
-		Muted:        res.Muted,
-		QuietUntil:   res.QuietUntil,
-		Status:       res.Status,
-		SnoozedUntil: res.SnoozedUntil,
-		Reminded:     res.Reminded,
-		RepeatUntil:  res.RepeatUntil,
+		ID:             res.ID,
+		At:             res.At,
+		Title:          res.Title,
+		Message:        res.Message,
+		Level:          res.Level,
+		Source:         res.Source,
+		App:            res.App,
+		Muted:          res.Muted,
+		QuietUntil:     res.QuietUntil,
+		Status:         res.Status,
+		AcknowledgedAt: res.AcknowledgedAt,
+		SnoozedUntil:   res.SnoozedUntil,
+		Reminded:       res.Reminded,
+		RepeatUntil:    res.RepeatUntil,
 	}
 	if res.Channels != nil {
 		body.Channels = make([]string, len(res.Channels))
@@ -382,19 +389,20 @@ func NewAckResponseBody(res *notify.AckResult) *AckResponseBody {
 // "snooze" endpoint of the "notify" service.
 func NewSnoozeResponseBody(res *notify.Notification) *SnoozeResponseBody {
 	body := &SnoozeResponseBody{
-		ID:           res.ID,
-		At:           res.At,
-		Title:        res.Title,
-		Message:      res.Message,
-		Level:        res.Level,
-		Source:       res.Source,
-		App:          res.App,
-		Muted:        res.Muted,
-		QuietUntil:   res.QuietUntil,
-		Status:       res.Status,
-		SnoozedUntil: res.SnoozedUntil,
-		Reminded:     res.Reminded,
-		RepeatUntil:  res.RepeatUntil,
+		ID:             res.ID,
+		At:             res.At,
+		Title:          res.Title,
+		Message:        res.Message,
+		Level:          res.Level,
+		Source:         res.Source,
+		App:            res.App,
+		Muted:          res.Muted,
+		QuietUntil:     res.QuietUntil,
+		Status:         res.Status,
+		AcknowledgedAt: res.AcknowledgedAt,
+		SnoozedUntil:   res.SnoozedUntil,
+		Reminded:       res.Reminded,
+		RepeatUntil:    res.RepeatUntil,
 	}
 	if res.Channels != nil {
 		body.Channels = make([]string, len(res.Channels))

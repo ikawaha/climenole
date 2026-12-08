@@ -64,6 +64,9 @@ var NotificationType = Type("Notification", func() {
 	RequiredAttribute("status", String, "open until the user (or Claude, or a hook when the user answered in the session) acknowledges it", func() {
 		Enum("open", "acknowledged")
 	})
+	Attribute("acknowledged_at", String, "When it was acknowledged; left out while it is open", func() {
+		Format(FormatDateTime)
+	})
 	Attribute("snoozed_until", String, "When it is told again, after the user snoozed it; left out when it is not snoozed", func() {
 		Format(FormatDateTime)
 	})

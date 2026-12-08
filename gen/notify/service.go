@@ -114,6 +114,8 @@ type Notification struct {
 	// open until the user (or Claude, or a hook when the user answered in the
 	// session) acknowledges it
 	Status string
+	// When it was acknowledged; left out while it is open
+	AcknowledgedAt *string
 	// When it is told again, after the user snoozed it; left out when it is not
 	// snoozed
 	SnoozedUntil *string
@@ -272,6 +274,8 @@ type jsonNotificationTransport struct {
 	// open until the user (or Claude, or a hook when the user answered in the
 	// session) acknowledges it
 	Status *string `json:"status"`
+	// When it was acknowledged; left out while it is open
+	AcknowledgedAt *string `json:"acknowledged_at,omitempty"`
 	// When it is told again, after the user snoozed it; left out when it is not
 	// snoozed
 	SnoozedUntil *string `json:"snoozed_until,omitempty"`
@@ -340,6 +344,9 @@ func validatejsonNotificationTransport(value *jsonNotificationTransport) (err er
 		if !(*value.Status == "open" || *value.Status == "acknowledged") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *value.Status, []any{"open", "acknowledged"}))
 		}
+	}
+	if value.AcknowledgedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.acknowledged_at", *value.AcknowledgedAt, goa.FormatDateTime))
 	}
 	if value.SnoozedUntil != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.snoozed_until", *value.SnoozedUntil, goa.FormatDateTime))
@@ -496,6 +503,9 @@ func validateNotificationOriginal(value *Notification) (err error) {
 	if !(value.Status == "open" || value.Status == "acknowledged") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.status", value.Status, []any{"open", "acknowledged"}))
 	}
+	if value.AcknowledgedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("value.acknowledged_at", *value.AcknowledgedAt, goa.FormatDateTime))
+	}
 	if value.SnoozedUntil != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("value.snoozed_until", *value.SnoozedUntil, goa.FormatDateTime))
 	}
@@ -556,17 +566,18 @@ func EncodeNotification(in *Notification) ([]byte, error) {
 	var body *jsonNotificationTransport
 	{
 		body = &jsonNotificationTransport{
-			At:           &in.At,
-			Title:        &in.Title,
-			Message:      &in.Message,
-			Level:        &in.Level,
-			Source:       in.Source,
-			App:          in.App,
-			Muted:        &in.Muted,
-			QuietUntil:   in.QuietUntil,
-			Status:       &in.Status,
-			SnoozedUntil: in.SnoozedUntil,
-			RepeatUntil:  in.RepeatUntil,
+			At:             &in.At,
+			Title:          &in.Title,
+			Message:        &in.Message,
+			Level:          &in.Level,
+			Source:         in.Source,
+			App:            in.App,
+			Muted:          &in.Muted,
+			QuietUntil:     in.QuietUntil,
+			Status:         &in.Status,
+			AcknowledgedAt: in.AcknowledgedAt,
+			SnoozedUntil:   in.SnoozedUntil,
+			RepeatUntil:    in.RepeatUntil,
 		}
 		id := notificationInt64Transport(in.ID)
 		body.ID = &id
@@ -605,17 +616,18 @@ func ValidateNotificationValue(in *Notification) error {
 	var body *jsonNotificationTransport
 	{
 		body = &jsonNotificationTransport{
-			At:           &in.At,
-			Title:        &in.Title,
-			Message:      &in.Message,
-			Level:        &in.Level,
-			Source:       in.Source,
-			App:          in.App,
-			Muted:        &in.Muted,
-			QuietUntil:   in.QuietUntil,
-			Status:       &in.Status,
-			SnoozedUntil: in.SnoozedUntil,
-			RepeatUntil:  in.RepeatUntil,
+			At:             &in.At,
+			Title:          &in.Title,
+			Message:        &in.Message,
+			Level:          &in.Level,
+			Source:         in.Source,
+			App:            in.App,
+			Muted:          &in.Muted,
+			QuietUntil:     in.QuietUntil,
+			Status:         &in.Status,
+			AcknowledgedAt: in.AcknowledgedAt,
+			SnoozedUntil:   in.SnoozedUntil,
+			RepeatUntil:    in.RepeatUntil,
 		}
 		id := notificationInt64Transport(in.ID)
 		body.ID = &id
@@ -658,19 +670,20 @@ func DecodeNotification(data []byte) (out *Notification, err error) {
 	}
 	{
 		out = &Notification{
-			ID:           int64(*body.ID),
-			At:           *body.At,
-			Title:        *body.Title,
-			Message:      *body.Message,
-			Level:        *body.Level,
-			Source:       body.Source,
-			App:          body.App,
-			Muted:        *body.Muted,
-			QuietUntil:   body.QuietUntil,
-			Status:       *body.Status,
-			SnoozedUntil: body.SnoozedUntil,
-			Reminded:     int(*body.Reminded),
-			RepeatUntil:  body.RepeatUntil,
+			ID:             int64(*body.ID),
+			At:             *body.At,
+			Title:          *body.Title,
+			Message:        *body.Message,
+			Level:          *body.Level,
+			Source:         body.Source,
+			App:            body.App,
+			Muted:          *body.Muted,
+			QuietUntil:     body.QuietUntil,
+			Status:         *body.Status,
+			AcknowledgedAt: body.AcknowledgedAt,
+			SnoozedUntil:   body.SnoozedUntil,
+			Reminded:       int(*body.Reminded),
+			RepeatUntil:    body.RepeatUntil,
 		}
 		out.Channels = make([]string, len(body.Channels))
 		for i, val := range body.Channels {
@@ -957,19 +970,20 @@ func DecodeRepeat(data []byte) (out *Repeat, err error) {
 
 func decodeNotificationTransportToNotification(v *jsonNotificationTransport) *Notification {
 	res := &Notification{
-		ID:           int64(*v.ID),
-		At:           *v.At,
-		Title:        *v.Title,
-		Message:      *v.Message,
-		Level:        *v.Level,
-		Source:       v.Source,
-		App:          v.App,
-		Muted:        *v.Muted,
-		QuietUntil:   v.QuietUntil,
-		Status:       *v.Status,
-		SnoozedUntil: v.SnoozedUntil,
-		Reminded:     int(*v.Reminded),
-		RepeatUntil:  v.RepeatUntil,
+		ID:             int64(*v.ID),
+		At:             *v.At,
+		Title:          *v.Title,
+		Message:        *v.Message,
+		Level:          *v.Level,
+		Source:         v.Source,
+		App:            v.App,
+		Muted:          *v.Muted,
+		QuietUntil:     v.QuietUntil,
+		Status:         *v.Status,
+		AcknowledgedAt: v.AcknowledgedAt,
+		SnoozedUntil:   v.SnoozedUntil,
+		Reminded:       int(*v.Reminded),
+		RepeatUntil:    v.RepeatUntil,
 	}
 	res.Channels = make([]string, len(v.Channels))
 	for i, val := range v.Channels {
@@ -981,17 +995,18 @@ func decodeNotificationTransportToNotification(v *jsonNotificationTransport) *No
 
 func encodeNotificationToNotificationTransport(v *Notification) *jsonNotificationTransport {
 	res := &jsonNotificationTransport{
-		At:           &v.At,
-		Title:        &v.Title,
-		Message:      &v.Message,
-		Level:        &v.Level,
-		Source:       v.Source,
-		App:          v.App,
-		Muted:        &v.Muted,
-		QuietUntil:   v.QuietUntil,
-		Status:       &v.Status,
-		SnoozedUntil: v.SnoozedUntil,
-		RepeatUntil:  v.RepeatUntil,
+		At:             &v.At,
+		Title:          &v.Title,
+		Message:        &v.Message,
+		Level:          &v.Level,
+		Source:         v.Source,
+		App:            v.App,
+		Muted:          &v.Muted,
+		QuietUntil:     v.QuietUntil,
+		Status:         &v.Status,
+		AcknowledgedAt: v.AcknowledgedAt,
+		SnoozedUntil:   v.SnoozedUntil,
+		RepeatUntil:    v.RepeatUntil,
 	}
 	id := notificationInt64Transport(v.ID)
 	res.ID = &id
@@ -1025,6 +1040,13 @@ func validateNotificationJSONValue(path string, value any, description string) e
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "acknowledged_at":
+			if err := validateNotificationJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "When it was acknowledged; left out while it is open",
+			); err != nil {
+				return err
+			}
 		case "app":
 			if err := validateNotificationJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -1125,6 +1147,7 @@ func validateNotificationJSONValue(path string, value any, description string) e
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
+				"acknowledged_at",
 				"app",
 				"at",
 				"channels",
@@ -1600,6 +1623,11 @@ func checkNotificationNotificationValue(in *Notification, field string, active m
 		}
 		if !utf8.ValidString(string(in.Status)) {
 			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "status", false))
+		}
+		if in.AcknowledgedAt != nil {
+			if !utf8.ValidString(string(*in.AcknowledgedAt)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "acknowledged_at", false))
+			}
 		}
 		if in.SnoozedUntil != nil {
 			if !utf8.ValidString(string(*in.SnoozedUntil)) {

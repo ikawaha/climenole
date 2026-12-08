@@ -118,6 +118,8 @@ type SendResponseBody struct {
 	// open until the user (or Claude, or a hook when the user answered in the
 	// session) acknowledges it
 	Status *string `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
+	// When it was acknowledged; left out while it is open
+	AcknowledgedAt *string `form:"acknowledged_at,omitempty" json:"acknowledged_at,omitempty" xml:"acknowledged_at,omitempty"`
 	// When it is told again, after the user snoozed it; left out when it is not
 	// snoozed
 	SnoozedUntil *string `form:"snoozed_until,omitempty" json:"snoozed_until,omitempty" xml:"snoozed_until,omitempty"`
@@ -173,6 +175,8 @@ type SnoozeResponseBody struct {
 	// open until the user (or Claude, or a hook when the user answered in the
 	// session) acknowledges it
 	Status *string `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
+	// When it was acknowledged; left out while it is open
+	AcknowledgedAt *string `form:"acknowledged_at,omitempty" json:"acknowledged_at,omitempty" xml:"acknowledged_at,omitempty"`
 	// When it is told again, after the user snoozed it; left out when it is not
 	// snoozed
 	SnoozedUntil *string `form:"snoozed_until,omitempty" json:"snoozed_until,omitempty" xml:"snoozed_until,omitempty"`
@@ -316,6 +320,8 @@ type NotificationResponseBody struct {
 	// open until the user (or Claude, or a hook when the user answered in the
 	// session) acknowledges it
 	Status *string `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
+	// When it was acknowledged; left out while it is open
+	AcknowledgedAt *string `form:"acknowledged_at,omitempty" json:"acknowledged_at,omitempty" xml:"acknowledged_at,omitempty"`
 	// When it is told again, after the user snoozed it; left out when it is not
 	// snoozed
 	SnoozedUntil *string `form:"snoozed_until,omitempty" json:"snoozed_until,omitempty" xml:"snoozed_until,omitempty"`
@@ -395,19 +401,20 @@ func NewSetQuietRequestBody(p *notify.SetQuietPayload) *SetQuietRequestBody {
 // a HTTP "OK" response.
 func NewSendNotificationOK(body *SendResponseBody) *notify.Notification {
 	v := &notify.Notification{
-		ID:           *body.ID,
-		At:           *body.At,
-		Title:        *body.Title,
-		Message:      *body.Message,
-		Level:        *body.Level,
-		Source:       body.Source,
-		App:          body.App,
-		Muted:        *body.Muted,
-		QuietUntil:   body.QuietUntil,
-		Status:       *body.Status,
-		SnoozedUntil: body.SnoozedUntil,
-		Reminded:     *body.Reminded,
-		RepeatUntil:  body.RepeatUntil,
+		ID:             *body.ID,
+		At:             *body.At,
+		Title:          *body.Title,
+		Message:        *body.Message,
+		Level:          *body.Level,
+		Source:         body.Source,
+		App:            body.App,
+		Muted:          *body.Muted,
+		QuietUntil:     body.QuietUntil,
+		Status:         *body.Status,
+		AcknowledgedAt: body.AcknowledgedAt,
+		SnoozedUntil:   body.SnoozedUntil,
+		Reminded:       *body.Reminded,
+		RepeatUntil:    body.RepeatUntil,
 	}
 	v.Channels = make([]string, len(body.Channels))
 	for i, val := range body.Channels {
@@ -475,19 +482,20 @@ func NewAckBadRequest(body *AckBadRequestResponseBody) *goa.ServiceError {
 // from a HTTP "OK" response.
 func NewSnoozeNotificationOK(body *SnoozeResponseBody) *notify.Notification {
 	v := &notify.Notification{
-		ID:           *body.ID,
-		At:           *body.At,
-		Title:        *body.Title,
-		Message:      *body.Message,
-		Level:        *body.Level,
-		Source:       body.Source,
-		App:          body.App,
-		Muted:        *body.Muted,
-		QuietUntil:   body.QuietUntil,
-		Status:       *body.Status,
-		SnoozedUntil: body.SnoozedUntil,
-		Reminded:     *body.Reminded,
-		RepeatUntil:  body.RepeatUntil,
+		ID:             *body.ID,
+		At:             *body.At,
+		Title:          *body.Title,
+		Message:        *body.Message,
+		Level:          *body.Level,
+		Source:         body.Source,
+		App:            body.App,
+		Muted:          *body.Muted,
+		QuietUntil:     body.QuietUntil,
+		Status:         *body.Status,
+		AcknowledgedAt: body.AcknowledgedAt,
+		SnoozedUntil:   body.SnoozedUntil,
+		Reminded:       *body.Reminded,
+		RepeatUntil:    body.RepeatUntil,
 	}
 	v.Channels = make([]string, len(body.Channels))
 	for i, val := range body.Channels {
@@ -605,6 +613,9 @@ func ValidateSendResponseBody(body *SendResponseBody) (err error) {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *body.Status, []any{"open", "acknowledged"}))
 		}
 	}
+	if body.AcknowledgedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.acknowledged_at", *body.AcknowledgedAt, goa.FormatDateTime))
+	}
 	if body.SnoozedUntil != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.snoozed_until", *body.SnoozedUntil, goa.FormatDateTime))
 	}
@@ -677,6 +688,9 @@ func ValidateSnoozeResponseBody(body *SnoozeResponseBody) (err error) {
 		if !(*body.Status == "open" || *body.Status == "acknowledged") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *body.Status, []any{"open", "acknowledged"}))
 		}
+	}
+	if body.AcknowledgedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.acknowledged_at", *body.AcknowledgedAt, goa.FormatDateTime))
 	}
 	if body.SnoozedUntil != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.snoozed_until", *body.SnoozedUntil, goa.FormatDateTime))
@@ -878,6 +892,9 @@ func ValidateNotificationResponseBody(body *NotificationResponseBody) (err error
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *body.Status, []any{"open", "acknowledged"}))
 		}
 	}
+	if body.AcknowledgedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.acknowledged_at", *body.AcknowledgedAt, goa.FormatDateTime))
+	}
 	if body.SnoozedUntil != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.snoozed_until", *body.SnoozedUntil, goa.FormatDateTime))
 	}
@@ -943,6 +960,9 @@ func validateNotificationResponseBody(body *NotificationResponseBody, path strin
 		if !(*body.Status == "open" || *body.Status == "acknowledged") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".status", *body.Status, []any{"open", "acknowledged"}))
 		}
+	}
+	if body.AcknowledgedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat(path+".acknowledged_at", *body.AcknowledgedAt, goa.FormatDateTime))
 	}
 	if body.SnoozedUntil != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat(path+".snoozed_until", *body.SnoozedUntil, goa.FormatDateTime))

@@ -170,6 +170,9 @@ func ValidateNotifyResultTransport(body *NotifyResultTransport) (err error) {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *body.Status, []any{"open", "acknowledged"}))
 		}
 	}
+	if body.AcknowledgedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.acknowledged_at", *body.AcknowledgedAt, goa.FormatDateTime))
+	}
 	if body.SnoozedUntil != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.snoozed_until", *body.SnoozedUntil, goa.FormatDateTime))
 	}
@@ -234,6 +237,9 @@ func ValidateNotificationTransport(body *NotificationTransport) (err error) {
 		if !(*body.Status == "open" || *body.Status == "acknowledged") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *body.Status, []any{"open", "acknowledged"}))
 		}
+	}
+	if body.AcknowledgedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.acknowledged_at", *body.AcknowledgedAt, goa.FormatDateTime))
 	}
 	if body.SnoozedUntil != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.snoozed_until", *body.SnoozedUntil, goa.FormatDateTime))

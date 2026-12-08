@@ -265,6 +265,11 @@ var listNotificationsResultFields = []tools.FieldMetadata{
 		Description: "open until the user (or Claude, or a hook when the user answered in the session) acknowledges it",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("notifications"), tools.DynamicField{}, tools.FixedField("acknowledged_at")},
+		JSONType:    "string",
+		Description: "When it was acknowledged; left out while it is open",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("notifications"), tools.DynamicField{}, tools.FixedField("snoozed_until")},
 		JSONType:    "string",
 		Description: "When it is told again, after the user snoozed it; left out when it is not snoozed",
@@ -404,6 +409,11 @@ var notifyResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("status")},
 		JSONType:    "string",
 		Description: "open until the user (or Claude, or a hook when the user answered in the session) acknowledges it",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("acknowledged_at")},
+		JSONType:    "string",
+		Description: "When it was acknowledged; left out while it is open",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("snoozed_until")},
@@ -1006,19 +1016,20 @@ func MarshalNotifyResult(v *NotifyResult) ([]byte, error) {
 	_ = in
 	var out *toolhttp.NotifyResultTransport
 	out = &toolhttp.NotifyResultTransport{
-		ID:           &in.ID,
-		At:           &in.At,
-		Title:        &in.Title,
-		Message:      &in.Message,
-		Level:        &in.Level,
-		Source:       in.Source,
-		App:          in.App,
-		Muted:        &in.Muted,
-		QuietUntil:   in.QuietUntil,
-		Status:       &in.Status,
-		SnoozedUntil: in.SnoozedUntil,
-		Reminded:     &in.Reminded,
-		RepeatUntil:  in.RepeatUntil,
+		ID:             &in.ID,
+		At:             &in.At,
+		Title:          &in.Title,
+		Message:        &in.Message,
+		Level:          &in.Level,
+		Source:         in.Source,
+		App:            in.App,
+		Muted:          &in.Muted,
+		QuietUntil:     in.QuietUntil,
+		Status:         &in.Status,
+		AcknowledgedAt: in.AcknowledgedAt,
+		SnoozedUntil:   in.SnoozedUntil,
+		Reminded:       &in.Reminded,
+		RepeatUntil:    in.RepeatUntil,
 	}
 	out.Channels = make([]string, len(in.Channels))
 	for i, val := range in.Channels {
@@ -1048,19 +1059,20 @@ func UnmarshalNotifyResult(data []byte) (*NotifyResult, error) {
 	_ = in
 	var out *NotifyResult
 	out = &NotifyResult{
-		ID:           *in.ID,
-		At:           *in.At,
-		Title:        *in.Title,
-		Message:      *in.Message,
-		Level:        *in.Level,
-		Source:       in.Source,
-		App:          in.App,
-		Muted:        *in.Muted,
-		QuietUntil:   in.QuietUntil,
-		Status:       *in.Status,
-		SnoozedUntil: in.SnoozedUntil,
-		Reminded:     *in.Reminded,
-		RepeatUntil:  in.RepeatUntil,
+		ID:             *in.ID,
+		At:             *in.At,
+		Title:          *in.Title,
+		Message:        *in.Message,
+		Level:          *in.Level,
+		Source:         in.Source,
+		App:            in.App,
+		Muted:          *in.Muted,
+		QuietUntil:     in.QuietUntil,
+		Status:         *in.Status,
+		AcknowledgedAt: in.AcknowledgedAt,
+		SnoozedUntil:   in.SnoozedUntil,
+		Reminded:       *in.Reminded,
+		RepeatUntil:    in.RepeatUntil,
 	}
 	out.Channels = make([]string, len(in.Channels))
 	for i, val := range in.Channels {
@@ -1466,6 +1478,13 @@ func validateNotifyResultJSONValue(path string, value any, description string) e
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "acknowledged_at":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "When it was acknowledged; left out while it is open",
+			); err != nil {
+				return err
+			}
 		case "app":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -1566,6 +1585,7 @@ func validateNotifyResultJSONValue(path string, value any, description string) e
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
+				"acknowledged_at",
 				"app",
 				"at",
 				"channels",
@@ -1926,19 +1946,20 @@ func unknownJSONFieldError(path, field string, allowed []string) error {
 // Helper transform functions
 func decodeNotificationTransportToNotification(v *toolhttp.NotificationTransport) *Notification {
 	res := &Notification{
-		ID:           *v.ID,
-		At:           *v.At,
-		Title:        *v.Title,
-		Message:      *v.Message,
-		Level:        *v.Level,
-		Source:       v.Source,
-		App:          v.App,
-		Muted:        *v.Muted,
-		QuietUntil:   v.QuietUntil,
-		Status:       *v.Status,
-		SnoozedUntil: v.SnoozedUntil,
-		Reminded:     *v.Reminded,
-		RepeatUntil:  v.RepeatUntil,
+		ID:             *v.ID,
+		At:             *v.At,
+		Title:          *v.Title,
+		Message:        *v.Message,
+		Level:          *v.Level,
+		Source:         v.Source,
+		App:            v.App,
+		Muted:          *v.Muted,
+		QuietUntil:     v.QuietUntil,
+		Status:         *v.Status,
+		AcknowledgedAt: v.AcknowledgedAt,
+		SnoozedUntil:   v.SnoozedUntil,
+		Reminded:       *v.Reminded,
+		RepeatUntil:    v.RepeatUntil,
 	}
 	res.Channels = make([]string, len(v.Channels))
 	for i, val := range v.Channels {
@@ -1949,19 +1970,20 @@ func decodeNotificationTransportToNotification(v *toolhttp.NotificationTransport
 }
 func encodeNotificationToNotificationTransport(v *Notification) *toolhttp.NotificationTransport {
 	res := &toolhttp.NotificationTransport{
-		ID:           &v.ID,
-		At:           &v.At,
-		Title:        &v.Title,
-		Message:      &v.Message,
-		Level:        &v.Level,
-		Source:       v.Source,
-		App:          v.App,
-		Muted:        &v.Muted,
-		QuietUntil:   v.QuietUntil,
-		Status:       &v.Status,
-		SnoozedUntil: v.SnoozedUntil,
-		Reminded:     &v.Reminded,
-		RepeatUntil:  v.RepeatUntil,
+		ID:             &v.ID,
+		At:             &v.At,
+		Title:          &v.Title,
+		Message:        &v.Message,
+		Level:          &v.Level,
+		Source:         v.Source,
+		App:            v.App,
+		Muted:          &v.Muted,
+		QuietUntil:     v.QuietUntil,
+		Status:         &v.Status,
+		AcknowledgedAt: v.AcknowledgedAt,
+		SnoozedUntil:   v.SnoozedUntil,
+		Reminded:       &v.Reminded,
+		RepeatUntil:    v.RepeatUntil,
 	}
 	res.Channels = make([]string, len(v.Channels))
 	for i, val := range v.Channels {

@@ -159,6 +159,8 @@ type ListResultNotificationTransport struct {
 	// open until the user (or Claude, or a hook when the user answered in the
 	// session) acknowledges it
 	Status *string `json:"status"`
+	// When it was acknowledged; left out while it is open
+	AcknowledgedAt *string `json:"acknowledged_at,omitempty"`
 	// When it is told again, after the user snoozed it; left out when it is not
 	// snoozed
 	SnoozedUntil *string `json:"snoozed_until,omitempty"`
@@ -227,6 +229,9 @@ func ValidateListResultNotificationTransport(value *ListResultNotificationTransp
 		if !(*value.Status == "open" || *value.Status == "acknowledged") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *value.Status, []any{"open", "acknowledged"}))
 		}
+	}
+	if value.AcknowledgedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.acknowledged_at", *value.AcknowledgedAt, goa.FormatDateTime))
 	}
 	if value.SnoozedUntil != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.snoozed_until", *value.SnoozedUntil, goa.FormatDateTime))
@@ -452,6 +457,8 @@ type SendResultTransport struct {
 	// open until the user (or Claude, or a hook when the user answered in the
 	// session) acknowledges it
 	Status *string `json:"status"`
+	// When it was acknowledged; left out while it is open
+	AcknowledgedAt *string `json:"acknowledged_at,omitempty"`
 	// When it is told again, after the user snoozed it; left out when it is not
 	// snoozed
 	SnoozedUntil *string `json:"snoozed_until,omitempty"`
@@ -520,6 +527,9 @@ func ValidateSendResultTransport(value *SendResultTransport) (err error) {
 		if !(*value.Status == "open" || *value.Status == "acknowledged") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *value.Status, []any{"open", "acknowledged"}))
 		}
+	}
+	if value.AcknowledgedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.acknowledged_at", *value.AcknowledgedAt, goa.FormatDateTime))
 	}
 	if value.SnoozedUntil != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.snoozed_until", *value.SnoozedUntil, goa.FormatDateTime))
@@ -681,19 +691,20 @@ func EncodeSendResult(in *notify.Notification) ([]byte, error) {
 	var body *SendResultTransport
 	{
 		body = &SendResultTransport{
-			ID:           &in.ID,
-			At:           &in.At,
-			Title:        &in.Title,
-			Message:      &in.Message,
-			Level:        &in.Level,
-			Source:       in.Source,
-			App:          in.App,
-			Muted:        &in.Muted,
-			QuietUntil:   in.QuietUntil,
-			Status:       &in.Status,
-			SnoozedUntil: in.SnoozedUntil,
-			Reminded:     &in.Reminded,
-			RepeatUntil:  in.RepeatUntil,
+			ID:             &in.ID,
+			At:             &in.At,
+			Title:          &in.Title,
+			Message:        &in.Message,
+			Level:          &in.Level,
+			Source:         in.Source,
+			App:            in.App,
+			Muted:          &in.Muted,
+			QuietUntil:     in.QuietUntil,
+			Status:         &in.Status,
+			AcknowledgedAt: in.AcknowledgedAt,
+			SnoozedUntil:   in.SnoozedUntil,
+			Reminded:       &in.Reminded,
+			RepeatUntil:    in.RepeatUntil,
 		}
 		body.Channels = make([]string, len(in.Channels))
 		for i, val := range in.Channels {
@@ -721,19 +732,20 @@ func decodeSendPayloadRepeatTransportToRepeat(v *SendPayloadRepeatTransport) *no
 
 func encodeNotificationToListResultNotificationTransport(v *notify.Notification) *ListResultNotificationTransport {
 	res := &ListResultNotificationTransport{
-		ID:           &v.ID,
-		At:           &v.At,
-		Title:        &v.Title,
-		Message:      &v.Message,
-		Level:        &v.Level,
-		Source:       v.Source,
-		App:          v.App,
-		Muted:        &v.Muted,
-		QuietUntil:   v.QuietUntil,
-		Status:       &v.Status,
-		SnoozedUntil: v.SnoozedUntil,
-		Reminded:     &v.Reminded,
-		RepeatUntil:  v.RepeatUntil,
+		ID:             &v.ID,
+		At:             &v.At,
+		Title:          &v.Title,
+		Message:        &v.Message,
+		Level:          &v.Level,
+		Source:         v.Source,
+		App:            v.App,
+		Muted:          &v.Muted,
+		QuietUntil:     v.QuietUntil,
+		Status:         &v.Status,
+		AcknowledgedAt: v.AcknowledgedAt,
+		SnoozedUntil:   v.SnoozedUntil,
+		Reminded:       &v.Reminded,
+		RepeatUntil:    v.RepeatUntil,
 	}
 	res.Channels = make([]string, len(v.Channels))
 	for i, val := range v.Channels {
