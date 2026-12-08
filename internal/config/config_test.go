@@ -28,6 +28,9 @@ func TestLoadMissingIsDefaults(t *testing.T) {
 	if c.BannerSeconds() != DefaultBannerSeconds {
 		t.Errorf("banner seconds %d", c.BannerSeconds())
 	}
+	if c.BannerScreen() != ScreenMouse {
+		t.Errorf("banner screen %q", c.BannerScreen())
+	}
 }
 
 func TestStyles(t *testing.T) {
@@ -43,6 +46,7 @@ levels:
     channels: []
 banner:
   seconds: 15
+  screen: primary
 `))
 	if err != nil {
 		t.Fatal(err)
@@ -63,6 +67,9 @@ banner:
 	if c.BannerSeconds() != 15 {
 		t.Errorf("banner seconds %d", c.BannerSeconds())
 	}
+	if c.BannerScreen() != ScreenPrimary {
+		t.Errorf("banner screen %q", c.BannerScreen())
+	}
 	// The defaults are not changed.
 	if got := service.DefaultStyles()[service.Success].Channels; len(got) != 2 {
 		t.Errorf("defaults changed: %v", got)
@@ -77,6 +84,7 @@ func TestParseErrors(t *testing.T) {
 		{"unknown sound", "levels:\n  info:\n    sound: Beep\n", `no such sound "Beep"`},
 		{"empty title", "levels:\n  info:\n    title: \" \"\n", "title: empty"},
 		{"banner seconds", "banner:\n  seconds: -1\n", "banner.seconds"},
+		{"banner screen", "banner:\n  screen: left\n", `no such screen "left"`},
 		{"all at once", "levels:\n  info:\n    channels: [popup]\n    sound: Beep\n", "sound"},
 	}
 	for _, tt := range tests {

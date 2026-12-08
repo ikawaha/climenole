@@ -94,7 +94,10 @@ levels:
 
 banner:
   seconds: 15                                  # how long a banner that is not sticky stays (8 by default)
+  screen: primary                              # the screen with the menu bar (mouse by default: the one with the pointer)
 ```
+
+With several displays, the edges of every screen glow, and banners appear on the screen with the mouse pointer.
 
 ```sh
 climenole config -init   # write an example

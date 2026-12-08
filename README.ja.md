@@ -95,7 +95,10 @@ levels:
 
 banner:
   seconds: 15                                  # 残らないバナーの表示秒数（既定は 8）
+  screen: primary                              # メニューバーのある画面に出す（既定は mouse: マウスのある画面）
 ```
+
+ディスプレイが複数あるときは、光はすべての画面の縁に、バナーはマウスのある画面に出ます。
 
 ```sh
 climenole config -init   # 例を書き出す

@@ -61,7 +61,20 @@ type Banner struct {
 	// Seconds is how long a banner that is not sticky stays; 0 for the
 	// default.
 	Seconds int `yaml:"seconds"`
+	// Screen is the screen the banners are shown on: mouse (the default)
+	// for the one with the mouse pointer, or primary for the one with the
+	// menu bar.
+	Screen string `yaml:"screen"`
 }
+
+// The screens a banner may be shown on.
+const (
+	ScreenMouse   = "mouse"
+	ScreenPrimary = "primary"
+)
+
+// Screens are the values of banner.screen.
+var Screens = []string{ScreenMouse, ScreenPrimary}
 
 // Path is the path of the config: $CLIMENOLE_CONFIG, or
 // $XDG_CONFIG_HOME/climenole/config.yaml (~/.config/climenole/config.yaml).
@@ -162,6 +175,9 @@ func (c *Config) Validate() error {
 	if c.Banner.Seconds < 0 || c.Banner.Seconds > maxBannerSeconds {
 		errs = append(errs, fmt.Errorf("banner.seconds: %d is not from 1 to %d (0 for the default)", c.Banner.Seconds, maxBannerSeconds))
 	}
+	if c.Banner.Screen != "" && !slices.Contains(Screens, c.Banner.Screen) {
+		errs = append(errs, fmt.Errorf("banner.screen: no such screen %q (%s)", c.Banner.Screen, strings.Join(Screens, ", ")))
+	}
 	return errors.Join(errs...)
 }
 
@@ -192,6 +208,15 @@ func (c *Config) BannerSeconds() int {
 		return c.Banner.Seconds
 	}
 	return DefaultBannerSeconds
+}
+
+// BannerScreen is the screen the banners are shown on: ScreenMouse or
+// ScreenPrimary.
+func (c *Config) BannerScreen() string {
+	if c.Banner.Screen != "" {
+		return c.Banner.Screen
+	}
+	return ScreenMouse
 }
 
 // Watch calls apply with the config at path, now and each time the file
@@ -250,4 +275,5 @@ levels:
 
 banner:
   seconds: 8 # how long a banner of info, success and warning stays
+  screen: mouse # mouse: the screen with the mouse pointer; primary: the one with the menu bar
 `

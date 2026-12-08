@@ -143,6 +143,7 @@ func (a *app) watchConfig() {
 		func(c *config.Config) {
 			a.svc.SetStyles(c.Styles(service.DefaultStyles()))
 			a.banner.seconds.Store(int64(c.BannerSeconds()))
+			a.banner.which.Store(c.BannerScreen())
 			setErr("")
 		},
 		func(err error) {

@@ -420,7 +420,7 @@ func cmdConfig(args []string, out io.Writer) error {
 		}
 		fmt.Fprintf(out, "%-10s %-16s %-36s %s\n", level, st.Title, channels, sound)
 	}
-	fmt.Fprintf(out, "\nbanner: %d seconds\n", c.BannerSeconds())
+	fmt.Fprintf(out, "\nbanner: %d seconds, on the screen of the %s\n", c.BannerSeconds(), map[string]string{config.ScreenMouse: "mouse pointer", config.ScreenPrimary: "menu bar"}[c.BannerScreen()])
 	return nil
 }
 
