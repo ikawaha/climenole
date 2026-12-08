@@ -56,7 +56,7 @@ func (t *todoStore) load() []*notify.Notification {
 	list := make([]*notify.Notification, 0, len(saved))
 	for _, s := range saved {
 		list = append(list, &notify.Notification{
-			ID: s.ID, At: s.At, Title: s.Title, Message: s.Message, Level: s.Level,
+			ID: s.ID, At: s.At, Title: s.Title, Todo: s.Todo, Message: s.Message, Level: s.Level,
 			Source: s.Source, App: s.App, Status: s.Status, AcknowledgedAt: s.AcknowledgedAt, Channels: []string{},
 		})
 	}
@@ -70,6 +70,7 @@ type savedTodo struct {
 	ID             int64   `json:"id"`
 	At             string  `json:"at"`
 	Title          string  `json:"title"`
+	Todo           *string `json:"todo,omitempty"`
 	Message        string  `json:"message"`
 	Level          string  `json:"level"`
 	Source         *string `json:"source,omitempty"`
@@ -87,7 +88,7 @@ func (t *todoStore) save(todos []*notify.Notification, now time.Time) {
 	saved := []savedTodo{}
 	for _, n := range kept(todos, now) {
 		saved = append(saved, savedTodo{
-			ID: n.ID, At: n.At, Title: n.Title, Message: n.Message, Level: n.Level,
+			ID: n.ID, At: n.At, Title: n.Title, Todo: n.Todo, Message: n.Message, Level: n.Level,
 			Source: n.Source, App: n.App, Status: n.Status, AcknowledgedAt: n.AcknowledgedAt,
 		})
 	}
@@ -158,6 +159,7 @@ func newTodoWindow(w *application.App, tx texts) *todoWindow {
 type todoItem struct {
 	ID      int64  `json:"id"`
 	Title   string `json:"title"`
+	Todo    string `json:"todo,omitempty"`
 	Message string `json:"message"`
 	Level   string `json:"level"`
 	Source  string `json:"source,omitempty"`
@@ -209,6 +211,9 @@ func itemOf(n *notify.Notification, at string, now time.Time) todoItem {
 	it := todoItem{ID: n.ID, Title: n.Title, Message: n.Message, Level: n.Level, App: n.App != nil, Time: shortTime(at, now)}
 	if n.Source != nil {
 		it.Source = *n.Source
+	}
+	if n.Todo != nil {
+		it.Todo = *n.Todo
 	}
 	return it
 }

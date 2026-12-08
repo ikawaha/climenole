@@ -81,7 +81,7 @@ func (p *presenter) notifyCenter(n service.Notice) bool {
 		ID:       "climenole-" + strconv.FormatInt(n.ID, 10),
 		Title:    n.Title,
 		Subtitle: n.Source,
-		Body:     n.Message,
+		Body:     n.Text(),
 		Sound:    &notifications.NotificationSound{Silent: true},
 	})
 	if err != nil {
@@ -99,6 +99,9 @@ func wireOf(n service.Notice) *notify.Notification {
 	}
 	if n.App != "" {
 		w.App = &n.App
+	}
+	if n.Todo != "" {
+		w.Todo = &n.Todo
 	}
 	return w
 }
@@ -153,6 +156,7 @@ type bannerData struct {
 	// the front; "" for none.
 	OpenLabel string `json:"openLabel,omitempty"`
 	Title     string `json:"title"`
+	Todo      string `json:"todo,omitempty"`
 	Message   string `json:"message"`
 	Level     string `json:"level"`
 	Source    string `json:"source,omitempty"`
@@ -175,6 +179,9 @@ func (b *bannerWindow) push(n *notify.Notification, sticky bool) {
 	}
 	if n.Source != nil {
 		d.Source = *n.Source
+	}
+	if n.Todo != nil {
+		d.Todo = *n.Todo
 	}
 	if n.App != nil && n.ID != 0 {
 		d.OpenLabel = b.openLabel

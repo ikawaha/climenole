@@ -55,6 +55,7 @@ paths:
                                       source: climenole
                                       status: open
                                       title: Build finished
+                                      todo: Approve the migration plan
                                     - acknowledged_at: "1977-03-07T16:36:56Z"
                                       app: com.apple.Terminal
                                       at: "2026-12-08T15:00:00+09:00"
@@ -73,6 +74,7 @@ paths:
                                       source: climenole
                                       status: open
                                       title: Build finished
+                                      todo: Approve the migration plan
         post:
             tags:
                 - notify
@@ -99,6 +101,7 @@ paths:
                             sound: Purr
                             source: climenole
                             title: Tests finished
+                            todo: Approve the migration plan
             responses:
                 "200":
                     description: OK response.
@@ -124,6 +127,7 @@ paths:
                                 source: climenole
                                 status: open
                                 title: Build finished
+                                todo: Approve the migration plan
                 "400":
                     description: 'bad_request: repeat is not valid: for_minutes shorter than every_minutes, or too many notifications repeat already'
                     content:
@@ -189,6 +193,7 @@ paths:
                                 source: climenole
                                 status: acknowledged
                                 title: Build finished
+                                todo: Approve the migration plan
                 "404":
                     description: 'not_found: No notification has the id'
                     content:
@@ -474,6 +479,12 @@ components:
                     type: string
                     description: Title
                     example: Build finished
+                todo:
+                    type: string
+                    description: What Claude wants the user to do, when it said
+                    example: Approve the migration plan
+                    minLength: 1
+                    maxLength: 200
             description: A notification sent to the user
             example:
                 acknowledged_at: "1982-04-22T18:39:06Z"
@@ -493,6 +504,7 @@ components:
                 source: climenole
                 status: open
                 title: Build finished
+                todo: Approve the migration plan
             required:
                 - id
                 - at
@@ -529,6 +541,7 @@ components:
                           source: climenole
                           status: open
                           title: Build finished
+                          todo: Approve the migration plan
                         - acknowledged_at: "1977-03-07T16:36:56Z"
                           app: com.apple.Terminal
                           at: "2026-12-08T15:00:00+09:00"
@@ -547,6 +560,7 @@ components:
                           source: climenole
                           status: open
                           title: Build finished
+                          todo: Approve the migration plan
             description: Notifications sent, the newest first
             example:
                 notifications:
@@ -568,6 +582,7 @@ components:
                       source: climenole
                       status: open
                       title: Build finished
+                      todo: Approve the migration plan
                     - acknowledged_at: "1977-03-07T16:36:56Z"
                       app: com.apple.Terminal
                       at: "2026-12-08T15:00:00+09:00"
@@ -586,6 +601,7 @@ components:
                       source: climenole
                       status: open
                       title: Build finished
+                      todo: Approve the migration plan
             required:
                 - notifications
         Quiet:
@@ -667,7 +683,7 @@ components:
                         - attention
                 message:
                     type: string
-                    description: What to tell, in one or two short sentences
+                    description: What happened, in one or two short sentences
                     example: The tests passed. Ready to commit?
                     minLength: 1
                     maxLength: 1000
@@ -702,6 +718,12 @@ components:
                     description: Title; by default the one of the level (Done, Failed, Waiting for you, ...)
                     example: Tests finished
                     maxLength: 200
+                todo:
+                    type: string
+                    description: 'What you want the user to do, as a short imperative sentence the user can check off, in the language of the conversation, such as "Approve the migration plan" or "Choose the name of the package". Give it with level attention and error: it heads the item in the user''s list of things to do, and message below it tells what happened. Leave it out when nothing is asked of the user'
+                    example: Approve the migration plan
+                    minLength: 1
+                    maxLength: 200
             description: Request body for send.
             example:
                 app: com.apple.Terminal
@@ -716,6 +738,7 @@ components:
                 sound: Purr
                 source: climenole
                 title: Tests finished
+                todo: Approve the migration plan
             required:
                 - message
         SetQuietRequestBody:

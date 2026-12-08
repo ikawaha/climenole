@@ -111,6 +111,14 @@ func ValidateNotifyPayloadTransport(body *NotifyPayloadTransport) (err error) {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.app", *body.App, utf8.RuneCountInString(*body.App), 255, false))
 		}
 	}
+	if body.Todo != nil {
+		if utf8.RuneCountInString(*body.Todo) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.todo", *body.Todo, utf8.RuneCountInString(*body.Todo), 1, true))
+		}
+		if utf8.RuneCountInString(*body.Todo) > 200 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.todo", *body.Todo, utf8.RuneCountInString(*body.Todo), 200, false))
+		}
+	}
 	return
 }
 
@@ -145,6 +153,14 @@ func ValidateNotifyResultTransport(body *NotifyResultTransport) (err error) {
 	}
 	if body.At != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.at", *body.At, goa.FormatDateTime))
+	}
+	if body.Todo != nil {
+		if utf8.RuneCountInString(*body.Todo) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.todo", *body.Todo, utf8.RuneCountInString(*body.Todo), 1, true))
+		}
+		if utf8.RuneCountInString(*body.Todo) > 200 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.todo", *body.Todo, utf8.RuneCountInString(*body.Todo), 200, false))
+		}
 	}
 	if body.Level != nil {
 		if !(*body.Level == "info" || *body.Level == "success" || *body.Level == "warning" || *body.Level == "error" || *body.Level == "attention") {
@@ -213,6 +229,14 @@ func ValidateNotificationTransport(body *NotificationTransport) (err error) {
 	}
 	if body.At != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.at", *body.At, goa.FormatDateTime))
+	}
+	if body.Todo != nil {
+		if utf8.RuneCountInString(*body.Todo) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.todo", *body.Todo, utf8.RuneCountInString(*body.Todo), 1, true))
+		}
+		if utf8.RuneCountInString(*body.Todo) > 200 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.todo", *body.Todo, utf8.RuneCountInString(*body.Todo), 200, false))
+		}
 	}
 	if body.Level != nil {
 		if !(*body.Level == "info" || *body.Level == "success" || *body.Level == "warning" || *body.Level == "error" || *body.Level == "attention") {

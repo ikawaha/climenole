@@ -55,9 +55,20 @@ type Notice struct {
 	Source   string
 	Channels []string
 	Sound    string // a sound of the system, for the sound channel
+	// Todo is what Claude wants the user to do; "" when it did not say.
+	Todo string
 	// App is the bundle identifier of the app the notification came from,
 	// brought to the front when the user clicks it; "" when not known.
 	App string
+}
+
+// Text is what a notification center shows of the notice: what to do
+// first, when it is said, then what happened.
+func (n Notice) Text() string {
+	if n.Todo != "" {
+		return n.Todo + "\n" + n.Message
+	}
+	return n.Message
 }
 
 // Sticky tells whether a banner of the notice stays until clicked.
@@ -381,6 +392,9 @@ func (s *Service) Send(ctx context.Context, p *notify.SendPayload) (*notify.Noti
 	if n.App != "" {
 		res.App = &n.App
 	}
+	if n.Todo != "" {
+		res.Todo = &n.Todo
+	}
 
 	s.mu.Lock()
 	e := &entry{notice: n, wire: res}
@@ -468,6 +482,9 @@ func (s *Service) Restore(todos []*notify.Notification) {
 		}
 		if w.App != nil {
 			n.App = *w.App
+		}
+		if w.Todo != nil {
+			n.Todo = *w.Todo
 		}
 		restored = append(restored, &entry{notice: n, wire: w})
 		s.nextID = max(s.nextID, w.ID+1)
@@ -689,6 +706,9 @@ func (s *Service) noticeOf(p *notify.SendPayload) Notice {
 		n.Source = strings.TrimSpace(*p.Source)
 	}
 	n.App = s.appOf(n.Source, p.App)
+	if p.Todo != nil {
+		n.Todo = strings.TrimSpace(*p.Todo)
+	}
 	if p.Channels != nil {
 		n.Channels = uniq(p.Channels)
 	}

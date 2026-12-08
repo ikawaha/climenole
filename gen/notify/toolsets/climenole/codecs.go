@@ -225,6 +225,11 @@ var listNotificationsResultFields = []tools.FieldMetadata{
 		Description: "Message",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("notifications"), tools.DynamicField{}, tools.FixedField("todo")},
+		JSONType:    "string",
+		Description: "What Claude wants the user to do, when it said",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("notifications"), tools.DynamicField{}, tools.FixedField("level")},
 		JSONType:    "string",
 		Description: "How much it asks of the user, which chooses how it is told when channels is left out: info (a notification), success (a notification and a sound), warning (a banner and a sound), error and attention (a banner, a sound and a flash of the screen). attention is for when Claude waits for the user: a question, a permission, a choice",
@@ -292,7 +297,7 @@ var notifyPayloadFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("message")},
 		JSONType:    "string",
-		Description: "What to tell, in one or two short sentences",
+		Description: "What happened, in one or two short sentences",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("title")},
@@ -344,6 +349,11 @@ var notifyPayloadFields = []tools.FieldMetadata{
 		JSONType:    "string",
 		Description: "Leave it out: the hooks of Claude Code set it. The bundle identifier of the app the session runs in (such as com.apple.Terminal), brought to the front when the user clicks the notification; when left out, the one the hooks told last for the same source",
 	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("todo")},
+		JSONType:    "string",
+		Description: "What you want the user to do, as a short imperative sentence the user can check off, in the language of the conversation, such as \"Approve the migration plan\" or \"Choose the name of the package\". Give it with level attention and error: it heads the item in the user's list of things to do, and message below it tells what happened. Leave it out when nothing is asked of the user",
+	},
 }
 var notifyResultFields = []tools.FieldMetadata{
 	{
@@ -369,6 +379,11 @@ var notifyResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("message")},
 		JSONType:    "string",
 		Description: "Message",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("todo")},
+		JSONType:    "string",
+		Description: "What Claude wants the user to do, when it said",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("level")},
@@ -949,6 +964,7 @@ func MarshalNotifyPayload(v *NotifyPayload) ([]byte, error) {
 		Source:  in.Source,
 		Sound:   in.Sound,
 		App:     in.App,
+		Todo:    in.Todo,
 	}
 	if in.Channels != nil {
 		out.Channels = make([]string, len(in.Channels))
@@ -988,6 +1004,7 @@ func UnmarshalNotifyPayload(data []byte) (*NotifyPayload, error) {
 		Source:  in.Source,
 		Sound:   in.Sound,
 		App:     in.App,
+		Todo:    in.Todo,
 	}
 	if in.Level != nil {
 		out.Level = *in.Level
@@ -1020,6 +1037,7 @@ func MarshalNotifyResult(v *NotifyResult) ([]byte, error) {
 		At:             &in.At,
 		Title:          &in.Title,
 		Message:        &in.Message,
+		Todo:           in.Todo,
 		Level:          &in.Level,
 		Source:         in.Source,
 		App:            in.App,
@@ -1063,6 +1081,7 @@ func UnmarshalNotifyResult(data []byte) (*NotifyResult, error) {
 		At:             *in.At,
 		Title:          *in.Title,
 		Message:        *in.Message,
+		Todo:           in.Todo,
 		Level:          *in.Level,
 		Source:         in.Source,
 		App:            in.App,
@@ -1307,7 +1326,7 @@ func validateNotifyPayloadJSONValue(path string, value any, description string) 
 		case "message":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "What to tell, in one or two short sentences",
+				typed[key], "What happened, in one or two short sentences",
 			); err != nil {
 				return err
 			}
@@ -1339,6 +1358,13 @@ func validateNotifyPayloadJSONValue(path string, value any, description string) 
 			); err != nil {
 				return err
 			}
+		case "todo":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "What you want the user to do, as a short imperative sentence the user can check off, in the language of the conversation, such as \"Approve the migration plan\" or \"Choose the name of the package\". Give it with level attention and error: it heads the item in the user's list of things to do, and message below it tells what happened. Leave it out when nothing is asked of the user",
+			); err != nil {
+				return err
+			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"app",
@@ -1349,6 +1375,7 @@ func validateNotifyPayloadJSONValue(path string, value any, description string) 
 				"sound",
 				"source",
 				"title",
+				"todo",
 			})
 		}
 	}
@@ -1583,6 +1610,13 @@ func validateNotifyResultJSONValue(path string, value any, description string) e
 			); err != nil {
 				return err
 			}
+		case "todo":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "What Claude wants the user to do, when it said",
+			); err != nil {
+				return err
+			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"acknowledged_at",
@@ -1600,6 +1634,7 @@ func validateNotifyResultJSONValue(path string, value any, description string) e
 				"source",
 				"status",
 				"title",
+				"todo",
 			})
 		}
 	}
@@ -1950,6 +1985,7 @@ func decodeNotificationTransportToNotification(v *toolhttp.NotificationTransport
 		At:             *v.At,
 		Title:          *v.Title,
 		Message:        *v.Message,
+		Todo:           v.Todo,
 		Level:          *v.Level,
 		Source:         v.Source,
 		App:            v.App,
@@ -1974,6 +2010,7 @@ func encodeNotificationToNotificationTransport(v *Notification) *toolhttp.Notifi
 		At:             &v.At,
 		Title:          &v.Title,
 		Message:        &v.Message,
+		Todo:           v.Todo,
 		Level:          &v.Level,
 		Source:         v.Source,
 		App:            v.App,

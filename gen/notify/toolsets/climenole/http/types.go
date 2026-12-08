@@ -46,7 +46,7 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	NotifyPayloadTransport struct {
-		// What to tell, in one or two short sentences
+		// What happened, in one or two short sentences
 		Message *string `json:"message"`
 		// Title; by default the one of the level (Done, Failed, Waiting for you, ...)
 		Title *string `json:"title,omitempty"`
@@ -84,6 +84,13 @@ type (
 		// when the user clicks the notification; when left out, the one the hooks told
 		// last for the same source
 		App *string `json:"app,omitempty"`
+		// What you want the user to do, as a short imperative sentence the user can
+		// check off, in the language of the conversation, such as "Approve the
+		// migration plan" or "Choose the name of the package". Give it with level
+		// attention and error: it heads the item in the user's list of things to do,
+		// and message below it tells what happened. Leave it out when nothing is asked
+		// of the user
+		Todo *string `json:"todo,omitempty"`
 	}
 	// NotifyResultTransport is the internal JSON transport type for NotifyResult.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -98,6 +105,8 @@ type (
 		Title *string `json:"title"`
 		// Message
 		Message *string `json:"message"`
+		// What Claude wants the user to do, when it said
+		Todo *string `json:"todo,omitempty"`
 		// How much it asks of the user, which chooses how it is told when channels is
 		// left out: info (a notification), success (a notification and a sound),
 		// warning (a banner and a sound), error and attention (a banner, a sound and a
@@ -149,6 +158,8 @@ type (
 		Title *string `json:"title"`
 		// Message
 		Message *string `json:"message"`
+		// What Claude wants the user to do, when it said
+		Todo *string `json:"todo,omitempty"`
 		// How much it asks of the user, which chooses how it is told when channels is
 		// left out: info (a notification), success (a notification and a sound),
 		// warning (a banner and a sound), error and attention (a banner, a sound and a

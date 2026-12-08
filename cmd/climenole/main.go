@@ -151,6 +151,7 @@ type sendPayload struct {
 	Sound    string   `json:"sound,omitempty"`
 	Repeat   *repeat  `json:"repeat,omitempty"`
 	App      string   `json:"app,omitempty"`
+	Todo     string   `json:"todo,omitempty"`
 }
 
 // repeat is the repeat of a notification.
@@ -168,6 +169,7 @@ func cmdSend(args []string) error {
 	fs.StringVar(&p.Source, "source", "", "what it is about, such as the name of the project")
 	fs.Var(&channels, "channel", "notification, banner, flash, sound or speech; may be repeated or comma separated")
 	fs.StringVar(&p.Sound, "sound", "", "a sound of the system (Glass, Ping, Basso, ...)")
+	fs.StringVar(&p.Todo, "todo", "", "what the user is asked to do, which heads the item in the list of things to do")
 	fs.StringVar(&p.App, "app", "", "the bundle identifier of the app brought to the front when the notification is clicked (com.apple.Terminal)")
 	every := fs.Int("repeat-every", 0, "tell it again every this many minutes until it is acknowledged (with -repeat-for)")
 	span := fs.Int("repeat-for", 0, "minutes after which it is no longer told again")

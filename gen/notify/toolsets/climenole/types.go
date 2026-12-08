@@ -31,7 +31,7 @@ type (
 	}
 	// NotifyPayload defines the JSON payload for the climenole.notify tool.
 	NotifyPayload = struct {
-		// What to tell, in one or two short sentences
+		// What happened, in one or two short sentences
 		Message string
 		// Title; by default the one of the level (Done, Failed, Waiting for you, ...)
 		Title *string
@@ -69,6 +69,13 @@ type (
 		// when the user clicks the notification; when left out, the one the hooks told
 		// last for the same source
 		App *string
+		// What you want the user to do, as a short imperative sentence the user can
+		// check off, in the language of the conversation, such as "Approve the
+		// migration plan" or "Choose the name of the package". Give it with level
+		// attention and error: it heads the item in the user's list of things to do,
+		// and message below it tells what happened. Leave it out when nothing is asked
+		// of the user
+		Todo *string
 	}
 	// NotifyResult defines the JSON result for the climenole.notify tool.
 	NotifyResult = struct {
@@ -80,6 +87,8 @@ type (
 		Title string
 		// Message
 		Message string
+		// What Claude wants the user to do, when it said
+		Todo *string
 		// How much it asks of the user, which chooses how it is told when channels is
 		// left out: info (a notification), success (a notification and a sound),
 		// warning (a banner and a sound), error and attention (a banner, a sound and a
@@ -128,6 +137,8 @@ type (
 		Title string
 		// Message
 		Message string
+		// What Claude wants the user to do, when it said
+		Todo *string
 		// How much it asks of the user, which chooses how it is told when channels is
 		// left out: info (a notification), success (a notification and a sound),
 		// warning (a banner and a sound), error and attention (a banner, a sound and a

@@ -23,7 +23,7 @@ func notifyCenter(n service.Notice) bool {
 	if n.Source != "" {
 		title += " — " + n.Source
 	}
-	return start("notify-send", "--app-name=climenole", "--urgency="+urgency, "--", title, n.Message)
+	return start("notify-send", "--app-name=climenole", "--urgency="+urgency, "--", title, n.Text())
 }
 
 // soundDir is where the freedesktop sound theme is.

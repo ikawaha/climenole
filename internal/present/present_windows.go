@@ -19,7 +19,7 @@ func notifyCenter(n service.Notice) bool {
 	if n.Source != "" {
 		title += " — " + n.Source
 	}
-	t := toast.Notification{AppID: "climenole", Title: title, Body: n.Message, Audio: toast.Silent, Duration: toast.Short}
+	t := toast.Notification{AppID: "climenole", Title: title, Body: n.Text(), Audio: toast.Silent, Duration: toast.Short}
 	if n.Sticky() {
 		t.Duration = toast.Long
 	}

@@ -17,7 +17,7 @@ import (
 // SendRequestBody is the type of the "notify" service "send" endpoint HTTP
 // request body.
 type SendRequestBody struct {
-	// What to tell, in one or two short sentences
+	// What happened, in one or two short sentences
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 	// Title; by default the one of the level (Done, Failed, Waiting for you, ...)
 	Title *string `form:"title,omitempty" json:"title,omitempty" xml:"title,omitempty"`
@@ -55,6 +55,13 @@ type SendRequestBody struct {
 	// when the user clicks the notification; when left out, the one the hooks told
 	// last for the same source
 	App *string `form:"app,omitempty" json:"app,omitempty" xml:"app,omitempty"`
+	// What you want the user to do, as a short imperative sentence the user can
+	// check off, in the language of the conversation, such as "Approve the
+	// migration plan" or "Choose the name of the package". Give it with level
+	// attention and error: it heads the item in the user's list of things to do,
+	// and message below it tells what happened. Leave it out when nothing is asked
+	// of the user
+	Todo *string `form:"todo,omitempty" json:"todo,omitempty" xml:"todo,omitempty"`
 }
 
 // AckRequestBody is the type of the "notify" service "ack" endpoint HTTP
@@ -91,6 +98,8 @@ type SendResponseBody struct {
 	Title string `form:"title" json:"title" xml:"title"`
 	// Message
 	Message string `form:"message" json:"message" xml:"message"`
+	// What Claude wants the user to do, when it said
+	Todo *string `form:"todo,omitempty" json:"todo,omitempty" xml:"todo,omitempty"`
 	// How much it asks of the user, which chooses how it is told when channels is
 	// left out: info (a notification), success (a notification and a sound),
 	// warning (a banner and a sound), error and attention (a banner, a sound and a
@@ -148,6 +157,8 @@ type SnoozeResponseBody struct {
 	Title string `form:"title" json:"title" xml:"title"`
 	// Message
 	Message string `form:"message" json:"message" xml:"message"`
+	// What Claude wants the user to do, when it said
+	Todo *string `form:"todo,omitempty" json:"todo,omitempty" xml:"todo,omitempty"`
 	// How much it asks of the user, which chooses how it is told when channels is
 	// left out: info (a notification), success (a notification and a sound),
 	// warning (a banner and a sound), error and attention (a banner, a sound and a
@@ -293,6 +304,8 @@ type NotificationResponseBody struct {
 	Title string `form:"title" json:"title" xml:"title"`
 	// Message
 	Message string `form:"message" json:"message" xml:"message"`
+	// What Claude wants the user to do, when it said
+	Todo *string `form:"todo,omitempty" json:"todo,omitempty" xml:"todo,omitempty"`
 	// How much it asks of the user, which chooses how it is told when channels is
 	// left out: info (a notification), success (a notification and a sound),
 	// warning (a banner and a sound), error and attention (a banner, a sound and a
@@ -348,6 +361,7 @@ func NewSendResponseBody(res *notify.Notification) *SendResponseBody {
 		At:             res.At,
 		Title:          res.Title,
 		Message:        res.Message,
+		Todo:           res.Todo,
 		Level:          res.Level,
 		Source:         res.Source,
 		App:            res.App,
@@ -393,6 +407,7 @@ func NewSnoozeResponseBody(res *notify.Notification) *SnoozeResponseBody {
 		At:             res.At,
 		Title:          res.Title,
 		Message:        res.Message,
+		Todo:           res.Todo,
 		Level:          res.Level,
 		Source:         res.Source,
 		App:            res.App,
@@ -518,6 +533,7 @@ func NewSendPayload(body *SendRequestBody) *notify.SendPayload {
 		Source:  body.Source,
 		Sound:   body.Sound,
 		App:     body.App,
+		Todo:    body.Todo,
 	}
 	if body.Level != nil {
 		v.Level = *body.Level
@@ -622,6 +638,14 @@ func ValidateSendRequestBody(body *SendRequestBody) (err error) {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.app", *body.App, "^[A-Za-z0-9][A-Za-z0-9.-]*$"))
 		if utf8.RuneCountInString(*body.App) > 255 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.app", *body.App, utf8.RuneCountInString(*body.App), 255, false))
+		}
+	}
+	if body.Todo != nil {
+		if utf8.RuneCountInString(*body.Todo) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.todo", *body.Todo, utf8.RuneCountInString(*body.Todo), 1, true))
+		}
+		if utf8.RuneCountInString(*body.Todo) > 200 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.todo", *body.Todo, utf8.RuneCountInString(*body.Todo), 200, false))
 		}
 	}
 	return

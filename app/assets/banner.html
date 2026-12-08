@@ -20,6 +20,8 @@
   .title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .source { color: color-mix(in srgb, CanvasText 55%, transparent); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .time { margin-left: auto; color: color-mix(in srgb, CanvasText 45%, transparent); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .todo { margin-top: 3px; font-weight: 600; overflow-wrap: anywhere; }
+  .todo + .msg { font-size: 12px; opacity: .8; }
   .msg { margin-top: 2px; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
   .close { position: absolute; top: 6px; right: 8px; color: color-mix(in srgb, CanvasText 45%, transparent); font-size: 14px; }
   .actions { display: flex; gap: 6px; margin-top: 6px; }
@@ -62,7 +64,9 @@
       head.append(el("span", "title", n.title));
       if (n.source) head.append(el("span", "source", n.source));
       head.append(el("span", "time", n.time));
-      body.append(head, el("div", "msg", n.message));
+      body.append(head);
+      if (n.todo) body.append(el("div", "todo", n.todo));
+      body.append(el("div", "msg", n.message));
       const actions = el("div", "actions");
       for (const s of n.snooze ?? []) {
         const b = el("button", "", s.label);

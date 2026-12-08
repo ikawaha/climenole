@@ -95,12 +95,17 @@ func startCmd(cmd *exec.Cmd) bool {
 	return true
 }
 
-// SpeechOf is what is read aloud of n.
+// SpeechOf is what is read aloud of n: what to do when it is said, or else
+// what happened.
 func SpeechOf(n service.Notice) string {
-	if n.Source != "" {
-		return n.Source + ": " + n.Message
+	text := n.Message
+	if n.Todo != "" {
+		text = n.Todo
 	}
-	return n.Message
+	if n.Source != "" {
+		return n.Source + ": " + text
+	}
+	return text
 }
 
 // Headless tells notifications without the app: in the notification center

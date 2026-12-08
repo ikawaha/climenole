@@ -111,6 +111,8 @@ climenole config         # 設定を確かめ、level ごとの知らせ方を�
 
 ユーザーがすることのある `error` と `attention` の知らせは、確認するまで「やること」になります。メニューの **やること (N)…** で窓を開くと一覧が出ます。済んだらチェックを付け、行をクリックすると知らせの来たアプリに戻ります。メニューバーの風船の横に、残っている数が出ます。やることは `~/.local/state/climenole/todos.json` に保存され、再起動しても残ります。済んだものは 3 日間、下に残ります。
 
+MCP の instructions で、Claude にはこれらの知らせに `todo`（ユーザーにしてほしいことを、チェックを付けられる短い文で。例:「マイグレーションの計画を見て承認する」）を付けるよう頼んでいます。`todo` はやることの項目とバナーの見出しになり、その下に `message`（何が起きたか）が出ます。フックから来る知らせには `todo` がないので、message を出します。
+
 ### 離席中はスマホへ転送する
 
 climenole は自分では Mac の外に何も送りません。コマンドを書いておくと、Mac が 5 分使われていないときに、`error` と `attention` の知らせでそのコマンドを実行します。転送先は [ntfy](https://ntfy.sh)、Pushover、Slack の Webhook など、コマンドで送れるものなら何でも使えます。
@@ -122,7 +124,7 @@ forward:
   away_minutes: 5              # 0 ならいつでも転送する
 ```
 
-- 知らせの中身は環境変数 `CLIMENOLE_ID`・`CLIMENOLE_LEVEL`・`CLIMENOLE_TITLE`・`CLIMENOLE_MESSAGE`・`CLIMENOLE_SOURCE`・`CLIMENOLE_AT` で渡します。`"$CLIMENOLE_MESSAGE"` のように引用符で囲んで使ってください。文字列がコマンドに埋め込まれることはありません
+- 知らせの中身は環境変数 `CLIMENOLE_ID`・`CLIMENOLE_LEVEL`・`CLIMENOLE_TITLE`・`CLIMENOLE_MESSAGE`・`CLIMENOLE_TODO`・`CLIMENOLE_SOURCE`・`CLIMENOLE_AT` で渡します。`"$CLIMENOLE_MESSAGE"` のように引用符で囲んで使ってください。文字列がコマンドに埋め込まれることはありません
 - コマンドはホームディレクトリで `/bin/sh -c` で実行します。1 つずつ順に、最長 1 分です。`channels: []` の level も転送します。ミュート中・しばらく静かにしている間は転送しません
 - Claude の書いた内容が Mac の外に出ます。見られて困る内容がありうるなら、タイトルだけ送ってください。ntfy.sh のトピックは名前を知っていれば誰でも読めるので、長くランダムな名前にしてください。コマンドに秘密が含まれるなら設定ファイルを `chmod 600` に。`climenole config` は、ほかの人が読めるときに警告します
 

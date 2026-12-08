@@ -55,7 +55,7 @@ type Config struct {
 // Mac, which sends them on, as to a phone.
 type Forward struct {
 	// Command is run by /bin/sh -c with the notification in CLIMENOLE_ID,
-	// CLIMENOLE_LEVEL, CLIMENOLE_TITLE, CLIMENOLE_MESSAGE, CLIMENOLE_SOURCE
+	// CLIMENOLE_LEVEL, CLIMENOLE_TITLE, CLIMENOLE_MESSAGE, CLIMENOLE_TODO, CLIMENOLE_SOURCE
 	// and CLIMENOLE_AT; empty for none.
 	Command string `yaml:"command"`
 	// Levels are the levels forwarded; error and attention when left out.
@@ -342,7 +342,7 @@ banner:
 
 # forward runs a command on notifications while you are away from the Mac,
 # to send them on, as to your phone. The notification is in the variables
-# CLIMENOLE_ID, CLIMENOLE_LEVEL, CLIMENOLE_TITLE, CLIMENOLE_MESSAGE,
+# CLIMENOLE_ID, CLIMENOLE_LEVEL, CLIMENOLE_TITLE, CLIMENOLE_MESSAGE, CLIMENOLE_TODO,
 # CLIMENOLE_SOURCE and CLIMENOLE_AT: use them as "$CLIMENOLE_MESSAGE", never
 # pasted into the command. What is sent leaves this Mac; keep this file to
 # yourself (chmod 600) when the command holds a secret.

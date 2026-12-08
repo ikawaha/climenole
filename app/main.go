@@ -427,7 +427,11 @@ func menuLabel(n *notify.Notification) string {
 	if t, err := time.Parse(time.RFC3339, n.At); err == nil {
 		at = t.Local().Format("15:04")
 	}
-	text := n.Title + " — " + n.Message
+	what := n.Message
+	if n.Todo != nil {
+		what = *n.Todo
+	}
+	text := n.Title + " — " + what
 	if n.Source != nil && *n.Source != "" {
 		text = "[" + *n.Source + "] " + text
 	}

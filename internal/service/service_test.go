@@ -517,3 +517,23 @@ func TestTodos(t *testing.T) {
 		t.Errorf("ack of a restored one: %+v, %v", res, err)
 	}
 }
+
+func TestTodoText(t *testing.T) {
+	ctx := context.Background()
+	s, r, _, _ := newTestService()
+	n, _ := s.Send(ctx, &notify.SendPayload{Message: "The migration waits.", Level: Attention, Todo: ptr("  Approve the plan ")})
+	if n.Todo == nil || *n.Todo != "Approve the plan" || r.got[0].Todo != "Approve the plan" {
+		t.Fatalf("todo: %+v, notice %+v", n, r.got[0])
+	}
+	if got := r.got[0].Text(); got != "Approve the plan\nThe migration waits." {
+		t.Errorf("text %q", got)
+	}
+	if got := (Notice{Message: "m"}).Text(); got != "m" {
+		t.Errorf("text with no todo %q", got)
+	}
+	s2, _, _, _ := newTestService()
+	s2.Restore(s.Todos())
+	if got := s2.Todos(); got[0].Todo == nil || *got[0].Todo != "Approve the plan" {
+		t.Errorf("restored %+v", got[0])
+	}
+}

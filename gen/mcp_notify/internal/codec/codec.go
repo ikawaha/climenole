@@ -132,6 +132,8 @@ type ListResultNotificationTransport struct {
 	Title *string `json:"title"`
 	// Message
 	Message *string `json:"message"`
+	// What Claude wants the user to do, when it said
+	Todo *string `json:"todo,omitempty"`
 	// How much it asks of the user, which chooses how it is told when channels is
 	// left out: info (a notification), success (a notification and a sound),
 	// warning (a banner and a sound), error and attention (a banner, a sound and a
@@ -205,6 +207,14 @@ func ValidateListResultNotificationTransport(value *ListResultNotificationTransp
 	}
 	if value.At != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.at", *value.At, goa.FormatDateTime))
+	}
+	if value.Todo != nil {
+		if utf8.RuneCountInString(*value.Todo) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.todo", *value.Todo, utf8.RuneCountInString(*value.Todo), 1, true))
+		}
+		if utf8.RuneCountInString(*value.Todo) > 200 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.todo", *value.Todo, utf8.RuneCountInString(*value.Todo), 200, false))
+		}
 	}
 	if value.Level != nil {
 		if !(*value.Level == "info" || *value.Level == "success" || *value.Level == "warning" || *value.Level == "error" || *value.Level == "attention") {
@@ -325,7 +335,7 @@ func ValidateSendPayloadRepeatTransport(value *SendPayloadRepeatTransport) (err 
 
 // SendPayloadTransport stores JSON fields until they have been validated.
 type SendPayloadTransport struct {
-	// What to tell, in one or two short sentences
+	// What happened, in one or two short sentences
 	Message *string `json:"message"`
 	// Title; by default the one of the level (Done, Failed, Waiting for you, ...)
 	Title *string `json:"title,omitempty"`
@@ -363,6 +373,13 @@ type SendPayloadTransport struct {
 	// when the user clicks the notification; when left out, the one the hooks told
 	// last for the same source
 	App *string `json:"app,omitempty"`
+	// What you want the user to do, as a short imperative sentence the user can
+	// check off, in the language of the conversation, such as "Approve the
+	// migration plan" or "Choose the name of the package". Give it with level
+	// attention and error: it heads the item in the user's list of things to do,
+	// and message below it tells what happened. Leave it out when nothing is asked
+	// of the user
+	Todo *string `json:"todo,omitempty"`
 }
 
 // ValidateSendPayloadTransport checks decoded JSON before it becomes a service value.
@@ -417,6 +434,14 @@ func ValidateSendPayloadTransport(value *SendPayloadTransport) (err error) {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.app", *value.App, utf8.RuneCountInString(*value.App), 255, false))
 		}
 	}
+	if value.Todo != nil {
+		if utf8.RuneCountInString(*value.Todo) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.todo", *value.Todo, utf8.RuneCountInString(*value.Todo), 1, true))
+		}
+		if utf8.RuneCountInString(*value.Todo) > 200 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.todo", *value.Todo, utf8.RuneCountInString(*value.Todo), 200, false))
+		}
+	}
 	return err
 }
 
@@ -430,6 +455,8 @@ type SendResultTransport struct {
 	Title *string `json:"title"`
 	// Message
 	Message *string `json:"message"`
+	// What Claude wants the user to do, when it said
+	Todo *string `json:"todo,omitempty"`
 	// How much it asks of the user, which chooses how it is told when channels is
 	// left out: info (a notification), success (a notification and a sound),
 	// warning (a banner and a sound), error and attention (a banner, a sound and a
@@ -503,6 +530,14 @@ func ValidateSendResultTransport(value *SendResultTransport) (err error) {
 	}
 	if value.At != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.at", *value.At, goa.FormatDateTime))
+	}
+	if value.Todo != nil {
+		if utf8.RuneCountInString(*value.Todo) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.todo", *value.Todo, utf8.RuneCountInString(*value.Todo), 1, true))
+		}
+		if utf8.RuneCountInString(*value.Todo) > 200 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.todo", *value.Todo, utf8.RuneCountInString(*value.Todo), 200, false))
+		}
 	}
 	if value.Level != nil {
 		if !(*value.Level == "info" || *value.Level == "success" || *value.Level == "warning" || *value.Level == "error" || *value.Level == "attention") {
@@ -666,6 +701,7 @@ func DecodeSendPayload(data []byte) (out *notify.SendPayload, err error) {
 			Source:  body.Source,
 			Sound:   body.Sound,
 			App:     body.App,
+			Todo:    body.Todo,
 		}
 		if body.Level != nil {
 			out.Level = *body.Level
@@ -695,6 +731,7 @@ func EncodeSendResult(in *notify.Notification) ([]byte, error) {
 			At:             &in.At,
 			Title:          &in.Title,
 			Message:        &in.Message,
+			Todo:           in.Todo,
 			Level:          &in.Level,
 			Source:         in.Source,
 			App:            in.App,
@@ -736,6 +773,7 @@ func encodeNotificationToListResultNotificationTransport(v *notify.Notification)
 		At:             &v.At,
 		Title:          &v.Title,
 		Message:        &v.Message,
+		Todo:           v.Todo,
 		Level:          &v.Level,
 		Source:         v.Source,
 		App:            v.App,
