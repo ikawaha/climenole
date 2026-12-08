@@ -385,6 +385,7 @@ func marshalNotifyNotificationToNotificationResponseBody(v *notify.Notification)
 		Message:      v.Message,
 		Level:        v.Level,
 		Source:       v.Source,
+		App:          v.App,
 		Muted:        v.Muted,
 		QuietUntil:   v.QuietUntil,
 		Status:       v.Status,

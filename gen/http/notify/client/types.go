@@ -8,6 +8,8 @@
 package client
 
 import (
+	"unicode/utf8"
+
 	notify "github.com/ikawaha/climenole/gen/notify"
 	goa "goa.design/goa/v3/pkg"
 )
@@ -48,6 +50,11 @@ type SendRequestBody struct {
 	// screen, the third a voice. At most 3 notifications repeat at a time. Leave
 	// it out otherwise
 	Repeat *RepeatRequestBody `form:"repeat,omitempty" json:"repeat,omitempty" xml:"repeat,omitempty"`
+	// Leave it out: the hooks of Claude Code set it. The bundle identifier of the
+	// app the session runs in (such as com.apple.Terminal), brought to the front
+	// when the user clicks the notification; when left out, the one the hooks told
+	// last for the same source
+	App *string `form:"app,omitempty" json:"app,omitempty" xml:"app,omitempty"`
 }
 
 // AckRequestBody is the type of the "notify" service "ack" endpoint HTTP
@@ -96,6 +103,9 @@ type SendResponseBody struct {
 	// that session, the hooks of Claude Code acknowledge the open notifications of
 	// the same source
 	Source *string `form:"source,omitempty" json:"source,omitempty" xml:"source,omitempty"`
+	// The bundle identifier of the app brought to the front when the user clicks
+	// the notification
+	App *string `form:"app,omitempty" json:"app,omitempty" xml:"app,omitempty"`
 	// How it was told; empty when the user muted the notifications or none of the
 	// channels worked
 	Channels []string `form:"channels,omitempty" json:"channels,omitempty" xml:"channels,omitempty"`
@@ -148,6 +158,9 @@ type SnoozeResponseBody struct {
 	// that session, the hooks of Claude Code acknowledge the open notifications of
 	// the same source
 	Source *string `form:"source,omitempty" json:"source,omitempty" xml:"source,omitempty"`
+	// The bundle identifier of the app brought to the front when the user clicks
+	// the notification
+	App *string `form:"app,omitempty" json:"app,omitempty" xml:"app,omitempty"`
 	// How it was told; empty when the user muted the notifications or none of the
 	// channels worked
 	Channels []string `form:"channels,omitempty" json:"channels,omitempty" xml:"channels,omitempty"`
@@ -288,6 +301,9 @@ type NotificationResponseBody struct {
 	// that session, the hooks of Claude Code acknowledge the open notifications of
 	// the same source
 	Source *string `form:"source,omitempty" json:"source,omitempty" xml:"source,omitempty"`
+	// The bundle identifier of the app brought to the front when the user clicks
+	// the notification
+	App *string `form:"app,omitempty" json:"app,omitempty" xml:"app,omitempty"`
 	// How it was told; empty when the user muted the notifications or none of the
 	// channels worked
 	Channels []string `form:"channels,omitempty" json:"channels,omitempty" xml:"channels,omitempty"`
@@ -327,6 +343,7 @@ func NewSendRequestBody(p *notify.SendPayload) *SendRequestBody {
 		Level:   p.Level,
 		Source:  p.Source,
 		Sound:   p.Sound,
+		App:     p.App,
 	}
 	{
 		var zero string
@@ -384,6 +401,7 @@ func NewSendNotificationOK(body *SendResponseBody) *notify.Notification {
 		Message:      *body.Message,
 		Level:        *body.Level,
 		Source:       body.Source,
+		App:          body.App,
 		Muted:        *body.Muted,
 		QuietUntil:   body.QuietUntil,
 		Status:       *body.Status,
@@ -463,6 +481,7 @@ func NewSnoozeNotificationOK(body *SnoozeResponseBody) *notify.Notification {
 		Message:      *body.Message,
 		Level:        *body.Level,
 		Source:       body.Source,
+		App:          body.App,
 		Muted:        *body.Muted,
 		QuietUntil:   body.QuietUntil,
 		Status:       *body.Status,
@@ -567,6 +586,12 @@ func ValidateSendResponseBody(body *SendResponseBody) (err error) {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.level", *body.Level, []any{"info", "success", "warning", "error", "attention"}))
 		}
 	}
+	if body.App != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.app", *body.App, "^[A-Za-z0-9][A-Za-z0-9.-]*$"))
+		if utf8.RuneCountInString(*body.App) > 255 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.app", *body.App, utf8.RuneCountInString(*body.App), 255, false))
+		}
+	}
 	for _, e := range body.Channels {
 		if !(e == "notification" || e == "banner" || e == "flash" || e == "sound" || e == "speech") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.channels[*]", e, []any{"notification", "banner", "flash", "sound", "speech"}))
@@ -632,6 +657,12 @@ func ValidateSnoozeResponseBody(body *SnoozeResponseBody) (err error) {
 	if body.Level != nil {
 		if !(*body.Level == "info" || *body.Level == "success" || *body.Level == "warning" || *body.Level == "error" || *body.Level == "attention") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.level", *body.Level, []any{"info", "success", "warning", "error", "attention"}))
+		}
+	}
+	if body.App != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.app", *body.App, "^[A-Za-z0-9][A-Za-z0-9.-]*$"))
+		if utf8.RuneCountInString(*body.App) > 255 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.app", *body.App, utf8.RuneCountInString(*body.App), 255, false))
 		}
 	}
 	for _, e := range body.Channels {
@@ -828,6 +859,12 @@ func ValidateNotificationResponseBody(body *NotificationResponseBody) (err error
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.level", *body.Level, []any{"info", "success", "warning", "error", "attention"}))
 		}
 	}
+	if body.App != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.app", *body.App, "^[A-Za-z0-9][A-Za-z0-9.-]*$"))
+		if utf8.RuneCountInString(*body.App) > 255 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.app", *body.App, utf8.RuneCountInString(*body.App), 255, false))
+		}
+	}
 	for _, e := range body.Channels {
 		if !(e == "notification" || e == "banner" || e == "flash" || e == "sound" || e == "speech") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.channels[*]", e, []any{"notification", "banner", "flash", "sound", "speech"}))
@@ -886,6 +923,12 @@ func validateNotificationResponseBody(body *NotificationResponseBody, path strin
 	if body.Level != nil {
 		if !(*body.Level == "info" || *body.Level == "success" || *body.Level == "warning" || *body.Level == "error" || *body.Level == "attention") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".level", *body.Level, []any{"info", "success", "warning", "error", "attention"}))
+		}
+	}
+	if body.App != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".app", *body.App, "^[A-Za-z0-9][A-Za-z0-9.-]*$"))
+		if utf8.RuneCountInString(*body.App) > 255 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".app", *body.App, utf8.RuneCountInString(*body.App), 255, false))
 		}
 	}
 	for _, e := range body.Channels {

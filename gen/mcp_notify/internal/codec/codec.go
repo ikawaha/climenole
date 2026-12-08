@@ -144,6 +144,9 @@ type ListResultNotificationTransport struct {
 	// that session, the hooks of Claude Code acknowledge the open notifications of
 	// the same source
 	Source *string `json:"source,omitempty"`
+	// The bundle identifier of the app brought to the front when the user clicks
+	// the notification
+	App *string `json:"app,omitempty"`
 	// How it was told; empty when the user muted the notifications or none of the
 	// channels worked
 	Channels []string `json:"channels"`
@@ -204,6 +207,12 @@ func ValidateListResultNotificationTransport(value *ListResultNotificationTransp
 	if value.Level != nil {
 		if !(*value.Level == "info" || *value.Level == "success" || *value.Level == "warning" || *value.Level == "error" || *value.Level == "attention") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.level", *value.Level, []any{"info", "success", "warning", "error", "attention"}))
+		}
+	}
+	if value.App != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.app", *value.App, "^[A-Za-z0-9][A-Za-z0-9.-]*$"))
+		if utf8.RuneCountInString(*value.App) > 255 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.app", *value.App, utf8.RuneCountInString(*value.App), 255, false))
 		}
 	}
 	for _, e := range value.Channels {
@@ -344,6 +353,11 @@ type SendPayloadTransport struct {
 	// screen, the third a voice. At most 3 notifications repeat at a time. Leave
 	// it out otherwise
 	Repeat *SendPayloadRepeatTransport `json:"repeat,omitempty"`
+	// Leave it out: the hooks of Claude Code set it. The bundle identifier of the
+	// app the session runs in (such as com.apple.Terminal), brought to the front
+	// when the user clicks the notification; when left out, the one the hooks told
+	// last for the same source
+	App *string `json:"app,omitempty"`
 }
 
 // ValidateSendPayloadTransport checks decoded JSON before it becomes a service value.
@@ -392,6 +406,12 @@ func ValidateSendPayloadTransport(value *SendPayloadTransport) (err error) {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if value.App != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.app", *value.App, "^[A-Za-z0-9][A-Za-z0-9.-]*$"))
+		if utf8.RuneCountInString(*value.App) > 255 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.app", *value.App, utf8.RuneCountInString(*value.App), 255, false))
+		}
+	}
 	return err
 }
 
@@ -417,6 +437,9 @@ type SendResultTransport struct {
 	// that session, the hooks of Claude Code acknowledge the open notifications of
 	// the same source
 	Source *string `json:"source,omitempty"`
+	// The bundle identifier of the app brought to the front when the user clicks
+	// the notification
+	App *string `json:"app,omitempty"`
 	// How it was told; empty when the user muted the notifications or none of the
 	// channels worked
 	Channels []string `json:"channels"`
@@ -477,6 +500,12 @@ func ValidateSendResultTransport(value *SendResultTransport) (err error) {
 	if value.Level != nil {
 		if !(*value.Level == "info" || *value.Level == "success" || *value.Level == "warning" || *value.Level == "error" || *value.Level == "attention") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.level", *value.Level, []any{"info", "success", "warning", "error", "attention"}))
+		}
+	}
+	if value.App != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.app", *value.App, "^[A-Za-z0-9][A-Za-z0-9.-]*$"))
+		if utf8.RuneCountInString(*value.App) > 255 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.app", *value.App, utf8.RuneCountInString(*value.App), 255, false))
 		}
 	}
 	for _, e := range value.Channels {
@@ -626,6 +655,7 @@ func DecodeSendPayload(data []byte) (out *notify.SendPayload, err error) {
 			Title:   body.Title,
 			Source:  body.Source,
 			Sound:   body.Sound,
+			App:     body.App,
 		}
 		if body.Level != nil {
 			out.Level = *body.Level
@@ -657,6 +687,7 @@ func EncodeSendResult(in *notify.Notification) ([]byte, error) {
 			Message:      &in.Message,
 			Level:        &in.Level,
 			Source:       in.Source,
+			App:          in.App,
 			Muted:        &in.Muted,
 			QuietUntil:   in.QuietUntil,
 			Status:       &in.Status,
@@ -696,6 +727,7 @@ func encodeNotificationToListResultNotificationTransport(v *notify.Notification)
 		Message:      &v.Message,
 		Level:        &v.Level,
 		Source:       v.Source,
+		App:          v.App,
 		Muted:        &v.Muted,
 		QuietUntil:   v.QuietUntil,
 		Status:       &v.Status,

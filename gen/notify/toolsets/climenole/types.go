@@ -64,6 +64,11 @@ type (
 		// screen, the third a voice. At most 3 notifications repeat at a time. Leave
 		// it out otherwise
 		Repeat *Repeat
+		// Leave it out: the hooks of Claude Code set it. The bundle identifier of the
+		// app the session runs in (such as com.apple.Terminal), brought to the front
+		// when the user clicks the notification; when left out, the one the hooks told
+		// last for the same source
+		App *string
 	}
 	// NotifyResult defines the JSON result for the climenole.notify tool.
 	NotifyResult = struct {
@@ -87,6 +92,9 @@ type (
 		// that session, the hooks of Claude Code acknowledge the open notifications of
 		// the same source
 		Source *string
+		// The bundle identifier of the app brought to the front when the user clicks
+		// the notification
+		App *string
 		// How it was told; empty when the user muted the notifications or none of the
 		// channels worked
 		Channels []string
@@ -130,6 +138,9 @@ type (
 		// that session, the hooks of Claude Code acknowledge the open notifications of
 		// the same source
 		Source *string
+		// The bundle identifier of the app brought to the front when the user clicks
+		// the notification
+		App *string
 		// How it was told; empty when the user muted the notifications or none of the
 		// channels worked
 		Channels []string

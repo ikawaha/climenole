@@ -20,6 +20,15 @@ const (
 	sourceDesc   = "What the notification is about, shown with the title: the name of the directory of the project (the last element of the working directory), so that the user knows which session it came from. When the user answers in that session, the hooks of Claude Code acknowledge the open notifications of the same source"
 )
 
+const appDesc = "Leave it out: the hooks of Claude Code set it. The bundle identifier of the app the session runs in (such as com.apple.Terminal), brought to the front when the user clicks the notification; when left out, the one the hooks told last for the same source"
+
+// appDSL is the form of a bundle identifier.
+var appDSL = func() {
+	Pattern(`^[A-Za-z0-9][A-Za-z0-9.-]*$`)
+	MaxLength(255)
+	Example("com.apple.Terminal")
+}
+
 const repeatDesc = "Only when you cannot go on without the decision of the user and it is urgent (such as a production operation that waits for an approval): tell it again every every_minutes until the user acknowledges it (or answers in the session), for for_minutes at most. The second time adds a flash of the screen, the third a voice. At most 3 notifications repeat at a time. Leave it out otherwise"
 
 var levelDSL = func() {
@@ -46,6 +55,7 @@ var NotificationType = Type("Notification", func() {
 	RequiredAttribute("message", String, "Message", func() { Example("All 128 tests passed.") })
 	RequiredAttribute("level", String, levelDesc, levelDSL)
 	Attribute("source", String, sourceDesc, func() { Example("climenole") })
+	Attribute("app", String, "The bundle identifier of the app brought to the front when the user clicks the notification", appDSL)
 	RequiredAttribute("channels", ArrayOf(String, channelDSL), "How it was told; empty when the user muted the notifications or none of the channels worked")
 	RequiredAttribute("muted", Boolean, "The user muted the notifications, or made them quiet for a while (quiet_until): it was kept in the history but not told")
 	Attribute("quiet_until", String, "Until when the user made the notifications quiet, when it was not told for that; the open ones are summed up when it is over", func() {
@@ -129,6 +139,7 @@ var _ = Service("notify", func() {
 			Attribute("channels", ArrayOf(String, channelDSL), channelsDesc)
 			Attribute("sound", String, soundDesc, soundDSL)
 			Attribute("repeat", Repeat, repeatDesc)
+			Attribute("app", String, appDesc, appDSL)
 		})
 		Result(NotificationType)
 		Error("bad_request", ErrorResult, "repeat is not valid: for_minutes shorter than every_minutes, or too many notifications repeat already")

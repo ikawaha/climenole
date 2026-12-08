@@ -15,7 +15,7 @@ import (
 	io "io"
 	sort "sort"
 	strconv "strconv"
-	utf8 "unicode/utf8"
+	"unicode/utf8"
 
 	rawjson "goa.design/goa-ai/runtime/agent/rawjson"
 	goa "goa.design/goa/v3/pkg"
@@ -99,6 +99,9 @@ type Notification struct {
 	// that session, the hooks of Claude Code acknowledge the open notifications of
 	// the same source
 	Source *string
+	// The bundle identifier of the app brought to the front when the user clicks
+	// the notification
+	App *string
 	// How it was told; empty when the user muted the notifications or none of the
 	// channels worked
 	Channels []string
@@ -178,6 +181,11 @@ type SendPayload struct {
 	// screen, the third a voice. At most 3 notifications repeat at a time. Leave
 	// it out otherwise
 	Repeat *Repeat
+	// Leave it out: the hooks of Claude Code set it. The bundle identifier of the
+	// app the session runs in (such as com.apple.Terminal), brought to the front
+	// when the user clicks the notification; when left out, the one the hooks told
+	// last for the same source
+	App *string
 }
 
 // SetQuietPayload is the payload type of the notify service set_quiet method.
@@ -249,6 +257,9 @@ type jsonNotificationTransport struct {
 	// that session, the hooks of Claude Code acknowledge the open notifications of
 	// the same source
 	Source *string `json:"source,omitempty"`
+	// The bundle identifier of the app brought to the front when the user clicks
+	// the notification
+	App *string `json:"app,omitempty"`
 	// How it was told; empty when the user muted the notifications or none of the
 	// channels worked
 	Channels []string `json:"channels"`
@@ -309,6 +320,12 @@ func validatejsonNotificationTransport(value *jsonNotificationTransport) (err er
 	if value.Level != nil {
 		if !(*value.Level == "info" || *value.Level == "success" || *value.Level == "warning" || *value.Level == "error" || *value.Level == "attention") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.level", *value.Level, []any{"info", "success", "warning", "error", "attention"}))
+		}
+	}
+	if value.App != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.app", *value.App, "^[A-Za-z0-9][A-Za-z0-9.-]*$"))
+		if utf8.RuneCountInString(*value.App) > 255 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.app", *value.App, utf8.RuneCountInString(*value.App), 255, false))
 		}
 	}
 	for _, e := range value.Channels {
@@ -462,6 +479,12 @@ func validateNotificationOriginal(value *Notification) (err error) {
 	if !(value.Level == "info" || value.Level == "success" || value.Level == "warning" || value.Level == "error" || value.Level == "attention") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.level", value.Level, []any{"info", "success", "warning", "error", "attention"}))
 	}
+	if value.App != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("value.app", *value.App, "^[A-Za-z0-9][A-Za-z0-9.-]*$"))
+		if utf8.RuneCountInString(*value.App) > 255 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("value.app", *value.App, utf8.RuneCountInString(*value.App), 255, false))
+		}
+	}
 	for _, e := range value.Channels {
 		if !(e == "notification" || e == "banner" || e == "flash" || e == "sound" || e == "speech") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.channels[*]", e, []any{"notification", "banner", "flash", "sound", "speech"}))
@@ -538,6 +561,7 @@ func EncodeNotification(in *Notification) ([]byte, error) {
 			Message:      &in.Message,
 			Level:        &in.Level,
 			Source:       in.Source,
+			App:          in.App,
 			Muted:        &in.Muted,
 			QuietUntil:   in.QuietUntil,
 			Status:       &in.Status,
@@ -586,6 +610,7 @@ func ValidateNotificationValue(in *Notification) error {
 			Message:      &in.Message,
 			Level:        &in.Level,
 			Source:       in.Source,
+			App:          in.App,
 			Muted:        &in.Muted,
 			QuietUntil:   in.QuietUntil,
 			Status:       &in.Status,
@@ -639,6 +664,7 @@ func DecodeNotification(data []byte) (out *Notification, err error) {
 			Message:      *body.Message,
 			Level:        *body.Level,
 			Source:       body.Source,
+			App:          body.App,
 			Muted:        *body.Muted,
 			QuietUntil:   body.QuietUntil,
 			Status:       *body.Status,
@@ -937,6 +963,7 @@ func decodeNotificationTransportToNotification(v *jsonNotificationTransport) *No
 		Message:      *v.Message,
 		Level:        *v.Level,
 		Source:       v.Source,
+		App:          v.App,
 		Muted:        *v.Muted,
 		QuietUntil:   v.QuietUntil,
 		Status:       *v.Status,
@@ -959,6 +986,7 @@ func encodeNotificationToNotificationTransport(v *Notification) *jsonNotificatio
 		Message:      &v.Message,
 		Level:        &v.Level,
 		Source:       v.Source,
+		App:          v.App,
 		Muted:        &v.Muted,
 		QuietUntil:   v.QuietUntil,
 		Status:       &v.Status,
@@ -997,6 +1025,13 @@ func validateNotificationJSONValue(path string, value any, description string) e
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "app":
+			if err := validateNotificationJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The bundle identifier of the app brought to the front when the user clicks the notification",
+			); err != nil {
+				return err
+			}
 		case "at":
 			if err := validateNotificationJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -1090,6 +1125,7 @@ func validateNotificationJSONValue(path string, value any, description string) e
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
+				"app",
 				"at",
 				"channels",
 				"id",
@@ -1543,6 +1579,11 @@ func checkNotificationNotificationValue(in *Notification, field string, active m
 		if in.Source != nil {
 			if !utf8.ValidString(string(*in.Source)) {
 				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "source", false))
+			}
+		}
+		if in.App != nil {
+			if !utf8.ValidString(string(*in.App)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "app", false))
 			}
 		}
 		for index1, item1 := range in.Channels {

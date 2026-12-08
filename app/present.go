@@ -97,6 +97,9 @@ func wireOf(n service.Notice) *notify.Notification {
 	if n.Source != "" {
 		w.Source = &n.Source
 	}
+	if n.App != "" {
+		w.App = &n.App
+	}
 	return w
 }
 
@@ -118,8 +121,9 @@ type bannerWindow struct {
 	screen string
 	// snooze are the buttons that snooze a banner, and ackLabel the tooltip
 	// of the one that acknowledges it, in the language of the app.
-	snooze   []snoozeButton
-	ackLabel string
+	snooze    []snoozeButton
+	ackLabel  string
+	openLabel string
 }
 
 // snoozeButton is a button of a banner that snoozes it.
@@ -130,9 +134,10 @@ type snoozeButton struct {
 
 func newBannerWindow(w *application.App, tx texts) *bannerWindow {
 	b := &bannerWindow{
-		win:      w.Window.NewWithOptions(overlayOptions("banner", "/banner.html", bannerWidth, 10, false)),
-		snooze:   []snoozeButton{{tx.snooze5, 5}, {tx.snooze15, 15}},
-		ackLabel: tx.ack,
+		win:       w.Window.NewWithOptions(overlayOptions("banner", "/banner.html", bannerWidth, 10, false)),
+		snooze:    []snoozeButton{{tx.snooze5, 5}, {tx.snooze15, 15}},
+		ackLabel:  tx.ack,
+		openLabel: tx.open,
 	}
 	b.seconds.Store(config.DefaultBannerSeconds)
 	b.which.Store(config.ScreenMouse)
@@ -144,13 +149,16 @@ type bannerData struct {
 	ID       int64          `json:"id"`
 	Snooze   []snoozeButton `json:"snooze"`
 	AckLabel string         `json:"ackLabel"`
-	Title    string         `json:"title"`
-	Message  string         `json:"message"`
-	Level    string         `json:"level"`
-	Source   string         `json:"source,omitempty"`
-	Time     string         `json:"time"`
-	Sticky   bool           `json:"sticky"`
-	Seconds  int            `json:"seconds"`
+	// OpenLabel is the tooltip of a banner whose click brings an app to
+	// the front; "" for none.
+	OpenLabel string `json:"openLabel,omitempty"`
+	Title     string `json:"title"`
+	Message   string `json:"message"`
+	Level     string `json:"level"`
+	Source    string `json:"source,omitempty"`
+	Time      string `json:"time"`
+	Sticky    bool   `json:"sticky"`
+	Seconds   int    `json:"seconds"`
 }
 
 // push shows a banner of n, which stays until clicked when sticky.
@@ -167,6 +175,9 @@ func (b *bannerWindow) push(n *notify.Notification, sticky bool) {
 	}
 	if n.Source != nil {
 		d.Source = *n.Source
+	}
+	if n.App != nil && n.ID != 0 {
+		d.OpenLabel = b.openLabel
 	}
 	js, err := json.Marshal(d)
 	if err != nil {

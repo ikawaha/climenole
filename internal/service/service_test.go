@@ -430,3 +430,33 @@ func TestQuietEndsEarlyAndNothingMissed(t *testing.T) {
 		t.Errorf("a summary while muted")
 	}
 }
+
+func TestApp(t *testing.T) {
+	ctx := context.Background()
+	s, r, _, _ := newTestService()
+	// A hook tells the app of the session of proj.
+	hook, _ := s.Send(ctx, &notify.SendPayload{Message: "done", Level: Success, Source: ptr("proj"), App: ptr("com.apple.Terminal")})
+	if hook.App == nil || *hook.App != "com.apple.Terminal" || r.got[0].App != "com.apple.Terminal" {
+		t.Fatalf("hook: %+v, notice %+v", hook, r.got[0])
+	}
+	// Claude tells of the same source by MCP, without an app.
+	mcp, _ := s.Send(ctx, &notify.SendPayload{Message: "waiting", Level: Attention, Source: ptr("proj")})
+	if mcp.App == nil || *mcp.App != "com.apple.Terminal" || s.App(mcp.ID) != "com.apple.Terminal" {
+		t.Errorf("mcp: %+v", mcp)
+	}
+	// Another source has no app, nor a notification of no source.
+	other, _ := s.Send(ctx, &notify.SendPayload{Message: "x", Source: ptr("other")})
+	none, _ := s.Send(ctx, &notify.SendPayload{Message: "y"})
+	if other.App != nil || none.App != nil || s.App(other.ID) != "" {
+		t.Errorf("other %+v, none %+v", other, none)
+	}
+	// The session moved to another app: the latest wins.
+	s.Send(ctx, &notify.SendPayload{Message: "moved", Source: ptr("proj"), App: ptr("dev.herdr.app")})
+	last, _ := s.Send(ctx, &notify.SendPayload{Message: "again", Source: ptr("proj")})
+	if s.App(last.ID) != "dev.herdr.app" || s.App(mcp.ID) != "com.apple.Terminal" {
+		t.Errorf("latest %q, before %q", s.App(last.ID), s.App(mcp.ID))
+	}
+	if s.App(999) != "" {
+		t.Error("no such notification")
+	}
+}

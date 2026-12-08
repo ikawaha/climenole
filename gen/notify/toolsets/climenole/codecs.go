@@ -235,6 +235,11 @@ var listNotificationsResultFields = []tools.FieldMetadata{
 		Description: "What the notification is about, shown with the title: the name of the directory of the project (the last element of the working directory), so that the user knows which session it came from. When the user answers in that session, the hooks of Claude Code acknowledge the open notifications of the same source",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("notifications"), tools.DynamicField{}, tools.FixedField("app")},
+		JSONType:    "string",
+		Description: "The bundle identifier of the app brought to the front when the user clicks the notification",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("notifications"), tools.DynamicField{}, tools.FixedField("channels")},
 		JSONType:    "array",
 		Description: "How it was told; empty when the user muted the notifications or none of the channels worked",
@@ -329,6 +334,11 @@ var notifyPayloadFields = []tools.FieldMetadata{
 		JSONType:    "integer",
 		Description: "Minutes after which it is no longer told again; at least every_minutes",
 	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("app")},
+		JSONType:    "string",
+		Description: "Leave it out: the hooks of Claude Code set it. The bundle identifier of the app the session runs in (such as com.apple.Terminal), brought to the front when the user clicks the notification; when left out, the one the hooks told last for the same source",
+	},
 }
 var notifyResultFields = []tools.FieldMetadata{
 	{
@@ -364,6 +374,11 @@ var notifyResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("source")},
 		JSONType:    "string",
 		Description: "What the notification is about, shown with the title: the name of the directory of the project (the last element of the working directory), so that the user knows which session it came from. When the user answers in that session, the hooks of Claude Code acknowledge the open notifications of the same source",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("app")},
+		JSONType:    "string",
+		Description: "The bundle identifier of the app brought to the front when the user clicks the notification",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("channels")},
@@ -923,6 +938,7 @@ func MarshalNotifyPayload(v *NotifyPayload) ([]byte, error) {
 		Level:   &in.Level,
 		Source:  in.Source,
 		Sound:   in.Sound,
+		App:     in.App,
 	}
 	if in.Channels != nil {
 		out.Channels = make([]string, len(in.Channels))
@@ -961,6 +977,7 @@ func UnmarshalNotifyPayload(data []byte) (*NotifyPayload, error) {
 		Title:   in.Title,
 		Source:  in.Source,
 		Sound:   in.Sound,
+		App:     in.App,
 	}
 	if in.Level != nil {
 		out.Level = *in.Level
@@ -995,6 +1012,7 @@ func MarshalNotifyResult(v *NotifyResult) ([]byte, error) {
 		Message:      &in.Message,
 		Level:        &in.Level,
 		Source:       in.Source,
+		App:          in.App,
 		Muted:        &in.Muted,
 		QuietUntil:   in.QuietUntil,
 		Status:       &in.Status,
@@ -1036,6 +1054,7 @@ func UnmarshalNotifyResult(data []byte) (*NotifyResult, error) {
 		Message:      *in.Message,
 		Level:        *in.Level,
 		Source:       in.Source,
+		App:          in.App,
 		Muted:        *in.Muted,
 		QuietUntil:   in.QuietUntil,
 		Status:       *in.Status,
@@ -1252,6 +1271,13 @@ func validateNotifyPayloadJSONValue(path string, value any, description string) 
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "app":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Leave it out: the hooks of Claude Code set it. The bundle identifier of the app the session runs in (such as com.apple.Terminal), brought to the front when the user clicks the notification; when left out, the one the hooks told last for the same source",
+			); err != nil {
+				return err
+			}
 		case "channels":
 			if err := validateNotifyPayloadRootChannelsJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -1303,6 +1329,7 @@ func validateNotifyPayloadJSONValue(path string, value any, description string) 
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
+				"app",
 				"channels",
 				"level",
 				"message",
@@ -1312,6 +1339,22 @@ func validateNotifyPayloadJSONValue(path string, value any, description string) 
 				"title",
 			})
 		}
+	}
+	return nil
+}
+
+// validateStringJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStringJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "string", "null", description)
+	}
+	_, ok := value.(string)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "string", decodedJSONType(value), description)
 	}
 	return nil
 }
@@ -1336,22 +1379,6 @@ func validateNotifyPayloadRootChannelsJSONValue(path string, value any, descript
 		); err != nil {
 			return err
 		}
-	}
-	return nil
-}
-
-// validateStringJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateStringJSONValue(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "string", "null", description)
-	}
-	_, ok := value.(string)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "string", decodedJSONType(value), description)
 	}
 	return nil
 }
@@ -1439,6 +1466,13 @@ func validateNotifyResultJSONValue(path string, value any, description string) e
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "app":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The bundle identifier of the app brought to the front when the user clicks the notification",
+			); err != nil {
+				return err
+			}
 		case "at":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -1532,6 +1566,7 @@ func validateNotifyResultJSONValue(path string, value any, description string) e
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
+				"app",
 				"at",
 				"channels",
 				"id",
@@ -1897,6 +1932,7 @@ func decodeNotificationTransportToNotification(v *toolhttp.NotificationTransport
 		Message:      *v.Message,
 		Level:        *v.Level,
 		Source:       v.Source,
+		App:          v.App,
 		Muted:        *v.Muted,
 		QuietUntil:   v.QuietUntil,
 		Status:       *v.Status,
@@ -1919,6 +1955,7 @@ func encodeNotificationToNotificationTransport(v *Notification) *toolhttp.Notifi
 		Message:      &v.Message,
 		Level:        &v.Level,
 		Source:       v.Source,
+		App:          v.App,
 		Muted:        &v.Muted,
 		QuietUntil:   v.QuietUntil,
 		Status:       &v.Status,

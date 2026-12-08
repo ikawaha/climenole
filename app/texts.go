@@ -11,7 +11,7 @@ type texts struct {
 	serving, notServing, noNotifications, clearBanners string
 	mute, muted, test, testMessage, copyMCP, atLogin   string
 	quit, configError                                  string
-	snooze5, snooze15, ack                             string
+	snooze5, snooze15, ack, open                       string
 	quiet, quietMorning, quietEnd, quietNow            string
 	quietSummary, minutes30, hour1, hours2             string
 }
@@ -34,6 +34,7 @@ func textsFor(lang string) texts {
 			snooze5:         "5 分後",
 			snooze15:        "15 分後",
 			ack:             "確認した",
+			open:            "クリックで、知らせの来たアプリに戻る",
 			quiet:           "しばらく静かに",
 			quietMorning:    "朝 9 時まで",
 			quietEnd:        "静かにするのをやめる",
@@ -60,6 +61,7 @@ func textsFor(lang string) texts {
 		snooze5:         "In 5 min",
 		snooze15:        "In 15 min",
 		ack:             "Seen",
+		open:            "Click to go back to the app it came from",
 		quiet:           "Quiet for a while",
 		quietMorning:    "Until 9 in the morning",
 		quietEnd:        "Stop being quiet",

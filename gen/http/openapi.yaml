@@ -221,6 +221,12 @@ definitions:
         title: Notification
         type: object
         properties:
+            app:
+                type: string
+                description: The bundle identifier of the app brought to the front when the user clicks the notification
+                example: com.apple.Terminal
+                pattern: ^[A-Za-z0-9][A-Za-z0-9.-]*$
+                maxLength: 255
             at:
                 type: string
                 description: When it was sent
@@ -301,6 +307,7 @@ definitions:
                 example: Build finished
         description: A notification sent to the user
         example:
+            app: com.apple.Terminal
             at: "2026-12-08T15:00:00+09:00"
             channels:
                 - flash
@@ -335,7 +342,8 @@ definitions:
                 items:
                     $ref: '#/definitions/Notification'
                 example:
-                    - at: "2026-12-08T15:00:00+09:00"
+                    - app: com.apple.Terminal
+                      at: "2026-12-08T15:00:00+09:00"
                       channels:
                         - sound
                         - banner
@@ -351,7 +359,8 @@ definitions:
                       source: climenole
                       status: open
                       title: Build finished
-                    - at: "2026-12-08T15:00:00+09:00"
+                    - app: com.apple.Terminal
+                      at: "2026-12-08T15:00:00+09:00"
                       channels:
                         - sound
                         - banner
@@ -370,7 +379,8 @@ definitions:
         description: Notifications sent, the newest first
         example:
             notifications:
-                - at: "2026-12-08T15:00:00+09:00"
+                - app: com.apple.Terminal
+                  at: "2026-12-08T15:00:00+09:00"
                   channels:
                     - sound
                     - banner
@@ -386,7 +396,8 @@ definitions:
                   source: climenole
                   status: open
                   title: Build finished
-                - at: "2026-12-08T15:00:00+09:00"
+                - app: com.apple.Terminal
+                  at: "2026-12-08T15:00:00+09:00"
                   channels:
                     - sound
                     - banner
@@ -577,6 +588,12 @@ definitions:
         title: NotifySendRequestBody
         type: object
         properties:
+            app:
+                type: string
+                description: 'Leave it out: the hooks of Claude Code set it. The bundle identifier of the app the session runs in (such as com.apple.Terminal), brought to the front when the user clicks the notification; when left out, the one the hooks told last for the same source'
+                example: com.apple.Terminal
+                pattern: ^[A-Za-z0-9][A-Za-z0-9.-]*$
+                maxLength: 255
             channels:
                 type: array
                 items:
@@ -641,6 +658,7 @@ definitions:
                 example: Tests finished
                 maxLength: 200
         example:
+            app: com.apple.Terminal
             channels:
                 - banner
                 - sound

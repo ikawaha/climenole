@@ -39,3 +39,24 @@ func TestQuietMinutes(t *testing.T) {
 		}
 	}
 }
+
+func TestTerminalApp(t *testing.T) {
+	tests := map[string]string{
+		"com.apple.Terminal":     "com.apple.Terminal",
+		"dev.herdr.app":          "dev.herdr.app",
+		"":                       "",
+		"com.apple.Terminal; rm": "",
+		"-flag":                  "",
+	}
+	for in, want := range tests {
+		got := terminalApp(func(k string) string {
+			if k == "__CFBundleIdentifier" {
+				return in
+			}
+			return ""
+		})
+		if got != want {
+			t.Errorf("%q: %q, want %q", in, got, want)
+		}
+	}
+}

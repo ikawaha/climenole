@@ -52,7 +52,8 @@
   window.climenole = {
     // push shows n at the top, in place of a banner of the same id: a
     // sticky one stays until clicked, the others go after seconds. A click
-    // acknowledges it; its buttons snooze it.
+    // acknowledges it and brings the app it came from to the front (open),
+    // the × only acknowledges it; its buttons snooze it.
     push(n) {
       stack.querySelector(`[data-id="${n.id}"]`)?.remove();
       const card = el("div", "card " + n.level + (n.sticky ? " sticky" : ""));
@@ -76,8 +77,14 @@
       const close = el("span", "close", "×");
       close.title = n.ackLabel;
       card.append(el("div", "bar"), body, close);
-      card.addEventListener("click", () => {
+      close.addEventListener("click", e => {
+        e.stopPropagation();
         if (n.id) post(`climenole:ack:${n.id}`);
+        remove(card);
+      });
+      if (n.openLabel) card.title = n.openLabel;
+      card.addEventListener("click", () => {
+        if (n.id) post(`climenole:open:${n.id}`);
         remove(card);
       });
       stack.prepend(card);

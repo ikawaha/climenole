@@ -79,6 +79,11 @@ type (
 		// screen, the third a voice. At most 3 notifications repeat at a time. Leave
 		// it out otherwise
 		Repeat *RepeatTransport `json:"repeat,omitempty"`
+		// Leave it out: the hooks of Claude Code set it. The bundle identifier of the
+		// app the session runs in (such as com.apple.Terminal), brought to the front
+		// when the user clicks the notification; when left out, the one the hooks told
+		// last for the same source
+		App *string `json:"app,omitempty"`
 	}
 	// NotifyResultTransport is the internal JSON transport type for NotifyResult.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -105,6 +110,9 @@ type (
 		// that session, the hooks of Claude Code acknowledge the open notifications of
 		// the same source
 		Source *string `json:"source,omitempty"`
+		// The bundle identifier of the app brought to the front when the user clicks
+		// the notification
+		App *string `json:"app,omitempty"`
 		// How it was told; empty when the user muted the notifications or none of the
 		// channels worked
 		Channels []string `json:"channels"`
@@ -151,6 +159,9 @@ type (
 		// that session, the hooks of Claude Code acknowledge the open notifications of
 		// the same source
 		Source *string `json:"source,omitempty"`
+		// The bundle identifier of the app brought to the front when the user clicks
+		// the notification
+		App *string `json:"app,omitempty"`
 		// How it was told; empty when the user muted the notifications or none of the
 		// channels worked
 		Channels []string `json:"channels"`

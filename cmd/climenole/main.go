@@ -26,6 +26,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -149,6 +150,7 @@ type sendPayload struct {
 	Channels []string `json:"channels,omitempty"`
 	Sound    string   `json:"sound,omitempty"`
 	Repeat   *repeat  `json:"repeat,omitempty"`
+	App      string   `json:"app,omitempty"`
 }
 
 // repeat is the repeat of a notification.
@@ -166,6 +168,7 @@ func cmdSend(args []string) error {
 	fs.StringVar(&p.Source, "source", "", "what it is about, such as the name of the project")
 	fs.Var(&channels, "channel", "notification, banner, flash, sound or speech; may be repeated or comma separated")
 	fs.StringVar(&p.Sound, "sound", "", "a sound of the system (Glass, Ping, Basso, ...)")
+	fs.StringVar(&p.App, "app", "", "the bundle identifier of the app brought to the front when the notification is clicked (com.apple.Terminal)")
 	every := fs.Int("repeat-every", 0, "tell it again every this many minutes until it is acknowledged (with -repeat-for)")
 	span := fs.Int("repeat-for", 0, "minutes after which it is no longer told again")
 	if err := fs.Parse(args); err != nil {
@@ -261,9 +264,25 @@ func cmdHook(args []string, stdin io.Reader) {
 		p.Message = *message
 	}
 	p.Channels = channels
+	p.App = terminalApp(os.Getenv)
 	if err := post(p, 2*time.Second); err != nil {
 		fmt.Fprintln(os.Stderr, "climenole hook:", err)
 	}
+}
+
+// bundleID is the form of a bundle identifier, as the API takes it.
+var bundleID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9.-]{0,254}$`)
+
+// terminalApp is the bundle identifier of the app the hook runs in, which
+// macOS gives the processes an app starts in __CFBundleIdentifier: the
+// terminal of the session of Claude Code, to bring to the front when its
+// notification is clicked. "" when not known.
+func terminalApp(getenv func(string) string) string {
+	id := getenv("__CFBundleIdentifier")
+	if !bundleID.MatchString(id) {
+		return ""
+	}
+	return id
 }
 
 // action is what a hook event does: send a notification, or acknowledge

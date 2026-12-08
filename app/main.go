@@ -15,6 +15,8 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"os/exec"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -66,6 +68,7 @@ func main() {
 	a.forward.Start(context.Background())
 	a.svc = service.New(a.forward.Wrap(&presenter{a: a}))
 	a.svc.SetMuted(a.set.Muted)
+	a.notes.OnNotificationResponse(a.onNotificationClicked)
 	a.svc.SetSummary(func(n int) service.Notice {
 		return service.Notice{Title: "climenole", Message: fmt.Sprintf(a.texts.quietSummary, n),
 			Level: service.Info, Channels: []string{service.Banner, service.Sound}, Sound: "Glass"}
@@ -214,6 +217,11 @@ func (a *app) onMessage(w application.Window, msg string, _ *application.OriginI
 		var height int
 		fmt.Sscan(strings.TrimPrefix(msg, "climenole:size:"), &height)
 		a.banner.resize(height)
+	case strings.HasPrefix(msg, "climenole:open:"):
+		var id int64
+		if _, err := fmt.Sscan(strings.TrimPrefix(msg, "climenole:open:"), &id); err == nil {
+			go a.open(id)
+		}
 	case strings.HasPrefix(msg, "climenole:ack:"):
 		var id int64
 		if _, err := fmt.Sscan(strings.TrimPrefix(msg, "climenole:ack:"), &id); err == nil {
@@ -226,6 +234,42 @@ func (a *app) onMessage(w application.Window, msg string, _ *application.OriginI
 			go a.svc.Snooze(context.Background(), &notify.SnoozePayload{ID: id, Minutes: minutes})
 		}
 	}
+}
+
+// open acknowledges the notification id, which the user clicked, and brings
+// the app it came from to the front, when it is known.
+func (a *app) open(id int64) {
+	a.svc.Ack(context.Background(), &notify.AckPayload{ID: &id})
+	if app := a.svc.App(id); app != "" {
+		activate(app)
+	}
+}
+
+// activate brings the app of the bundle identifier to the front, by open.
+// The identifier is an argument, never a part of a command line.
+func activate(bundleID string) {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if out, err := exec.CommandContext(ctx, "open", "-b", bundleID).CombinedOutput(); err != nil {
+		log.Printf("open %s: %v: %s", bundleID, err, out)
+	}
+}
+
+// onNotificationClicked opens the notification of the notification center
+// the user clicked.
+func (a *app) onNotificationClicked(r notifications.NotificationResult) {
+	if r.Error != nil {
+		log.Printf("notification response: %v", r.Error)
+		return
+	}
+	if r.Response.ActionIdentifier != notifications.DefaultActionIdentifier {
+		return
+	}
+	id, err := strconv.ParseInt(strings.TrimPrefix(r.Response.ID, "climenole-"), 10, 64)
+	if err != nil || !strings.HasPrefix(r.Response.ID, "climenole-") {
+		return
+	}
+	a.open(id)
 }
 
 // updateMenu makes the menu of the item in the menu bar again, with the
