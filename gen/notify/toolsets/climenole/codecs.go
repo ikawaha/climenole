@@ -225,6 +225,11 @@ var listNotificationsResultFields = []tools.FieldMetadata{
 		Description: "Message",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("notifications"), tools.DynamicField{}, tools.FixedField("todo")},
+		JSONType:    "string",
+		Description: "What Claude wants the user to do, when it said",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("notifications"), tools.DynamicField{}, tools.FixedField("level")},
 		JSONType:    "string",
 		Description: "How much it asks of the user, which chooses how it is told when channels is left out: info (a notification), success (a notification and a sound), warning (a banner and a sound), error and attention (a banner, a sound and a flash of the screen). attention is for when Claude waits for the user: a question, a permission, a choice",
@@ -233,6 +238,21 @@ var listNotificationsResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("notifications"), tools.DynamicField{}, tools.FixedField("source")},
 		JSONType:    "string",
 		Description: "What the notification is about, shown with the title: the name of the directory of the project (the last element of the working directory), so that the user knows which session it came from. When the user answers in that session, the hooks of Claude Code acknowledge the open notifications of the same source",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("notifications"), tools.DynamicField{}, tools.FixedField("app")},
+		JSONType:    "string",
+		Description: "The bundle identifier of the app brought to the front when the user clicks the notification",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("notifications"), tools.DynamicField{}, tools.FixedField("branch")},
+		JSONType:    "string",
+		Description: "The git branch of the session it came from",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("notifications"), tools.DynamicField{}, tools.FixedField("terminal")},
+		JSONType:    "string",
+		Description: "Where the session runs in its terminal app, to go back to it on a click",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("notifications"), tools.DynamicField{}, tools.FixedField("channels")},
@@ -260,6 +280,11 @@ var listNotificationsResultFields = []tools.FieldMetadata{
 		Description: "open until the user (or Claude, or a hook when the user answered in the session) acknowledges it",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("notifications"), tools.DynamicField{}, tools.FixedField("acknowledged_at")},
+		JSONType:    "string",
+		Description: "When it was acknowledged; left out while it is open",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("notifications"), tools.DynamicField{}, tools.FixedField("snoozed_until")},
 		JSONType:    "string",
 		Description: "When it is told again, after the user snoozed it; left out when it is not snoozed",
@@ -282,7 +307,7 @@ var notifyPayloadFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("message")},
 		JSONType:    "string",
-		Description: "What to tell, in one or two short sentences",
+		Description: "What happened, in one or two short sentences",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("title")},
@@ -329,6 +354,26 @@ var notifyPayloadFields = []tools.FieldMetadata{
 		JSONType:    "integer",
 		Description: "Minutes after which it is no longer told again; at least every_minutes",
 	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("app")},
+		JSONType:    "string",
+		Description: "Leave it out: the hooks of Claude Code set it. The bundle identifier of the app the session runs in (such as com.apple.Terminal), brought to the front when the user clicks the notification; when left out, the one the hooks told last for the same source",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("branch")},
+		JSONType:    "string",
+		Description: "Leave it out: the hooks of Claude Code set it. The git branch the session works on, shown with source; when left out, the one the hooks told last for the same source",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("terminal")},
+		JSONType:    "string",
+		Description: "Leave it out: the hooks of Claude Code set it. Where the session runs in its terminal app, to go back to it when the user clicks the notification: herdr:<terminal> for Herdr, or tty:<device> for Terminal and iTerm2; when left out, the one the hooks told last for the same source",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("todo")},
+		JSONType:    "string",
+		Description: "What you want the user to do, as a short imperative sentence the user can check off, in the language of the conversation, such as \"Approve the migration plan\" or \"Choose the name of the package\". Give it with level attention and error: it heads the item in the user's list of things to do, and message below it tells what happened. Leave it out when nothing is asked of the user",
+	},
 }
 var notifyResultFields = []tools.FieldMetadata{
 	{
@@ -356,6 +401,11 @@ var notifyResultFields = []tools.FieldMetadata{
 		Description: "Message",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("todo")},
+		JSONType:    "string",
+		Description: "What Claude wants the user to do, when it said",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("level")},
 		JSONType:    "string",
 		Description: "How much it asks of the user, which chooses how it is told when channels is left out: info (a notification), success (a notification and a sound), warning (a banner and a sound), error and attention (a banner, a sound and a flash of the screen). attention is for when Claude waits for the user: a question, a permission, a choice",
@@ -364,6 +414,21 @@ var notifyResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("source")},
 		JSONType:    "string",
 		Description: "What the notification is about, shown with the title: the name of the directory of the project (the last element of the working directory), so that the user knows which session it came from. When the user answers in that session, the hooks of Claude Code acknowledge the open notifications of the same source",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("app")},
+		JSONType:    "string",
+		Description: "The bundle identifier of the app brought to the front when the user clicks the notification",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("branch")},
+		JSONType:    "string",
+		Description: "The git branch of the session it came from",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("terminal")},
+		JSONType:    "string",
+		Description: "Where the session runs in its terminal app, to go back to it on a click",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("channels")},
@@ -389,6 +454,11 @@ var notifyResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("status")},
 		JSONType:    "string",
 		Description: "open until the user (or Claude, or a hook when the user answered in the session) acknowledges it",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("acknowledged_at")},
+		JSONType:    "string",
+		Description: "When it was acknowledged; left out while it is open",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("snoozed_until")},
@@ -918,11 +988,15 @@ func MarshalNotifyPayload(v *NotifyPayload) ([]byte, error) {
 	_ = in
 	var out *toolhttp.NotifyPayloadTransport
 	out = &toolhttp.NotifyPayloadTransport{
-		Message: &in.Message,
-		Title:   in.Title,
-		Level:   &in.Level,
-		Source:  in.Source,
-		Sound:   in.Sound,
+		Message:  &in.Message,
+		Title:    in.Title,
+		Level:    &in.Level,
+		Source:   in.Source,
+		Sound:    in.Sound,
+		App:      in.App,
+		Branch:   in.Branch,
+		Terminal: in.Terminal,
+		Todo:     in.Todo,
 	}
 	if in.Channels != nil {
 		out.Channels = make([]string, len(in.Channels))
@@ -957,10 +1031,14 @@ func UnmarshalNotifyPayload(data []byte) (*NotifyPayload, error) {
 	_ = in
 	var out *NotifyPayload
 	out = &NotifyPayload{
-		Message: *in.Message,
-		Title:   in.Title,
-		Source:  in.Source,
-		Sound:   in.Sound,
+		Message:  *in.Message,
+		Title:    in.Title,
+		Source:   in.Source,
+		Sound:    in.Sound,
+		App:      in.App,
+		Branch:   in.Branch,
+		Terminal: in.Terminal,
+		Todo:     in.Todo,
 	}
 	if in.Level != nil {
 		out.Level = *in.Level
@@ -989,18 +1067,23 @@ func MarshalNotifyResult(v *NotifyResult) ([]byte, error) {
 	_ = in
 	var out *toolhttp.NotifyResultTransport
 	out = &toolhttp.NotifyResultTransport{
-		ID:           &in.ID,
-		At:           &in.At,
-		Title:        &in.Title,
-		Message:      &in.Message,
-		Level:        &in.Level,
-		Source:       in.Source,
-		Muted:        &in.Muted,
-		QuietUntil:   in.QuietUntil,
-		Status:       &in.Status,
-		SnoozedUntil: in.SnoozedUntil,
-		Reminded:     &in.Reminded,
-		RepeatUntil:  in.RepeatUntil,
+		ID:             &in.ID,
+		At:             &in.At,
+		Title:          &in.Title,
+		Message:        &in.Message,
+		Todo:           in.Todo,
+		Level:          &in.Level,
+		Source:         in.Source,
+		App:            in.App,
+		Branch:         in.Branch,
+		Terminal:       in.Terminal,
+		Muted:          &in.Muted,
+		QuietUntil:     in.QuietUntil,
+		Status:         &in.Status,
+		AcknowledgedAt: in.AcknowledgedAt,
+		SnoozedUntil:   in.SnoozedUntil,
+		Reminded:       &in.Reminded,
+		RepeatUntil:    in.RepeatUntil,
 	}
 	out.Channels = make([]string, len(in.Channels))
 	for i, val := range in.Channels {
@@ -1030,18 +1113,23 @@ func UnmarshalNotifyResult(data []byte) (*NotifyResult, error) {
 	_ = in
 	var out *NotifyResult
 	out = &NotifyResult{
-		ID:           *in.ID,
-		At:           *in.At,
-		Title:        *in.Title,
-		Message:      *in.Message,
-		Level:        *in.Level,
-		Source:       in.Source,
-		Muted:        *in.Muted,
-		QuietUntil:   in.QuietUntil,
-		Status:       *in.Status,
-		SnoozedUntil: in.SnoozedUntil,
-		Reminded:     *in.Reminded,
-		RepeatUntil:  in.RepeatUntil,
+		ID:             *in.ID,
+		At:             *in.At,
+		Title:          *in.Title,
+		Message:        *in.Message,
+		Todo:           in.Todo,
+		Level:          *in.Level,
+		Source:         in.Source,
+		App:            in.App,
+		Branch:         in.Branch,
+		Terminal:       in.Terminal,
+		Muted:          *in.Muted,
+		QuietUntil:     in.QuietUntil,
+		Status:         *in.Status,
+		AcknowledgedAt: in.AcknowledgedAt,
+		SnoozedUntil:   in.SnoozedUntil,
+		Reminded:       *in.Reminded,
+		RepeatUntil:    in.RepeatUntil,
 	}
 	out.Channels = make([]string, len(in.Channels))
 	for i, val := range in.Channels {
@@ -1252,6 +1340,20 @@ func validateNotifyPayloadJSONValue(path string, value any, description string) 
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "app":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Leave it out: the hooks of Claude Code set it. The bundle identifier of the app the session runs in (such as com.apple.Terminal), brought to the front when the user clicks the notification; when left out, the one the hooks told last for the same source",
+			); err != nil {
+				return err
+			}
+		case "branch":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Leave it out: the hooks of Claude Code set it. The git branch the session works on, shown with source; when left out, the one the hooks told last for the same source",
+			); err != nil {
+				return err
+			}
 		case "channels":
 			if err := validateNotifyPayloadRootChannelsJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -1269,7 +1371,7 @@ func validateNotifyPayloadJSONValue(path string, value any, description string) 
 		case "message":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "What to tell, in one or two short sentences",
+				typed[key], "What happened, in one or two short sentences",
 			); err != nil {
 				return err
 			}
@@ -1294,6 +1396,13 @@ func validateNotifyPayloadJSONValue(path string, value any, description string) 
 			); err != nil {
 				return err
 			}
+		case "terminal":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Leave it out: the hooks of Claude Code set it. Where the session runs in its terminal app, to go back to it when the user clicks the notification: herdr:<terminal> for Herdr, or tty:<device> for Terminal and iTerm2; when left out, the one the hooks told last for the same source",
+			); err != nil {
+				return err
+			}
 		case "title":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -1301,17 +1410,44 @@ func validateNotifyPayloadJSONValue(path string, value any, description string) 
 			); err != nil {
 				return err
 			}
+		case "todo":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "What you want the user to do, as a short imperative sentence the user can check off, in the language of the conversation, such as \"Approve the migration plan\" or \"Choose the name of the package\". Give it with level attention and error: it heads the item in the user's list of things to do, and message below it tells what happened. Leave it out when nothing is asked of the user",
+			); err != nil {
+				return err
+			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
+				"app",
+				"branch",
 				"channels",
 				"level",
 				"message",
 				"repeat",
 				"sound",
 				"source",
+				"terminal",
 				"title",
+				"todo",
 			})
 		}
+	}
+	return nil
+}
+
+// validateStringJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStringJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "string", "null", description)
+	}
+	_, ok := value.(string)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "string", decodedJSONType(value), description)
 	}
 	return nil
 }
@@ -1336,22 +1472,6 @@ func validateNotifyPayloadRootChannelsJSONValue(path string, value any, descript
 		); err != nil {
 			return err
 		}
-	}
-	return nil
-}
-
-// validateStringJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateStringJSONValue(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "string", "null", description)
-	}
-	_, ok := value.(string)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "string", decodedJSONType(value), description)
 	}
 	return nil
 }
@@ -1439,10 +1559,31 @@ func validateNotifyResultJSONValue(path string, value any, description string) e
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "acknowledged_at":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "When it was acknowledged; left out while it is open",
+			); err != nil {
+				return err
+			}
+		case "app":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The bundle identifier of the app brought to the front when the user clicks the notification",
+			); err != nil {
+				return err
+			}
 		case "at":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "When it was sent",
+			); err != nil {
+				return err
+			}
+		case "branch":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The git branch of the session it came from",
 			); err != nil {
 				return err
 			}
@@ -1523,6 +1664,13 @@ func validateNotifyResultJSONValue(path string, value any, description string) e
 			); err != nil {
 				return err
 			}
+		case "terminal":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Where the session runs in its terminal app, to go back to it on a click",
+			); err != nil {
+				return err
+			}
 		case "title":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -1530,9 +1678,19 @@ func validateNotifyResultJSONValue(path string, value any, description string) e
 			); err != nil {
 				return err
 			}
+		case "todo":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "What Claude wants the user to do, when it said",
+			); err != nil {
+				return err
+			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
+				"acknowledged_at",
+				"app",
 				"at",
+				"branch",
 				"channels",
 				"id",
 				"level",
@@ -1544,7 +1702,9 @@ func validateNotifyResultJSONValue(path string, value any, description string) e
 				"snoozed_until",
 				"source",
 				"status",
+				"terminal",
 				"title",
+				"todo",
 			})
 		}
 	}
@@ -1891,18 +2051,23 @@ func unknownJSONFieldError(path, field string, allowed []string) error {
 // Helper transform functions
 func decodeNotificationTransportToNotification(v *toolhttp.NotificationTransport) *Notification {
 	res := &Notification{
-		ID:           *v.ID,
-		At:           *v.At,
-		Title:        *v.Title,
-		Message:      *v.Message,
-		Level:        *v.Level,
-		Source:       v.Source,
-		Muted:        *v.Muted,
-		QuietUntil:   v.QuietUntil,
-		Status:       *v.Status,
-		SnoozedUntil: v.SnoozedUntil,
-		Reminded:     *v.Reminded,
-		RepeatUntil:  v.RepeatUntil,
+		ID:             *v.ID,
+		At:             *v.At,
+		Title:          *v.Title,
+		Message:        *v.Message,
+		Todo:           v.Todo,
+		Level:          *v.Level,
+		Source:         v.Source,
+		App:            v.App,
+		Branch:         v.Branch,
+		Terminal:       v.Terminal,
+		Muted:          *v.Muted,
+		QuietUntil:     v.QuietUntil,
+		Status:         *v.Status,
+		AcknowledgedAt: v.AcknowledgedAt,
+		SnoozedUntil:   v.SnoozedUntil,
+		Reminded:       *v.Reminded,
+		RepeatUntil:    v.RepeatUntil,
 	}
 	res.Channels = make([]string, len(v.Channels))
 	for i, val := range v.Channels {
@@ -1913,18 +2078,23 @@ func decodeNotificationTransportToNotification(v *toolhttp.NotificationTransport
 }
 func encodeNotificationToNotificationTransport(v *Notification) *toolhttp.NotificationTransport {
 	res := &toolhttp.NotificationTransport{
-		ID:           &v.ID,
-		At:           &v.At,
-		Title:        &v.Title,
-		Message:      &v.Message,
-		Level:        &v.Level,
-		Source:       v.Source,
-		Muted:        &v.Muted,
-		QuietUntil:   v.QuietUntil,
-		Status:       &v.Status,
-		SnoozedUntil: v.SnoozedUntil,
-		Reminded:     &v.Reminded,
-		RepeatUntil:  v.RepeatUntil,
+		ID:             &v.ID,
+		At:             &v.At,
+		Title:          &v.Title,
+		Message:        &v.Message,
+		Todo:           v.Todo,
+		Level:          &v.Level,
+		Source:         v.Source,
+		App:            v.App,
+		Branch:         v.Branch,
+		Terminal:       v.Terminal,
+		Muted:          &v.Muted,
+		QuietUntil:     v.QuietUntil,
+		Status:         &v.Status,
+		AcknowledgedAt: v.AcknowledgedAt,
+		SnoozedUntil:   v.SnoozedUntil,
+		Reminded:       &v.Reminded,
+		RepeatUntil:    v.RepeatUntil,
 	}
 	res.Channels = make([]string, len(v.Channels))
 	for i, val := range v.Channels {

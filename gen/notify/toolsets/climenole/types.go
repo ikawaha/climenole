@@ -31,7 +31,7 @@ type (
 	}
 	// NotifyPayload defines the JSON payload for the climenole.notify tool.
 	NotifyPayload = struct {
-		// What to tell, in one or two short sentences
+		// What happened, in one or two short sentences
 		Message string
 		// Title; by default the one of the level (Done, Failed, Waiting for you, ...)
 		Title *string
@@ -64,6 +64,27 @@ type (
 		// screen, the third a voice. At most 3 notifications repeat at a time. Leave
 		// it out otherwise
 		Repeat *Repeat
+		// Leave it out: the hooks of Claude Code set it. The bundle identifier of the
+		// app the session runs in (such as com.apple.Terminal), brought to the front
+		// when the user clicks the notification; when left out, the one the hooks told
+		// last for the same source
+		App *string
+		// Leave it out: the hooks of Claude Code set it. The git branch the session
+		// works on, shown with source; when left out, the one the hooks told last for
+		// the same source
+		Branch *string
+		// Leave it out: the hooks of Claude Code set it. Where the session runs in its
+		// terminal app, to go back to it when the user clicks the notification:
+		// herdr:<terminal> for Herdr, or tty:<device> for Terminal and iTerm2; when
+		// left out, the one the hooks told last for the same source
+		Terminal *string
+		// What you want the user to do, as a short imperative sentence the user can
+		// check off, in the language of the conversation, such as "Approve the
+		// migration plan" or "Choose the name of the package". Give it with level
+		// attention and error: it heads the item in the user's list of things to do,
+		// and message below it tells what happened. Leave it out when nothing is asked
+		// of the user
+		Todo *string
 	}
 	// NotifyResult defines the JSON result for the climenole.notify tool.
 	NotifyResult = struct {
@@ -75,6 +96,8 @@ type (
 		Title string
 		// Message
 		Message string
+		// What Claude wants the user to do, when it said
+		Todo *string
 		// How much it asks of the user, which chooses how it is told when channels is
 		// left out: info (a notification), success (a notification and a sound),
 		// warning (a banner and a sound), error and attention (a banner, a sound and a
@@ -87,6 +110,13 @@ type (
 		// that session, the hooks of Claude Code acknowledge the open notifications of
 		// the same source
 		Source *string
+		// The bundle identifier of the app brought to the front when the user clicks
+		// the notification
+		App *string
+		// The git branch of the session it came from
+		Branch *string
+		// Where the session runs in its terminal app, to go back to it on a click
+		Terminal *string
 		// How it was told; empty when the user muted the notifications or none of the
 		// channels worked
 		Channels []string
@@ -99,6 +129,8 @@ type (
 		// open until the user (or Claude, or a hook when the user answered in the
 		// session) acknowledges it
 		Status string
+		// When it was acknowledged; left out while it is open
+		AcknowledgedAt *string
 		// When it is told again, after the user snoozed it; left out when it is not
 		// snoozed
 		SnoozedUntil *string
@@ -118,6 +150,8 @@ type (
 		Title string
 		// Message
 		Message string
+		// What Claude wants the user to do, when it said
+		Todo *string
 		// How much it asks of the user, which chooses how it is told when channels is
 		// left out: info (a notification), success (a notification and a sound),
 		// warning (a banner and a sound), error and attention (a banner, a sound and a
@@ -130,6 +164,13 @@ type (
 		// that session, the hooks of Claude Code acknowledge the open notifications of
 		// the same source
 		Source *string
+		// The bundle identifier of the app brought to the front when the user clicks
+		// the notification
+		App *string
+		// The git branch of the session it came from
+		Branch *string
+		// Where the session runs in its terminal app, to go back to it on a click
+		Terminal *string
 		// How it was told; empty when the user muted the notifications or none of the
 		// channels worked
 		Channels []string
@@ -142,6 +183,8 @@ type (
 		// open until the user (or Claude, or a hook when the user answered in the
 		// session) acknowledges it
 		Status string
+		// When it was acknowledged; left out while it is open
+		AcknowledgedAt *string
 		// When it is told again, after the user snoozed it; left out when it is not
 		// snoozed
 		SnoozedUntil *string

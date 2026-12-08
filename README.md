@@ -94,7 +94,10 @@ levels:
 
 banner:
   seconds: 15                                  # how long a banner that is not sticky stays (8 by default)
+  screen: primary                              # the screen with the menu bar (mouse by default: the one with the pointer)
 ```
+
+With several displays, the edges of every screen glow, and banners appear on the screen with the mouse pointer.
 
 ```sh
 climenole config -init   # write an example
@@ -102,6 +105,27 @@ climenole config         # check the config and print how each level is told
 ```
 
 A config with a mistake (a field it does not know, a channel or a sound that does not exist) is not used: the one before stays, and the app tells why in its menu, `climenole serve` in its log.
+
+### To do
+
+The notifications of `error` and `attention`, for which you have something to do, are your TODOs until you acknowledge them. **To do (N)…** in the menu opens a window of them: check one off when it is done, or click it to go back to the app it came from. The menu bar shows how many are open next to the balloon. They are kept in `~/.local/state/climenole/todos.json` across restarts; done ones stay below for 3 days.
+
+The MCP instructions ask Claude to give `todo` with them: what it wants you to do, as a short sentence you can check off ("Approve the migration plan"). It heads the item, and the banner, with `message` (what happened) below it. Notifications from the hooks have none, and show the message.
+
+### Forward to your phone while you are away
+
+climenole sends nothing outside the Mac by itself. Give it a command, and it runs the command on the notifications of `error` and `attention` while the Mac has not been used for 5 minutes, so that the command sends them on: to [ntfy](https://ntfy.sh), Pushover, a webhook of Slack, anything with a command line.
+
+```yaml
+forward:
+  command: curl -fsS -H "Title: $CLIMENOLE_TITLE" -d "$CLIMENOLE_MESSAGE" https://ntfy.sh/<a long random topic>
+  levels: [error, attention]   # the default
+  away_minutes: 5              # 0 to forward always
+```
+
+- The notification is in `CLIMENOLE_ID`, `CLIMENOLE_LEVEL`, `CLIMENOLE_TITLE`, `CLIMENOLE_MESSAGE`, `CLIMENOLE_TODO`, `CLIMENOLE_SOURCE` and `CLIMENOLE_AT`. Quote them (`"$CLIMENOLE_MESSAGE"`); the text is never pasted into the command
+- The command runs by `/bin/sh -c` in your home directory, one at a time, for a minute at most; a level whose `channels` are `[]` is forwarded all the same. Nothing is forwarded while muted or quiet
+- What Claude wrote leaves your Mac: send the title alone if the messages may hold what should not. A topic of ntfy.sh is read by anyone who knows its name, so make it long and random. When the command holds a secret, `chmod 600` the config; `climenole config` warns when others may read it
 
 ## Getting started
 
@@ -130,6 +154,20 @@ climenole send -level attention -source myproj "Ready for your review"
 
 Now give Claude a long task, and go do something else.
 
+### Windows and Linux
+
+The app is for macOS, but `climenole serve` serves the same MCP tools and API without it on Windows and Linux, and tells with what the system has. There are no banners nor glows: those levels are told as notifications.
+
+| | Notification | Sound | Voice |
+|---|---|---|---|
+| macOS | notification center (osascript) | afplay | say |
+| Linux | `notify-send` (urgent for error and attention) | `canberra-gtk-play`, or `paplay` (the freedesktop sound theme) | `spd-say`, or `espeak-ng` |
+| Windows | a toast | PowerShell (`C:\Windows\Media`) | PowerShell (System.Speech) |
+
+The names of the sounds stay those of macOS (`Glass`, `Ping`, ...); each system plays one of its own near it. `forward.away_minutes` knows the idle time only on macOS: elsewhere, the notifications are forwarded always.
+
+Running Claude Code in WSL and climenole on Windows, WSL reaches `127.0.0.1` of Windows only with the mirrored networking (`networkingMode=mirrored` in `.wslconfig`).
+
 ## Hooks
 
 To be told on the events of Claude Code as well, add hooks to `~/.claude/settings.json`:
@@ -155,12 +193,14 @@ To be told on the events of Claude Code as well, add hooks to `~/.claude/setting
 
 A session is told by its `source` (the name of the working directory). With `UserPromptSubmit` and `PostToolUse`, a banner does not stay after you answered, and a snoozed notification does not come back. Giving a permission does not run `UserPromptSubmit`, so `PostToolUse` is needed to take away the notification of a permission (it runs `climenole hook` once for each tool).
 
+The hooks also tell the git branch of the session, shown with the source ("climenole · feat/todo") on banners, notifications and the list of things to do, with a color for each source; the list groups its items by source. They tell which app the session runs in (the terminal, from `__CFBundleIdentifier`), and climenole keeps it for the source: click a banner, or a notification in the notification center, and that app comes to the front, also for the notifications Claude sends by the tool: in Herdr, Terminal and iTerm2, the very terminal or tab of the session (the hooks tell `HC_TERMINAL_ID` of Herdr, or the terminal device of Claude Code). Terminal and iTerm2 ask once to let climenole control them. The × of a banner only closes it.
+
 `climenole hook` never fails (exit code 0), even when climenole is not running, so it never stops Claude. `-level`, `-message` and `-channel` override the event.
 
 ## CLI
 
 ```sh
-climenole serve                         # serve without the app (osascript · afplay · say)
+climenole serve                         # serve without the app, also on Windows and Linux
 climenole send [-level L] [-title T] [-source S] [-channel C,...] [-sound NAME] MESSAGE
 climenole hook                          # tell the event of a hook, read from stdin: send, or acknowledge
 climenole send -repeat-every 10 -repeat-for 60 -level attention MESSAGE   # every 10 minutes until acknowledged
@@ -203,7 +243,7 @@ The app is built with the `private_mac_apis` tag, so that the webviews of the ba
 
 ## Credits
 
-- Logo: from an engraving by J.-J. Grandville (1803–1847), *Voyages de Gulliver dans des contrées lointaines*, vol. 2, Furne et Cie, Paris, 1838, p. 17, cropped from the scan at the [Internet Archive](https://archive.org/details/voyagesdegullive02swif), with the paper and the show-through cleaned. Public domain
+- Logo and the icon of the app: from an engraving by J.-J. Grandville (1803–1847), *Voyages de Gulliver dans des contrées lointaines*, vol. 2, Furne et Cie, Paris, 1838, p. 17, cropped from the scan at the [Internet Archive](https://archive.org/details/voyagesdegullive02swif), with the paper and the show-through cleaned. Public domain
 - Quotations: Jonathan Swift, *Gulliver's Travels* (1726), from [Project Gutenberg](https://www.gutenberg.org/ebooks/829)
 
 ## License

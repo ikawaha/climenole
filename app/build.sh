@@ -23,14 +23,24 @@ cp Info.plist "$app/Contents/"
 # covers the screen in white.
 go build -tags private_mac_apis -ldflags "-extldflags '-mmacosx-version-min=$macos -Wl,-no_warn_duplicate_libraries'" -o "$app/Contents/MacOS/climenole-app" .
 
-# The icon of the app, from icon.png (1024 pixels square) when there is one.
+# The icon of the app, from icon.png (1024 pixels square): the engraving of
+# the flapper. Up to 64 pixels, where the engraving is lost, icon-small.png
+# is used instead: the balloon of the menu bar.
 if [ -f icon.png ]; then
 	icons=$(mktemp -d)
 	trap 'rm -rf "$icons"' EXIT
 	mkdir "$icons/icon.iconset"
 	for size in 16 32 128 256 512; do
-		sips -s format png -Z "$size" icon.png --out "$icons/icon.iconset/icon_${size}x${size}.png" >/dev/null
-		sips -s format png -Z "$((size * 2))" icon.png --out "$icons/icon.iconset/icon_${size}x${size}@2x.png" >/dev/null
+		for scale in 1 2; do
+			px=$((size * scale))
+			src=icon.png
+			if [ "$px" -le 64 ] && [ -f icon-small.png ]; then
+				src=icon-small.png
+			fi
+			name="icon_${size}x${size}"
+			[ "$scale" = 2 ] && name="${name}@2x"
+			sips -s format png -Z "$px" "$src" --out "$icons/icon.iconset/$name.png" >/dev/null
+		done
 	done
 	iconutil -c icns -o "$app/Contents/Resources/icon.icns" "$icons/icon.iconset"
 fi

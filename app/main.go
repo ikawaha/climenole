@@ -15,6 +15,8 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"os/exec"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -25,6 +27,7 @@ import (
 
 	notify "github.com/ikawaha/climenole/gen/notify"
 	"github.com/ikawaha/climenole/internal/config"
+	"github.com/ikawaha/climenole/internal/forward"
 	"github.com/ikawaha/climenole/internal/server"
 	"github.com/ikawaha/climenole/internal/service"
 )
@@ -44,9 +47,12 @@ type app struct {
 	texts texts
 	addr  string
 
-	banner *bannerWindow
-	flash  *flashWindow
-	tray   *application.SystemTray
+	banner  *bannerWindow
+	todo    *todoWindow
+	todos   *todoStore
+	forward *forward.Forwarder
+	flash   *flashWindow
+	tray    *application.SystemTray
 
 	mu        sync.Mutex
 	notify    bool   // the notification center allows the notifications of the app
@@ -60,8 +66,13 @@ func main() {
 		addr = server.DefaultAddr
 	}
 	a := &app{notes: notifications.New(), set: loadSettings(), texts: textsFor(systemLang()), addr: addr}
-	a.svc = service.New(&presenter{a: a})
+	a.forward = forward.New()
+	a.forward.Start(context.Background())
+	a.svc = service.New(a.forward.Wrap(&presenter{a: a}))
 	a.svc.SetMuted(a.set.Muted)
+	a.todos = newTodoStore()
+	a.svc.Restore(a.todos.load())
+	a.notes.OnNotificationResponse(a.onNotificationClicked)
 	a.svc.SetSummary(func(n int) service.Notice {
 		return service.Notice{Title: "climenole", Message: fmt.Sprintf(a.texts.quietSummary, n),
 			Level: service.Info, Channels: []string{service.Banner, service.Sound}, Sound: "Glass"}
@@ -85,6 +96,7 @@ func main() {
 	})
 	a.banner = newBannerWindow(a.wails, a.texts)
 	a.flash = newFlashWindow(a.wails)
+	a.todo = newTodoWindow(a.wails, a.texts)
 	a.tray = a.wails.SystemTray.New()
 	a.tray.SetTemplateIcon(trayIcon())
 	a.tray.SetTooltip("climenole")
@@ -95,6 +107,11 @@ func main() {
 		// by the presenter.
 		if n.Status == service.Acknowledged || n.SnoozedUntil != nil {
 			a.banner.remove(n.ID)
+		}
+		if service.IsTodo(n.Level) {
+			todos := a.svc.Todos()
+			a.todos.save(todos, time.Now())
+			a.todo.render(todos)
 		}
 		a.updateMenu()
 	})
@@ -143,6 +160,8 @@ func (a *app) watchConfig() {
 		func(c *config.Config) {
 			a.svc.SetStyles(c.Styles(service.DefaultStyles()))
 			a.banner.seconds.Store(int64(c.BannerSeconds()))
+			a.banner.which.Store(c.BannerScreen())
+			a.forward.SetRule(c.ForwardRule())
 			setErr("")
 		},
 		func(err error) {
@@ -208,6 +227,21 @@ func (a *app) onMessage(w application.Window, msg string, _ *application.OriginI
 		var height int
 		fmt.Sscan(strings.TrimPrefix(msg, "climenole:size:"), &height)
 		a.banner.resize(height)
+	case strings.HasPrefix(msg, "climenole:open:"):
+		var id int64
+		if _, err := fmt.Sscan(strings.TrimPrefix(msg, "climenole:open:"), &id); err == nil {
+			go a.open(id)
+		}
+	case strings.HasPrefix(msg, "climenole:todo:done:"):
+		var id int64
+		if _, err := fmt.Sscan(strings.TrimPrefix(msg, "climenole:todo:done:"), &id); err == nil {
+			go a.svc.Ack(context.Background(), &notify.AckPayload{ID: &id})
+		}
+	case strings.HasPrefix(msg, "climenole:todo:go:"):
+		var id int64
+		if _, err := fmt.Sscan(strings.TrimPrefix(msg, "climenole:todo:go:"), &id); err == nil {
+			go goBack(a.svc.Origin(id))
+		}
 	case strings.HasPrefix(msg, "climenole:ack:"):
 		var id int64
 		if _, err := fmt.Sscan(strings.TrimPrefix(msg, "climenole:ack:"), &id); err == nil {
@@ -220,6 +254,40 @@ func (a *app) onMessage(w application.Window, msg string, _ *application.OriginI
 			go a.svc.Snooze(context.Background(), &notify.SnoozePayload{ID: id, Minutes: minutes})
 		}
 	}
+}
+
+// open acknowledges the notification id, which the user clicked, and goes
+// back to the app and the terminal it came from, when they are known.
+func (a *app) open(id int64) {
+	a.svc.Ack(context.Background(), &notify.AckPayload{ID: &id})
+	goBack(a.svc.Origin(id))
+}
+
+// activate brings the app of the bundle identifier to the front, by open.
+// The identifier is an argument, never a part of a command line.
+func activate(bundleID string) {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if out, err := exec.CommandContext(ctx, "open", "-b", bundleID).CombinedOutput(); err != nil {
+		log.Printf("open %s: %v: %s", bundleID, err, out)
+	}
+}
+
+// onNotificationClicked opens the notification of the notification center
+// the user clicked.
+func (a *app) onNotificationClicked(r notifications.NotificationResult) {
+	if r.Error != nil {
+		log.Printf("notification response: %v", r.Error)
+		return
+	}
+	if r.Response.ActionIdentifier != notifications.DefaultActionIdentifier {
+		return
+	}
+	id, err := strconv.ParseInt(strings.TrimPrefix(r.Response.ID, "climenole-"), 10, 64)
+	if err != nil || !strings.HasPrefix(r.Response.ID, "climenole-") {
+		return
+	}
+	a.open(id)
 }
 
 // updateMenu makes the menu of the item in the menu bar again, with the
@@ -247,6 +315,11 @@ func (a *app) updateMenu() {
 		}
 		m.Add("⚠ " + tx.configError + ": " + line).SetEnabled(false)
 	}
+	m.AddSeparator()
+
+	m.Add(fmt.Sprintf(tx.todoMenu, openTodos(a.svc.Todos()))).OnClick(func(*application.Context) {
+		a.todo.show(a.svc.Todos())
+	})
 	m.AddSeparator()
 
 	list, _ := a.svc.List(context.Background(), &notify.ListPayload{Limit: recentItems})
@@ -315,20 +388,33 @@ func (a *app) updateMenu() {
 	a.updateTray()
 }
 
-// updateTray shows in the menu bar whether the notifications are muted.
+// updateTray shows in the menu bar whether the notifications are muted or
+// quiet, and how many TODOs are open.
 func (a *app) updateTray() {
-	if a.svc.Muted() {
-		a.tray.SetLabel("×")
-		a.tray.SetTooltip("climenole: " + a.texts.muted)
-		return
+	label, tip := "", "climenole"
+	switch until := a.svc.QuietUntil(); {
+	case a.svc.Muted():
+		label, tip = "×", "climenole: "+a.texts.muted
+	case !until.IsZero():
+		label, tip = "z", "climenole: "+fmt.Sprintf(a.texts.quietNow, until.Local().Format("15:04"))
 	}
-	if until := a.svc.QuietUntil(); !until.IsZero() {
-		a.tray.SetLabel("z")
-		a.tray.SetTooltip("climenole: " + fmt.Sprintf(a.texts.quietNow, until.Local().Format("15:04")))
-		return
+	if n := openTodos(a.svc.Todos()); n > 0 {
+		label = strings.TrimSpace(label + " " + strconv.Itoa(n))
+		tip += "\n" + fmt.Sprintf(a.texts.todoMenu, n)
 	}
-	a.tray.SetLabel("")
-	a.tray.SetTooltip("climenole")
+	a.tray.SetLabel(label)
+	a.tray.SetTooltip(tip)
+}
+
+// openTodos is how many of todos are open.
+func openTodos(todos []*notify.Notification) int {
+	n := 0
+	for _, t := range todos {
+		if t.Status == service.Open {
+			n++
+		}
+	}
+	return n
 }
 
 // menuLabel is the item of the menu of n.
@@ -337,9 +423,17 @@ func menuLabel(n *notify.Notification) string {
 	if t, err := time.Parse(time.RFC3339, n.At); err == nil {
 		at = t.Local().Format("15:04")
 	}
-	text := n.Title + " — " + n.Message
+	what := n.Message
+	if n.Todo != nil {
+		what = *n.Todo
+	}
+	text := n.Title + " — " + what
 	if n.Source != nil && *n.Source != "" {
-		text = "[" + *n.Source + "] " + text
+		where := *n.Source
+		if n.Branch != nil {
+			where += " · " + *n.Branch
+		}
+		text = "[" + where + "] " + text
 	}
 	if r := []rune(text); len(r) > 60 {
 		text = string(r[:59]) + "…"

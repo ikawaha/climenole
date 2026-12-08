@@ -28,7 +28,7 @@ func BuildSendPayload(notifySendBody *string) (*notify.SendPayload, error) {
 		}
 		err = json.Unmarshal([]byte(*notifySendBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"channels\": [\n         \"banner\",\n         \"sound\"\n      ],\n      \"level\": \"error\",\n      \"message\": \"The tests passed. Ready to commit?\",\n      \"repeat\": {\n         \"every_minutes\": 10,\n         \"for_minutes\": 60\n      },\n      \"sound\": \"Purr\",\n      \"source\": \"climenole\",\n      \"title\": \"Tests finished\"\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"app\": \"com.apple.Terminal\",\n      \"branch\": \"feat/todo\",\n      \"channels\": [\n         \"banner\",\n         \"sound\"\n      ],\n      \"level\": \"error\",\n      \"message\": \"The tests passed. Ready to commit?\",\n      \"repeat\": {\n         \"every_minutes\": 10,\n         \"for_minutes\": 60\n      },\n      \"sound\": \"Purr\",\n      \"source\": \"climenole\",\n      \"terminal\": \"herdr:t1k\",\n      \"title\": \"Tests finished\",\n      \"todo\": \"Approve the migration plan\"\n   }'")
 		}
 		if utf8.RuneCountInString(body.Message) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.message", body.Message, utf8.RuneCountInString(body.Message), 1, true))
@@ -64,16 +64,42 @@ func BuildSendPayload(notifySendBody *string) (*notify.SendPayload, error) {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
+		if body.App != nil {
+			err = goa.MergeErrors(err, goa.ValidatePattern("body.app", *body.App, "^[A-Za-z0-9][A-Za-z0-9.-]*$"))
+			if utf8.RuneCountInString(*body.App) > 255 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.app", *body.App, utf8.RuneCountInString(*body.App), 255, false))
+			}
+		}
+		if body.Branch != nil {
+			if utf8.RuneCountInString(*body.Branch) > 200 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.branch", *body.Branch, utf8.RuneCountInString(*body.Branch), 200, false))
+			}
+		}
+		if body.Terminal != nil {
+			err = goa.MergeErrors(err, goa.ValidatePattern("body.terminal", *body.Terminal, "^(herdr:[A-Za-z0-9_-]{1,64}|tty:/dev/tty[A-Za-z0-9]{1,16})$"))
+		}
+		if body.Todo != nil {
+			if utf8.RuneCountInString(*body.Todo) < 1 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.todo", *body.Todo, utf8.RuneCountInString(*body.Todo), 1, true))
+			}
+			if utf8.RuneCountInString(*body.Todo) > 200 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.todo", *body.Todo, utf8.RuneCountInString(*body.Todo), 200, false))
+			}
+		}
 		if err != nil {
 			return nil, err
 		}
 	}
 	v := &notify.SendPayload{
-		Message: body.Message,
-		Title:   body.Title,
-		Level:   body.Level,
-		Source:  body.Source,
-		Sound:   body.Sound,
+		Message:  body.Message,
+		Title:    body.Title,
+		Level:    body.Level,
+		Source:   body.Source,
+		Sound:    body.Sound,
+		App:      body.App,
+		Branch:   body.Branch,
+		Terminal: body.Terminal,
+		Todo:     body.Todo,
 	}
 	{
 		var zero string

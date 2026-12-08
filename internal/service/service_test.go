@@ -430,3 +430,161 @@ func TestQuietEndsEarlyAndNothingMissed(t *testing.T) {
 		t.Errorf("a summary while muted")
 	}
 }
+
+func TestApp(t *testing.T) {
+	ctx := context.Background()
+	s, r, _, _ := newTestService()
+	// A hook tells the app of the session of proj.
+	hook, _ := s.Send(ctx, &notify.SendPayload{Message: "done", Level: Success, Source: ptr("proj"), App: ptr("com.apple.Terminal")})
+	if hook.App == nil || *hook.App != "com.apple.Terminal" || r.got[0].App != "com.apple.Terminal" {
+		t.Fatalf("hook: %+v, notice %+v", hook, r.got[0])
+	}
+	// Claude tells of the same source by MCP, without an app.
+	mcp, _ := s.Send(ctx, &notify.SendPayload{Message: "waiting", Level: Attention, Source: ptr("proj")})
+	if mcp.App == nil || *mcp.App != "com.apple.Terminal" || s.App(mcp.ID) != "com.apple.Terminal" {
+		t.Errorf("mcp: %+v", mcp)
+	}
+	// Another source has no app, nor a notification of no source.
+	other, _ := s.Send(ctx, &notify.SendPayload{Message: "x", Source: ptr("other")})
+	none, _ := s.Send(ctx, &notify.SendPayload{Message: "y"})
+	if other.App != nil || none.App != nil || s.App(other.ID) != "" {
+		t.Errorf("other %+v, none %+v", other, none)
+	}
+	// The session moved to another app: the latest wins.
+	s.Send(ctx, &notify.SendPayload{Message: "moved", Source: ptr("proj"), App: ptr("dev.herdr.app")})
+	last, _ := s.Send(ctx, &notify.SendPayload{Message: "again", Source: ptr("proj")})
+	if s.App(last.ID) != "dev.herdr.app" || s.App(mcp.ID) != "com.apple.Terminal" {
+		t.Errorf("latest %q, before %q", s.App(last.ID), s.App(mcp.ID))
+	}
+	if s.App(999) != "" {
+		t.Error("no such notification")
+	}
+}
+
+func TestTodos(t *testing.T) {
+	ctx := context.Background()
+	s, _, _, _ := newTestService()
+	todo, _ := s.Send(ctx, &notify.SendPayload{Message: "permission?", Level: Attention, Source: ptr("proj"), App: ptr("com.apple.Terminal")})
+	failed, _ := s.Send(ctx, &notify.SendPayload{Message: "failed", Level: Error})
+	s.Send(ctx, &notify.SendPayload{Message: "done", Level: Success})
+
+	got := s.Todos()
+	if len(got) != 2 || got[0].ID != todo.ID || got[1].ID != failed.ID {
+		t.Fatalf("todos: %+v", got)
+	}
+	if got[0].AcknowledgedAt != nil {
+		t.Errorf("open with acknowledged_at: %+v", got[0])
+	}
+	s.Ack(ctx, &notify.AckPayload{ID: &failed.ID})
+	if got := s.Todos()[1]; got.Status != Acknowledged || got.AcknowledgedAt == nil {
+		t.Errorf("acknowledged: %+v", got)
+	}
+	// A snooze opens it again.
+	sn, _ := s.Snooze(ctx, &notify.SnoozePayload{ID: failed.ID, Minutes: 5})
+	if sn.AcknowledgedAt != nil {
+		t.Errorf("snoozed: %+v", sn)
+	}
+
+	// The open TODOs stay past the limit of the history; the news goes.
+	for i := range MaxHistory {
+		s.Send(ctx, &notify.SendPayload{Message: fmt.Sprint("news ", i), Level: Info})
+	}
+	l, _ := s.List(ctx, &notify.ListPayload{Limit: MaxHistory})
+	if n := len(l.Notifications); n != MaxHistory {
+		t.Errorf("history of %d", n)
+	}
+	if got := s.Todos(); len(got) != 2 || got[0].ID != todo.ID {
+		t.Errorf("todos pushed out: %+v", got)
+	}
+
+	// Another run restores them, after which IDs go on.
+	saved := s.Todos()
+	s2, r2, _, _ := newTestService()
+	s2.Restore(saved)
+	s2.Restore(saved) // twice is once
+	got = s2.Todos()
+	if len(got) != 2 || got[0].ID != todo.ID || got[0].App == nil || *got[0].App != "com.apple.Terminal" || got[1].SnoozedUntil != nil {
+		t.Fatalf("restored: %+v", got)
+	}
+	if s2.App(todo.ID) != "com.apple.Terminal" || len(r2.got) != 0 {
+		t.Errorf("app %q, told %d", s2.App(todo.ID), len(r2.got))
+	}
+	next, _ := s2.Send(ctx, &notify.SendPayload{Message: "next"})
+	if next.ID <= saved[1].ID {
+		t.Errorf("next id %d, after %d", next.ID, saved[1].ID)
+	}
+	if res, err := s2.Ack(ctx, &notify.AckPayload{Source: ptr("proj")}); err != nil || len(res.Acknowledged) != 1 {
+		t.Errorf("ack of a restored one: %+v, %v", res, err)
+	}
+}
+
+func TestTodoText(t *testing.T) {
+	ctx := context.Background()
+	s, r, _, _ := newTestService()
+	n, _ := s.Send(ctx, &notify.SendPayload{Message: "The migration waits.", Level: Attention, Todo: ptr("  Approve the plan ")})
+	if n.Todo == nil || *n.Todo != "Approve the plan" || r.got[0].Todo != "Approve the plan" {
+		t.Fatalf("todo: %+v, notice %+v", n, r.got[0])
+	}
+	if got := r.got[0].Text(); got != "Approve the plan\nThe migration waits." {
+		t.Errorf("text %q", got)
+	}
+	if got := (Notice{Message: "m"}).Text(); got != "m" {
+		t.Errorf("text with no todo %q", got)
+	}
+	s2, _, _, _ := newTestService()
+	s2.Restore(s.Todos())
+	if got := s2.Todos(); got[0].Todo == nil || *got[0].Todo != "Approve the plan" {
+		t.Errorf("restored %+v", got[0])
+	}
+}
+
+func TestBranch(t *testing.T) {
+	ctx := context.Background()
+	s, r, _, _ := newTestService()
+	// A hook tells the branch of the session of proj; Claude's notification
+	// of proj by MCP gets it.
+	s.Send(ctx, &notify.SendPayload{Message: "done", Level: Success, Source: ptr("proj"), Branch: ptr("feat/todo"), App: ptr("dev.herdr.app")})
+	n, _ := s.Send(ctx, &notify.SendPayload{Message: "waiting", Level: Attention, Source: ptr("proj")})
+	if n.Branch == nil || *n.Branch != "feat/todo" || r.got[1].Where() != "proj · feat/todo" || s.App(n.ID) != "dev.herdr.app" {
+		t.Fatalf("mcp: %+v, where %q", n, r.got[1].Where())
+	}
+	// A hook of another branch keeps the app it told before.
+	s.Send(ctx, &notify.SendPayload{Message: "x", Source: ptr("proj"), Branch: ptr("main")})
+	last, _ := s.Send(ctx, &notify.SendPayload{Message: "y", Source: ptr("proj")})
+	if *last.Branch != "main" || s.App(last.ID) != "dev.herdr.app" {
+		t.Errorf("after main: %+v, app %q", last, s.App(last.ID))
+	}
+	// No source: no branch kept, only the one told.
+	none, _ := s.Send(ctx, &notify.SendPayload{Message: "z", Branch: ptr("b")})
+	other, _ := s.Send(ctx, &notify.SendPayload{Message: "w"})
+	if *none.Branch != "b" || other.Branch != nil {
+		t.Errorf("none %+v, other %+v", none, other)
+	}
+	if got := (Notice{Branch: "b"}).Where(); got != "" {
+		t.Errorf("where with no source %q", got)
+	}
+	s2, _, _, _ := newTestService()
+	s2.Restore(s.Todos())
+	if got := s2.Todos(); *got[0].Branch != "feat/todo" {
+		t.Errorf("restored %+v", got[0])
+	}
+}
+
+func TestOrigin(t *testing.T) {
+	ctx := context.Background()
+	s, _, _, _ := newTestService()
+	s.Send(ctx, &notify.SendPayload{Message: "done", Source: ptr("proj"), App: ptr("dev.herdr.app"), Terminal: ptr("herdr:t1k")})
+	n, _ := s.Send(ctx, &notify.SendPayload{Message: "waiting", Level: Attention, Source: ptr("proj")})
+	if app, term := s.Origin(n.ID); app != "dev.herdr.app" || term != "herdr:t1k" || n.Terminal == nil {
+		t.Errorf("origin %q %q, %+v", app, term, n)
+	}
+	// A session in another terminal of the same source: the latest wins.
+	s.Send(ctx, &notify.SendPayload{Message: "x", Source: ptr("proj"), Terminal: ptr("herdr:t2")})
+	last, _ := s.Send(ctx, &notify.SendPayload{Message: "y", Source: ptr("proj")})
+	if _, term := s.Origin(last.ID); term != "herdr:t2" {
+		t.Errorf("latest %q", term)
+	}
+	if app, term := s.Origin(999); app != "" || term != "" {
+		t.Errorf("no such: %q %q", app, term)
+	}
+}

@@ -28,6 +28,9 @@ func TestLoadMissingIsDefaults(t *testing.T) {
 	if c.BannerSeconds() != DefaultBannerSeconds {
 		t.Errorf("banner seconds %d", c.BannerSeconds())
 	}
+	if c.BannerScreen() != ScreenMouse {
+		t.Errorf("banner screen %q", c.BannerScreen())
+	}
 }
 
 func TestStyles(t *testing.T) {
@@ -43,6 +46,7 @@ levels:
     channels: []
 banner:
   seconds: 15
+  screen: primary
 `))
 	if err != nil {
 		t.Fatal(err)
@@ -63,6 +67,9 @@ banner:
 	if c.BannerSeconds() != 15 {
 		t.Errorf("banner seconds %d", c.BannerSeconds())
 	}
+	if c.BannerScreen() != ScreenPrimary {
+		t.Errorf("banner screen %q", c.BannerScreen())
+	}
 	// The defaults are not changed.
 	if got := service.DefaultStyles()[service.Success].Channels; len(got) != 2 {
 		t.Errorf("defaults changed: %v", got)
@@ -77,6 +84,7 @@ func TestParseErrors(t *testing.T) {
 		{"unknown sound", "levels:\n  info:\n    sound: Beep\n", `no such sound "Beep"`},
 		{"empty title", "levels:\n  info:\n    title: \" \"\n", "title: empty"},
 		{"banner seconds", "banner:\n  seconds: -1\n", "banner.seconds"},
+		{"banner screen", "banner:\n  screen: left\n", `no such screen "left"`},
 		{"all at once", "levels:\n  info:\n    channels: [popup]\n    sound: Beep\n", "sound"},
 	}
 	for _, tt := range tests {
@@ -154,6 +162,7 @@ func TestPaths(t *testing.T) {
 	}
 	check("config", Path, filepath.Join(home, ".config", "climenole", "config.yaml"))
 	check("state", StatePath, filepath.Join(home, ".local", "state", "climenole", "state.json"))
+	check("todos", TodosPath, filepath.Join(home, ".local", "state", "climenole", "todos.json"))
 
 	t.Setenv("XDG_CONFIG_HOME", "/x/config")
 	t.Setenv("XDG_STATE_HOME", "/x/state")
@@ -168,4 +177,48 @@ func TestPaths(t *testing.T) {
 	t.Setenv("CLIMENOLE_SETTINGS", "/y/s.json")
 	check("config by CLIMENOLE_CONFIG", Path, "/y/c.yaml")
 	check("state by CLIMENOLE_SETTINGS", StatePath, "/y/s.json")
+}
+
+func TestForwardRule(t *testing.T) {
+	c, err := Parse(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r := c.ForwardRule(); r.Command != "" {
+		t.Errorf("no forward: %+v", r)
+	}
+
+	c, err = Parse([]byte("forward:\n  command: echo hi\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := c.ForwardRule()
+	if r.Command != "echo hi" || !slices.Equal(r.Levels, DefaultForwardLevels) || r.Away != 5*time.Minute {
+		t.Errorf("defaults: %+v", r)
+	}
+
+	c, err = Parse([]byte("forward:\n  command: echo hi\n  levels: [warning]\n  away_minutes: 0\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r = c.ForwardRule()
+	if !slices.Equal(r.Levels, []string{"warning"}) || r.Away != 0 {
+		t.Errorf("set: %+v", r)
+	}
+}
+
+func TestForwardErrors(t *testing.T) {
+	tests := []struct{ name, yaml, want string }{
+		{"level", "forward:\n  command: x\n  levels: [urgent]\n", `no such level "urgent"`},
+		{"away", "forward:\n  command: x\n  away_minutes: -1\n", "forward.away_minutes"},
+		{"no command", "forward:\n  levels: [error]\n", "forward.command: empty"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := Parse([]byte(tt.yaml))
+			if err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Errorf("err %v, want %q", err, tt.want)
+			}
+		})
+	}
 }

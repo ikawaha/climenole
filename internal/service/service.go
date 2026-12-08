@@ -4,6 +4,7 @@
 package service
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -54,6 +55,35 @@ type Notice struct {
 	Source   string
 	Channels []string
 	Sound    string // a sound of the system, for the sound channel
+	// Branch is the git branch of the session it came from; "" when not
+	// known.
+	Branch string
+	// Terminal is where the session runs in its terminal app (herdr:<id>
+	// or tty:<device>), to go back to it on a click; "" when not known.
+	Terminal string
+	// Todo is what Claude wants the user to do; "" when it did not say.
+	Todo string
+	// App is the bundle identifier of the app the notification came from,
+	// brought to the front when the user clicks it; "" when not known.
+	App string
+}
+
+// Where is where the notice came from: the source, with the branch of
+// its session when it is known.
+func (n Notice) Where() string {
+	if n.Source != "" && n.Branch != "" {
+		return n.Source + " · " + n.Branch
+	}
+	return n.Source
+}
+
+// Text is what a notification center shows of the notice: what to do
+// first, when it is said, then what happened.
+func (n Notice) Text() string {
+	if n.Todo != "" {
+		return n.Todo + "\n" + n.Message
+	}
+	return n.Message
 }
 
 // Sticky tells whether a banner of the notice stays until clicked.
@@ -109,7 +139,17 @@ type Service struct {
 	history       []*entry // the oldest first
 	last          Notice
 	watchers      []func(*notify.Notification)
+	// sessions are the app and the branch of the session of each source,
+	// as the hooks told last, for the notifications of the source that do
+	// not tell.
+	sessions map[string]session
 }
+
+// session is what the hooks tell of the session of a source.
+type session struct{ app, branch, terminal string }
+
+// maxSessions is how many sources sessions keeps; it is emptied past that.
+const maxSessions = 100
 
 // The statuses of a notification.
 const (
@@ -142,7 +182,7 @@ var _ notify.Service = (*Service)(nil)
 // New returns a service that tells the notifications with p.
 func New(p Presenter) *Service {
 	return &Service{
-		presenter: p, styles: DefaultStyles(), now: time.Now, nextID: 1,
+		presenter: p, styles: DefaultStyles(), now: time.Now, nextID: 1, sessions: map[string]session{},
 		after: func(d time.Duration, f func()) Timer { return time.AfterFunc(d, f) },
 		summary: func(n int) Notice {
 			return Notice{Title: "climenole", Message: fmt.Sprintf("%d notifications came while it was quiet", n),
@@ -368,6 +408,18 @@ func (s *Service) Send(ctx context.Context, p *notify.SendPayload) (*notify.Noti
 	if n.Source != "" {
 		res.Source = &n.Source
 	}
+	if n.App != "" {
+		res.App = &n.App
+	}
+	if n.Todo != "" {
+		res.Todo = &n.Todo
+	}
+	if n.Branch != "" {
+		res.Branch = &n.Branch
+	}
+	if n.Terminal != "" {
+		res.Terminal = &n.Terminal
+	}
 
 	s.mu.Lock()
 	e := &entry{notice: n, wire: res}
@@ -382,18 +434,95 @@ func (s *Service) Send(ctx context.Context, p *notify.SendPayload) (*notify.Noti
 	if quiet && !s.muted {
 		s.missed = append(s.missed, n.ID)
 	}
-	if over := len(s.history) - MaxHistory; over > 0 {
-		for _, e := range s.history[:over] {
-			if e.timer != nil {
-				e.timer.Stop()
-			}
-		}
-		s.history = slices.Delete(s.history, 0, over)
-	}
+	s.trimLocked()
 	out := clone(res)
 	s.mu.Unlock()
 	s.changed(out)
 	return clone(out), nil
+}
+
+// trimLocked takes the oldest notifications out of the history past
+// MaxHistory: those that are not open TODOs first, so that what the user has
+// to do is not pushed out by news. Call it with s.mu held.
+func (s *Service) trimLocked() {
+	over := len(s.history) - MaxHistory
+	if over <= 0 {
+		return
+	}
+	drop := func(e *entry) bool {
+		if over == 0 {
+			return false
+		}
+		over--
+		if e.timer != nil {
+			e.timer.Stop()
+		}
+		return true
+	}
+	s.history = slices.DeleteFunc(s.history, func(e *entry) bool {
+		return !(IsTodo(e.wire.Level) && e.wire.Status == Open) && drop(e)
+	})
+	s.history = slices.DeleteFunc(s.history, drop) // all are open TODOs
+}
+
+// TodoLevels are the levels of the notifications that are TODOs: the user
+// has something to do for them (an answer, a permission, a failure), until
+// they are acknowledged.
+var TodoLevels = []string{Error, Attention}
+
+// IsTodo tells whether a notification of level is a TODO.
+func IsTodo(level string) bool { return slices.Contains(TodoLevels, level) }
+
+// Todos are the notifications that are TODOs, open or acknowledged, the
+// oldest first.
+func (s *Service) Todos() []*notify.Notification {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []*notify.Notification
+	for _, e := range s.history {
+		if IsTodo(e.wire.Level) {
+			out = append(out, clone(e.wire))
+		}
+	}
+	return out
+}
+
+// Restore puts the TODOs of an earlier run back into the history, before
+// the notifications of this run, as they were saved; the IDs given next
+// come after theirs. They are not told again, nor snoozed nor repeated.
+func (s *Service) Restore(todos []*notify.Notification) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var restored []*entry
+	for _, w := range todos {
+		if w == nil || !IsTodo(w.Level) || s.find(w.ID) != nil {
+			continue
+		}
+		w = clone(w)
+		w.SnoozedUntil, w.RepeatUntil, w.QuietUntil = nil, nil, nil
+		n := Notice{ID: w.ID, Title: w.Title, Message: w.Message, Level: w.Level}
+		n.At, _ = time.Parse(time.RFC3339, w.At)
+		if w.Source != nil {
+			n.Source = *w.Source
+		}
+		if w.App != nil {
+			n.App = *w.App
+		}
+		if w.Todo != nil {
+			n.Todo = *w.Todo
+		}
+		if w.Branch != nil {
+			n.Branch = *w.Branch
+		}
+		if w.Terminal != nil {
+			n.Terminal = *w.Terminal
+		}
+		restored = append(restored, &entry{notice: n, wire: w})
+		s.nextID = max(s.nextID, w.ID+1)
+	}
+	slices.SortFunc(restored, func(a, b *entry) int { return cmp.Compare(a.wire.ID, b.wire.ID) })
+	s.history = append(restored, s.history...)
+	s.trimLocked()
 }
 
 // changed tells the watchers of a change of n, a copy.
@@ -404,6 +533,24 @@ func (s *Service) changed(n *notify.Notification) {
 	for _, f := range watchers {
 		f(clone(n))
 	}
+}
+
+// App is the app of the notification id, brought to the front when the
+// user clicks it; "" when not known, or for no such notification.
+func (s *Service) App(id int64) string {
+	app, _ := s.Origin(id)
+	return app
+}
+
+// Origin is the app and the terminal in it of the notification id, to go
+// back to when the user clicks it; "" for what is not known.
+func (s *Service) Origin(id int64) (app, terminal string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if e := s.find(id); e != nil {
+		return e.notice.App, e.notice.Terminal
+	}
+	return "", ""
 }
 
 // find is the entry of id; call it with s.mu held.
@@ -456,6 +603,8 @@ func (s *Service) ackLocked(e *entry) *notify.Notification {
 		e.timer = nil
 	}
 	e.wire.Status = Acknowledged
+	at := s.now().Format(time.RFC3339)
+	e.wire.AcknowledgedAt = &at
 	e.wire.SnoozedUntil = nil
 	e.wire.RepeatUntil = nil
 	return clone(e.wire)
@@ -478,6 +627,7 @@ func (s *Service) Snooze(_ context.Context, p *notify.SnoozePayload) (*notify.No
 	id := p.ID
 	e.timer = s.after(d, func() { s.remind(id) })
 	e.wire.Status = Open
+	e.wire.AcknowledgedAt = nil
 	until := s.now().Add(d).Format(time.RFC3339)
 	e.wire.SnoozedUntil = &until
 	out := clone(e.wire)
@@ -545,6 +695,14 @@ func clone(n *notify.Notification) *notify.Notification {
 		src := *n.Source
 		c.Source = &src
 	}
+	if n.App != nil {
+		app := *n.App
+		c.App = &app
+	}
+	if n.AcknowledgedAt != nil {
+		u := *n.AcknowledgedAt
+		c.AcknowledgedAt = &u
+	}
 	if n.SnoozedUntil != nil {
 		u := *n.SnoozedUntil
 		c.SnoozedUntil = &u
@@ -585,6 +743,10 @@ func (s *Service) noticeOf(p *notify.SendPayload) Notice {
 	if p.Source != nil {
 		n.Source = strings.TrimSpace(*p.Source)
 	}
+	n.App, n.Branch, n.Terminal = s.sessionOf(n.Source, p.App, p.Branch, p.Terminal)
+	if p.Todo != nil {
+		n.Todo = strings.TrimSpace(*p.Todo)
+	}
 	if p.Channels != nil {
 		n.Channels = uniq(p.Channels)
 	}
@@ -599,6 +761,43 @@ func (s *Service) noticeOf(p *notify.SendPayload) Notice {
 	}
 	n.Channels = slices.Clone(n.Channels)
 	return n
+}
+
+// sessionOf is the app, the branch and the terminal of a notification of
+// source: each the one it tells, which is kept for the source, or else the
+// one kept.
+func (s *Service) sessionOf(source string, app, branch, terminal *string) (string, string, string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	kept := s.sessions[source]
+	if app != nil && *app != "" {
+		kept.app = *app
+	}
+	if branch != nil && strings.TrimSpace(*branch) != "" {
+		kept.branch = strings.TrimSpace(*branch)
+	}
+	if terminal != nil && *terminal != "" {
+		kept.terminal = *terminal
+	}
+	if source != "" && kept != s.sessions[source] {
+		if _, ok := s.sessions[source]; !ok && len(s.sessions) >= maxSessions {
+			clear(s.sessions)
+		}
+		s.sessions[source] = kept
+	}
+	if source == "" { // nothing kept: only what it tells
+		kept = session{}
+		if app != nil {
+			kept.app = *app
+		}
+		if branch != nil {
+			kept.branch = strings.TrimSpace(*branch)
+		}
+		if terminal != nil {
+			kept.terminal = *terminal
+		}
+	}
+	return kept.app, kept.branch, kept.terminal
 }
 
 // List returns the notifications sent, the newest first.

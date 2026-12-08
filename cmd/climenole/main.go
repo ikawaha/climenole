@@ -26,6 +26,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -33,6 +34,7 @@ import (
 	"time"
 
 	"github.com/ikawaha/climenole/internal/config"
+	"github.com/ikawaha/climenole/internal/forward"
 	"github.com/ikawaha/climenole/internal/present"
 	"github.com/ikawaha/climenole/internal/server"
 	"github.com/ikawaha/climenole/internal/service"
@@ -108,7 +110,9 @@ func cmdServe(args []string) error {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	svc := service.New(&present.Headless{})
+	fw := forward.New()
+	fw.Start(ctx)
+	svc := service.New(fw.Wrap(&present.Headless{}))
 	path, err := config.Path()
 	if err != nil {
 		return err
@@ -116,6 +120,7 @@ func cmdServe(args []string) error {
 	config.Watch(ctx, path, config.WatchInterval,
 		func(c *config.Config) {
 			svc.SetStyles(c.Styles(service.DefaultStyles()))
+			fw.SetRule(c.ForwardRule())
 			slog.Info("config applied", "path", path)
 		},
 		func(err error) { slog.Error("config not applied; the one before stays", "err", err) })
@@ -145,6 +150,10 @@ type sendPayload struct {
 	Channels []string `json:"channels,omitempty"`
 	Sound    string   `json:"sound,omitempty"`
 	Repeat   *repeat  `json:"repeat,omitempty"`
+	App      string   `json:"app,omitempty"`
+	Todo     string   `json:"todo,omitempty"`
+	Branch   string   `json:"branch,omitempty"`
+	Terminal string   `json:"terminal,omitempty"`
 }
 
 // repeat is the repeat of a notification.
@@ -162,6 +171,10 @@ func cmdSend(args []string) error {
 	fs.StringVar(&p.Source, "source", "", "what it is about, such as the name of the project")
 	fs.Var(&channels, "channel", "notification, banner, flash, sound or speech; may be repeated or comma separated")
 	fs.StringVar(&p.Sound, "sound", "", "a sound of the system (Glass, Ping, Basso, ...)")
+	fs.StringVar(&p.Todo, "todo", "", "what the user is asked to do, which heads the item in the list of things to do")
+	fs.StringVar(&p.Branch, "branch", "", "the git branch of the session, shown with -source")
+	fs.StringVar(&p.Terminal, "terminal", "", "where the session runs in its terminal app, to go back to on a click (herdr:<terminal>, tty:<device>)")
+	fs.StringVar(&p.App, "app", "", "the bundle identifier of the app brought to the front when the notification is clicked (com.apple.Terminal)")
 	every := fs.Int("repeat-every", 0, "tell it again every this many minutes until it is acknowledged (with -repeat-for)")
 	span := fs.Int("repeat-for", 0, "minutes after which it is no longer told again")
 	if err := fs.Parse(args); err != nil {
@@ -257,9 +270,98 @@ func cmdHook(args []string, stdin io.Reader) {
 		p.Message = *message
 	}
 	p.Channels = channels
+	p.App = terminalApp(os.Getenv)
+	p.Branch = gitBranch(in.Cwd)
+	p.Terminal = sessionTerminal(os.Getenv, ancestorTTY)
 	if err := post(p, 2*time.Second); err != nil {
 		fmt.Fprintln(os.Stderr, "climenole hook:", err)
 	}
+}
+
+// bundleID is the form of a bundle identifier, as the API takes it.
+var bundleID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9.-]{0,254}$`)
+
+// terminalApp is the bundle identifier of the app the hook runs in, which
+// macOS gives the processes an app starts in __CFBundleIdentifier: the
+// terminal of the session of Claude Code, to bring to the front when its
+// notification is clicked. "" when not known.
+func terminalApp(getenv func(string) string) string {
+	id := getenv("__CFBundleIdentifier")
+	if !bundleID.MatchString(id) {
+		return ""
+	}
+	return id
+}
+
+// herdrTerminal and ttyDevice are the forms of what sessionTerminal tells,
+// as the API takes them.
+var (
+	herdrTerminal = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
+	ttyDevice     = regexp.MustCompile(`^/dev/tty[A-Za-z0-9]{1,16}$`)
+)
+
+// sessionTerminal is where the session of the hook runs in its terminal
+// app, to go back to it on a click: herdr:<terminal> in Herdr, which names
+// its terminals in HC_TERMINAL_ID, or else tty:<device>, the terminal
+// device of Claude Code, by which Terminal and iTerm2 find their tabs. ""
+// when neither is known.
+func sessionTerminal(getenv func(string) string, tty func() string) string {
+	if id := getenv("HC_TERMINAL_ID"); herdrTerminal.MatchString(id) {
+		return "herdr:" + id
+	}
+	if t := tty(); ttyDevice.MatchString(t) {
+		return "tty:" + t
+	}
+	return ""
+}
+
+// ancestorTTY is the terminal device of the nearest of the processes above
+// this one that has one: Claude Code, whose hooks run without. "" when none
+// has.
+func ancestorTTY() string {
+	pid := os.Getppid()
+	for range 8 {
+		if pid <= 1 {
+			break
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+		out, err := exec.CommandContext(ctx, "ps", "-o", "ppid=,tty=", "-p", strconv.Itoa(pid)).Output()
+		cancel()
+		if err != nil {
+			return ""
+		}
+		f := strings.Fields(string(out))
+		if len(f) != 2 {
+			return ""
+		}
+		if f[1] != "??" && f[1] != "?" {
+			return "/dev/" + f[1]
+		}
+		if pid, err = strconv.Atoi(f[0]); err != nil {
+			return ""
+		}
+	}
+	return ""
+}
+
+// gitBranch is the git branch checked out in dir, or "" when dir is not in
+// a repository, the head is detached, or git takes too long: a hook must
+// not keep Claude waiting.
+func gitBranch(dir string) string {
+	if dir == "" {
+		return ""
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, "git", "-C", dir, "rev-parse", "--abbrev-ref", "HEAD").Output()
+	if err != nil {
+		return ""
+	}
+	b := strings.TrimSpace(string(out))
+	if b == "HEAD" || len(b) > 200 {
+		return ""
+	}
+	return b
 }
 
 // action is what a hook event does: send a notification, or acknowledge
@@ -420,7 +522,20 @@ func cmdConfig(args []string, out io.Writer) error {
 		}
 		fmt.Fprintf(out, "%-10s %-16s %-36s %s\n", level, st.Title, channels, sound)
 	}
-	fmt.Fprintf(out, "\nbanner: %d seconds\n", c.BannerSeconds())
+	fmt.Fprintf(out, "\nbanner: %d seconds, on the screen of the %s\n", c.BannerSeconds(), map[string]string{config.ScreenMouse: "mouse pointer", config.ScreenPrimary: "menu bar"}[c.BannerScreen()])
+	switch r := c.ForwardRule(); {
+	case r.Command == "":
+		fmt.Fprintln(out, "forward: none")
+	default:
+		when := "always"
+		if r.Away > 0 {
+			when = fmt.Sprintf("when the Mac has not been used for %s", r.Away)
+		}
+		fmt.Fprintf(out, "forward: %s, %s\n  %s\n", strings.Join(r.Levels, ", "), when, r.Command)
+		if fi, err := os.Stat(path); err == nil && fi.Mode().Perm()&0o077 != 0 {
+			fmt.Fprintf(out, "  warning: others may read %s (%s); chmod 600 it if the command holds a secret\n", path, fi.Mode().Perm())
+		}
+	}
 	return nil
 }
 

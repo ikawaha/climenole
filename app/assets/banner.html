@@ -18,8 +18,11 @@
   .body { padding: 10px 28px 10px 12px; min-width: 0; }
   .head { display: flex; gap: 6px; align-items: baseline; }
   .title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 5px; vertical-align: 1px; }
   .source { color: color-mix(in srgb, CanvasText 55%, transparent); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .time { margin-left: auto; color: color-mix(in srgb, CanvasText 45%, transparent); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .todo { margin-top: 3px; font-weight: 600; overflow-wrap: anywhere; }
+  .todo + .msg { font-size: 12px; opacity: .8; }
   .msg { margin-top: 2px; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
   .close { position: absolute; top: 6px; right: 8px; color: color-mix(in srgb, CanvasText 45%, transparent); font-size: 14px; }
   .actions { display: flex; gap: 6px; margin-top: 6px; }
@@ -49,19 +52,36 @@
     setTimeout(() => { card.remove(); report(); }, 200);
   };
   const el = (tag, cls, text) => { const e = document.createElement(tag); e.className = cls; e.textContent = text ?? ""; return e; };
+  // hue is the color of a source, one of a palette of hues far apart, the
+  // same for the same source, so that the sessions are told apart at a
+  // glance.
+  const palette = [140, 28, 275, 190, 330, 55, 245, 0];
+  const hue = s => { let h = 2166136261; for (const c of s) { h ^= c.codePointAt(0); h = Math.imul(h, 16777619); } return palette[(h >>> 0) % palette.length]; };
+  // where is the source of a notification, with the branch of its session
+  // and the color of the source.
+  const where = (source, branch) => {
+    const e = el("span", "source"), dot = el("span", "dot");
+    dot.style.background = `hsl(${hue(source)} 65% 50%)`;
+    e.append(dot, document.createTextNode(branch ? `${source} · ${branch}` : source));
+    e.title = e.textContent;
+    return e;
+  };
   window.climenole = {
     // push shows n at the top, in place of a banner of the same id: a
     // sticky one stays until clicked, the others go after seconds. A click
-    // acknowledges it; its buttons snooze it.
+    // acknowledges it and brings the app it came from to the front (open),
+    // the × only acknowledges it; its buttons snooze it.
     push(n) {
       stack.querySelector(`[data-id="${n.id}"]`)?.remove();
       const card = el("div", "card " + n.level + (n.sticky ? " sticky" : ""));
       card.dataset.id = n.id;
       const body = el("div", "body"), head = el("div", "head");
       head.append(el("span", "title", n.title));
-      if (n.source) head.append(el("span", "source", n.source));
+      if (n.source) head.append(where(n.source, n.branch));
       head.append(el("span", "time", n.time));
-      body.append(head, el("div", "msg", n.message));
+      body.append(head);
+      if (n.todo) body.append(el("div", "todo", n.todo));
+      body.append(el("div", "msg", n.message));
       const actions = el("div", "actions");
       for (const s of n.snooze ?? []) {
         const b = el("button", "", s.label);
@@ -76,8 +96,14 @@
       const close = el("span", "close", "×");
       close.title = n.ackLabel;
       card.append(el("div", "bar"), body, close);
-      card.addEventListener("click", () => {
+      close.addEventListener("click", e => {
+        e.stopPropagation();
         if (n.id) post(`climenole:ack:${n.id}`);
+        remove(card);
+      });
+      if (n.openLabel) card.title = n.openLabel;
+      card.addEventListener("click", () => {
+        if (n.id) post(`climenole:open:${n.id}`);
         remove(card);
       });
       stack.prepend(card);

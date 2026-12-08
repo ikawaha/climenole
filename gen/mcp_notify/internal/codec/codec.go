@@ -132,6 +132,8 @@ type ListResultNotificationTransport struct {
 	Title *string `json:"title"`
 	// Message
 	Message *string `json:"message"`
+	// What Claude wants the user to do, when it said
+	Todo *string `json:"todo,omitempty"`
 	// How much it asks of the user, which chooses how it is told when channels is
 	// left out: info (a notification), success (a notification and a sound),
 	// warning (a banner and a sound), error and attention (a banner, a sound and a
@@ -144,6 +146,13 @@ type ListResultNotificationTransport struct {
 	// that session, the hooks of Claude Code acknowledge the open notifications of
 	// the same source
 	Source *string `json:"source,omitempty"`
+	// The bundle identifier of the app brought to the front when the user clicks
+	// the notification
+	App *string `json:"app,omitempty"`
+	// The git branch of the session it came from
+	Branch *string `json:"branch,omitempty"`
+	// Where the session runs in its terminal app, to go back to it on a click
+	Terminal *string `json:"terminal,omitempty"`
 	// How it was told; empty when the user muted the notifications or none of the
 	// channels worked
 	Channels []string `json:"channels"`
@@ -156,6 +165,8 @@ type ListResultNotificationTransport struct {
 	// open until the user (or Claude, or a hook when the user answered in the
 	// session) acknowledges it
 	Status *string `json:"status"`
+	// When it was acknowledged; left out while it is open
+	AcknowledgedAt *string `json:"acknowledged_at,omitempty"`
 	// When it is told again, after the user snoozed it; left out when it is not
 	// snoozed
 	SnoozedUntil *string `json:"snoozed_until,omitempty"`
@@ -201,10 +212,32 @@ func ValidateListResultNotificationTransport(value *ListResultNotificationTransp
 	if value.At != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.at", *value.At, goa.FormatDateTime))
 	}
+	if value.Todo != nil {
+		if utf8.RuneCountInString(*value.Todo) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.todo", *value.Todo, utf8.RuneCountInString(*value.Todo), 1, true))
+		}
+		if utf8.RuneCountInString(*value.Todo) > 200 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.todo", *value.Todo, utf8.RuneCountInString(*value.Todo), 200, false))
+		}
+	}
 	if value.Level != nil {
 		if !(*value.Level == "info" || *value.Level == "success" || *value.Level == "warning" || *value.Level == "error" || *value.Level == "attention") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.level", *value.Level, []any{"info", "success", "warning", "error", "attention"}))
 		}
+	}
+	if value.App != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.app", *value.App, "^[A-Za-z0-9][A-Za-z0-9.-]*$"))
+		if utf8.RuneCountInString(*value.App) > 255 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.app", *value.App, utf8.RuneCountInString(*value.App), 255, false))
+		}
+	}
+	if value.Branch != nil {
+		if utf8.RuneCountInString(*value.Branch) > 200 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.branch", *value.Branch, utf8.RuneCountInString(*value.Branch), 200, false))
+		}
+	}
+	if value.Terminal != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.terminal", *value.Terminal, "^(herdr:[A-Za-z0-9_-]{1,64}|tty:/dev/tty[A-Za-z0-9]{1,16})$"))
 	}
 	for _, e := range value.Channels {
 		if !(e == "notification" || e == "banner" || e == "flash" || e == "sound" || e == "speech") {
@@ -218,6 +251,9 @@ func ValidateListResultNotificationTransport(value *ListResultNotificationTransp
 		if !(*value.Status == "open" || *value.Status == "acknowledged") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *value.Status, []any{"open", "acknowledged"}))
 		}
+	}
+	if value.AcknowledgedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.acknowledged_at", *value.AcknowledgedAt, goa.FormatDateTime))
 	}
 	if value.SnoozedUntil != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.snoozed_until", *value.SnoozedUntil, goa.FormatDateTime))
@@ -311,7 +347,7 @@ func ValidateSendPayloadRepeatTransport(value *SendPayloadRepeatTransport) (err 
 
 // SendPayloadTransport stores JSON fields until they have been validated.
 type SendPayloadTransport struct {
-	// What to tell, in one or two short sentences
+	// What happened, in one or two short sentences
 	Message *string `json:"message"`
 	// Title; by default the one of the level (Done, Failed, Waiting for you, ...)
 	Title *string `json:"title,omitempty"`
@@ -344,6 +380,27 @@ type SendPayloadTransport struct {
 	// screen, the third a voice. At most 3 notifications repeat at a time. Leave
 	// it out otherwise
 	Repeat *SendPayloadRepeatTransport `json:"repeat,omitempty"`
+	// Leave it out: the hooks of Claude Code set it. The bundle identifier of the
+	// app the session runs in (such as com.apple.Terminal), brought to the front
+	// when the user clicks the notification; when left out, the one the hooks told
+	// last for the same source
+	App *string `json:"app,omitempty"`
+	// Leave it out: the hooks of Claude Code set it. The git branch the session
+	// works on, shown with source; when left out, the one the hooks told last for
+	// the same source
+	Branch *string `json:"branch,omitempty"`
+	// Leave it out: the hooks of Claude Code set it. Where the session runs in its
+	// terminal app, to go back to it when the user clicks the notification:
+	// herdr:<terminal> for Herdr, or tty:<device> for Terminal and iTerm2; when
+	// left out, the one the hooks told last for the same source
+	Terminal *string `json:"terminal,omitempty"`
+	// What you want the user to do, as a short imperative sentence the user can
+	// check off, in the language of the conversation, such as "Approve the
+	// migration plan" or "Choose the name of the package". Give it with level
+	// attention and error: it heads the item in the user's list of things to do,
+	// and message below it tells what happened. Leave it out when nothing is asked
+	// of the user
+	Todo *string `json:"todo,omitempty"`
 }
 
 // ValidateSendPayloadTransport checks decoded JSON before it becomes a service value.
@@ -392,6 +449,28 @@ func ValidateSendPayloadTransport(value *SendPayloadTransport) (err error) {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if value.App != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.app", *value.App, "^[A-Za-z0-9][A-Za-z0-9.-]*$"))
+		if utf8.RuneCountInString(*value.App) > 255 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.app", *value.App, utf8.RuneCountInString(*value.App), 255, false))
+		}
+	}
+	if value.Branch != nil {
+		if utf8.RuneCountInString(*value.Branch) > 200 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.branch", *value.Branch, utf8.RuneCountInString(*value.Branch), 200, false))
+		}
+	}
+	if value.Terminal != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.terminal", *value.Terminal, "^(herdr:[A-Za-z0-9_-]{1,64}|tty:/dev/tty[A-Za-z0-9]{1,16})$"))
+	}
+	if value.Todo != nil {
+		if utf8.RuneCountInString(*value.Todo) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.todo", *value.Todo, utf8.RuneCountInString(*value.Todo), 1, true))
+		}
+		if utf8.RuneCountInString(*value.Todo) > 200 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.todo", *value.Todo, utf8.RuneCountInString(*value.Todo), 200, false))
+		}
+	}
 	return err
 }
 
@@ -405,6 +484,8 @@ type SendResultTransport struct {
 	Title *string `json:"title"`
 	// Message
 	Message *string `json:"message"`
+	// What Claude wants the user to do, when it said
+	Todo *string `json:"todo,omitempty"`
 	// How much it asks of the user, which chooses how it is told when channels is
 	// left out: info (a notification), success (a notification and a sound),
 	// warning (a banner and a sound), error and attention (a banner, a sound and a
@@ -417,6 +498,13 @@ type SendResultTransport struct {
 	// that session, the hooks of Claude Code acknowledge the open notifications of
 	// the same source
 	Source *string `json:"source,omitempty"`
+	// The bundle identifier of the app brought to the front when the user clicks
+	// the notification
+	App *string `json:"app,omitempty"`
+	// The git branch of the session it came from
+	Branch *string `json:"branch,omitempty"`
+	// Where the session runs in its terminal app, to go back to it on a click
+	Terminal *string `json:"terminal,omitempty"`
 	// How it was told; empty when the user muted the notifications or none of the
 	// channels worked
 	Channels []string `json:"channels"`
@@ -429,6 +517,8 @@ type SendResultTransport struct {
 	// open until the user (or Claude, or a hook when the user answered in the
 	// session) acknowledges it
 	Status *string `json:"status"`
+	// When it was acknowledged; left out while it is open
+	AcknowledgedAt *string `json:"acknowledged_at,omitempty"`
 	// When it is told again, after the user snoozed it; left out when it is not
 	// snoozed
 	SnoozedUntil *string `json:"snoozed_until,omitempty"`
@@ -474,10 +564,32 @@ func ValidateSendResultTransport(value *SendResultTransport) (err error) {
 	if value.At != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.at", *value.At, goa.FormatDateTime))
 	}
+	if value.Todo != nil {
+		if utf8.RuneCountInString(*value.Todo) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.todo", *value.Todo, utf8.RuneCountInString(*value.Todo), 1, true))
+		}
+		if utf8.RuneCountInString(*value.Todo) > 200 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.todo", *value.Todo, utf8.RuneCountInString(*value.Todo), 200, false))
+		}
+	}
 	if value.Level != nil {
 		if !(*value.Level == "info" || *value.Level == "success" || *value.Level == "warning" || *value.Level == "error" || *value.Level == "attention") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.level", *value.Level, []any{"info", "success", "warning", "error", "attention"}))
 		}
+	}
+	if value.App != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.app", *value.App, "^[A-Za-z0-9][A-Za-z0-9.-]*$"))
+		if utf8.RuneCountInString(*value.App) > 255 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.app", *value.App, utf8.RuneCountInString(*value.App), 255, false))
+		}
+	}
+	if value.Branch != nil {
+		if utf8.RuneCountInString(*value.Branch) > 200 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.branch", *value.Branch, utf8.RuneCountInString(*value.Branch), 200, false))
+		}
+	}
+	if value.Terminal != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.terminal", *value.Terminal, "^(herdr:[A-Za-z0-9_-]{1,64}|tty:/dev/tty[A-Za-z0-9]{1,16})$"))
 	}
 	for _, e := range value.Channels {
 		if !(e == "notification" || e == "banner" || e == "flash" || e == "sound" || e == "speech") {
@@ -491,6 +603,9 @@ func ValidateSendResultTransport(value *SendResultTransport) (err error) {
 		if !(*value.Status == "open" || *value.Status == "acknowledged") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *value.Status, []any{"open", "acknowledged"}))
 		}
+	}
+	if value.AcknowledgedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.acknowledged_at", *value.AcknowledgedAt, goa.FormatDateTime))
 	}
 	if value.SnoozedUntil != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.snoozed_until", *value.SnoozedUntil, goa.FormatDateTime))
@@ -622,10 +737,14 @@ func DecodeSendPayload(data []byte) (out *notify.SendPayload, err error) {
 	}
 	{
 		out = &notify.SendPayload{
-			Message: *body.Message,
-			Title:   body.Title,
-			Source:  body.Source,
-			Sound:   body.Sound,
+			Message:  *body.Message,
+			Title:    body.Title,
+			Source:   body.Source,
+			Sound:    body.Sound,
+			App:      body.App,
+			Branch:   body.Branch,
+			Terminal: body.Terminal,
+			Todo:     body.Todo,
 		}
 		if body.Level != nil {
 			out.Level = *body.Level
@@ -651,18 +770,23 @@ func EncodeSendResult(in *notify.Notification) ([]byte, error) {
 	var body *SendResultTransport
 	{
 		body = &SendResultTransport{
-			ID:           &in.ID,
-			At:           &in.At,
-			Title:        &in.Title,
-			Message:      &in.Message,
-			Level:        &in.Level,
-			Source:       in.Source,
-			Muted:        &in.Muted,
-			QuietUntil:   in.QuietUntil,
-			Status:       &in.Status,
-			SnoozedUntil: in.SnoozedUntil,
-			Reminded:     &in.Reminded,
-			RepeatUntil:  in.RepeatUntil,
+			ID:             &in.ID,
+			At:             &in.At,
+			Title:          &in.Title,
+			Message:        &in.Message,
+			Todo:           in.Todo,
+			Level:          &in.Level,
+			Source:         in.Source,
+			App:            in.App,
+			Branch:         in.Branch,
+			Terminal:       in.Terminal,
+			Muted:          &in.Muted,
+			QuietUntil:     in.QuietUntil,
+			Status:         &in.Status,
+			AcknowledgedAt: in.AcknowledgedAt,
+			SnoozedUntil:   in.SnoozedUntil,
+			Reminded:       &in.Reminded,
+			RepeatUntil:    in.RepeatUntil,
 		}
 		body.Channels = make([]string, len(in.Channels))
 		for i, val := range in.Channels {
@@ -690,18 +814,23 @@ func decodeSendPayloadRepeatTransportToRepeat(v *SendPayloadRepeatTransport) *no
 
 func encodeNotificationToListResultNotificationTransport(v *notify.Notification) *ListResultNotificationTransport {
 	res := &ListResultNotificationTransport{
-		ID:           &v.ID,
-		At:           &v.At,
-		Title:        &v.Title,
-		Message:      &v.Message,
-		Level:        &v.Level,
-		Source:       v.Source,
-		Muted:        &v.Muted,
-		QuietUntil:   v.QuietUntil,
-		Status:       &v.Status,
-		SnoozedUntil: v.SnoozedUntil,
-		Reminded:     &v.Reminded,
-		RepeatUntil:  v.RepeatUntil,
+		ID:             &v.ID,
+		At:             &v.At,
+		Title:          &v.Title,
+		Message:        &v.Message,
+		Todo:           v.Todo,
+		Level:          &v.Level,
+		Source:         v.Source,
+		App:            v.App,
+		Branch:         v.Branch,
+		Terminal:       v.Terminal,
+		Muted:          &v.Muted,
+		QuietUntil:     v.QuietUntil,
+		Status:         &v.Status,
+		AcknowledgedAt: v.AcknowledgedAt,
+		SnoozedUntil:   v.SnoozedUntil,
+		Reminded:       &v.Reminded,
+		RepeatUntil:    v.RepeatUntil,
 	}
 	res.Channels = make([]string, len(v.Channels))
 	for i, val := range v.Channels {

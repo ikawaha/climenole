@@ -95,7 +95,10 @@ levels:
 
 banner:
   seconds: 15                                  # 残らないバナーの表示秒数（既定は 8）
+  screen: primary                              # メニューバーのある画面に出す（既定は mouse: マウスのある画面）
 ```
+
+ディスプレイが複数あるときは、光はすべての画面の縁に、バナーはマウスのある画面に出ます。
 
 ```sh
 climenole config -init   # 例を書き出す
@@ -103,6 +106,27 @@ climenole config         # 設定を確かめ、level ごとの知らせ方を�
 ```
 
 誤りのある設定（知らない項目、存在しないチャンネルや音）は使わず、前の設定のまま動きます。アプリはメニューに、`climenole serve` はログに理由を出します。
+
+### やること
+
+ユーザーがすることのある `error` と `attention` の知らせは、確認するまで「やること」になります。メニューの **やること (N)…** で窓を開くと一覧が出ます。済んだらチェックを付け、行をクリックすると知らせの来たアプリに戻ります。メニューバーの風船の横に、残っている数が出ます。やることは `~/.local/state/climenole/todos.json` に保存され、再起動しても残ります。済んだものは 3 日間、下に残ります。
+
+MCP の instructions で、Claude にはこれらの知らせに `todo`（ユーザーにしてほしいことを、チェックを付けられる短い文で。例:「マイグレーションの計画を見て承認する」）を付けるよう頼んでいます。`todo` はやることの項目とバナーの見出しになり、その下に `message`（何が起きたか）が出ます。フックから来る知らせには `todo` がないので、message を出します。
+
+### 離席中はスマホへ転送する
+
+climenole は自分では Mac の外に何も送りません。コマンドを書いておくと、Mac が 5 分使われていないときに、`error` と `attention` の知らせでそのコマンドを実行します。転送先は [ntfy](https://ntfy.sh)、Pushover、Slack の Webhook など、コマンドで送れるものなら何でも使えます。
+
+```yaml
+forward:
+  command: curl -fsS -H "Title: $CLIMENOLE_TITLE" -d "$CLIMENOLE_MESSAGE" https://ntfy.sh/<長いランダムなトピック>
+  levels: [error, attention]   # 既定
+  away_minutes: 5              # 0 ならいつでも転送する
+```
+
+- 知らせの中身は環境変数 `CLIMENOLE_ID`・`CLIMENOLE_LEVEL`・`CLIMENOLE_TITLE`・`CLIMENOLE_MESSAGE`・`CLIMENOLE_TODO`・`CLIMENOLE_SOURCE`・`CLIMENOLE_AT` で渡します。`"$CLIMENOLE_MESSAGE"` のように引用符で囲んで使ってください。文字列がコマンドに埋め込まれることはありません
+- コマンドはホームディレクトリで `/bin/sh -c` で実行します。1 つずつ順に、最長 1 分です。`channels: []` の level も転送します。ミュート中・しばらく静かにしている間は転送しません
+- Claude の書いた内容が Mac の外に出ます。見られて困る内容がありうるなら、タイトルだけ送ってください。ntfy.sh のトピックは名前を知っていれば誰でも読めるので、長くランダムな名前にしてください。コマンドに秘密が含まれるなら設定ファイルを `chmod 600` に。`climenole config` は、ほかの人が読めるときに警告します
 
 ## はじめかた
 
@@ -131,6 +155,20 @@ climenole send -level attention -source myproj "レビューをお願いしま�
 
 あとは Claude に長い作業を頼んで、別の窓へどうぞ。
 
+### Windows と Linux
+
+アプリは macOS 専用ですが、`climenole serve` はアプリなしで同じ MCP の道具と API を Windows と Linux でも提供し、その OS にあるもので知らせます。バナーと光はないので、その level は通知で知らせます。
+
+| | 通知 | 音 | 読み上げ |
+|---|---|---|---|
+| macOS | 通知センター（osascript） | afplay | say |
+| Linux | `notify-send`（error と attention は緊急） | `canberra-gtk-play`、なければ `paplay`（freedesktop のサウンドテーマ） | `spd-say`、なければ `espeak-ng` |
+| Windows | トースト通知 | PowerShell（`C:\Windows\Media`） | PowerShell（System.Speech） |
+
+音の名前は macOS のもの（`Glass`、`Ping` など）のままで、それぞれの OS で近い音を鳴らします。`forward.away_minutes` が使われていない時間を判断できるのは macOS だけで、ほかの OS ではいつでも転送します。
+
+Claude Code を WSL の中で、climenole を Windows で動かすときは、WSL から Windows の `127.0.0.1` に届くように、ミラーモードのネットワーク（`.wslconfig` の `networkingMode=mirrored`）にしてください。
+
 ## フックでも知らせる
 
 Claude Code のイベントで確実に知らせたいときは、`~/.claude/settings.json` にフックを足します。
@@ -156,12 +194,14 @@ Claude Code のイベントで確実に知らせたいときは、`~/.claude/set
 
 セッションは `source`（作業ディレクトリの名前）で見分けます。`UserPromptSubmit` と `PostToolUse` があれば、返事をしたのにバナーが残ったり、スヌーズした通知が鳴り直したりしません。権限の確認を許可しても `UserPromptSubmit` は動かないので、許可待ちの通知を消すには `PostToolUse` も要ります（ツールのたびに動くので、`climenole hook` が 1 回ずつ起動します）。
 
+フックはセッションの git のブランチも知らせます。バナー・通知・やることの窓に「climenole · feat/todo」のように source と並べて出し、source ごとに色を付けます。やることの窓は source ごとにまとめて並べます。またフックは、セッションが動いているアプリ（ターミナル。`__CFBundleIdentifier` から）も知らせます。climenole はそれを source ごとに覚えておき、バナーや通知センターの通知をクリックすると、そのアプリを前面に出します。Claude が道具で送った知らせも同じです。Herdr・Terminal・iTerm2 では、そのセッションのターミナル（タブ）まで戻ります（フックが Herdr の `HC_TERMINAL_ID`、または Claude Code の端末デバイスを知らせます）。Terminal と iTerm2 は、初回に climenole からの操作を許可するか尋ねられます。バナーの × は閉じるだけです。
+
 `climenole hook` は、climenole が動いていなくても失敗せず（終了コード 0）、Claude を止めません。`-level`・`-message`・`-channel` で上書きできます。
 
 ## CLI
 
 ```sh
-climenole serve                         # アプリなしで待ち受ける（osascript · afplay · say）
+climenole serve                         # アプリなしで待ち受ける（Windows と Linux でも）
 climenole send [-level L] [-title T] [-source S] [-channel C,...] [-sound NAME] MESSAGE
 climenole hook                          # フックの入力（stdin）から知らせる・確認済みにする
 climenole send -repeat-every 10 -repeat-for 60 -level attention MESSAGE   # 確認されるまで 10 分ごとに
@@ -204,7 +244,7 @@ go test ./...
 
 ## クレジット
 
-- ロゴ: J.-J. グランヴィル（1803–1847）画の挿絵から、*Voyages de Gulliver dans des contrées lointaines*, t. 2, Furne et Cie, Paris, 1838, p. 17。[Internet Archive](https://archive.org/details/voyagesdegullive02swif) の画像から切り出し、紙の色と裏写りを整えました。パブリックドメイン
+- ロゴとアプリのアイコン: J.-J. グランヴィル（1803–1847）画の挿絵から、*Voyages de Gulliver dans des contrées lointaines*, t. 2, Furne et Cie, Paris, 1838, p. 17。[Internet Archive](https://archive.org/details/voyagesdegullive02swif) の画像から切り出し、紙の色と裏写りを整えました。パブリックドメイン
 - 引用: スウィフト『ガリバー旅行記』原民喜 訳（[青空文庫](https://www.aozora.gr.jp/cards/000912/card4673.html)、底本：講談社文芸文庫）
 
 ## ライセンス

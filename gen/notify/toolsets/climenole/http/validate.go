@@ -105,6 +105,28 @@ func ValidateNotifyPayloadTransport(body *NotifyPayloadTransport) (err error) {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.App != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.app", *body.App, "^[A-Za-z0-9][A-Za-z0-9.-]*$"))
+		if utf8.RuneCountInString(*body.App) > 255 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.app", *body.App, utf8.RuneCountInString(*body.App), 255, false))
+		}
+	}
+	if body.Branch != nil {
+		if utf8.RuneCountInString(*body.Branch) > 200 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.branch", *body.Branch, utf8.RuneCountInString(*body.Branch), 200, false))
+		}
+	}
+	if body.Terminal != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.terminal", *body.Terminal, "^(herdr:[A-Za-z0-9_-]{1,64}|tty:/dev/tty[A-Za-z0-9]{1,16})$"))
+	}
+	if body.Todo != nil {
+		if utf8.RuneCountInString(*body.Todo) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.todo", *body.Todo, utf8.RuneCountInString(*body.Todo), 1, true))
+		}
+		if utf8.RuneCountInString(*body.Todo) > 200 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.todo", *body.Todo, utf8.RuneCountInString(*body.Todo), 200, false))
+		}
+	}
 	return
 }
 
@@ -140,10 +162,32 @@ func ValidateNotifyResultTransport(body *NotifyResultTransport) (err error) {
 	if body.At != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.at", *body.At, goa.FormatDateTime))
 	}
+	if body.Todo != nil {
+		if utf8.RuneCountInString(*body.Todo) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.todo", *body.Todo, utf8.RuneCountInString(*body.Todo), 1, true))
+		}
+		if utf8.RuneCountInString(*body.Todo) > 200 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.todo", *body.Todo, utf8.RuneCountInString(*body.Todo), 200, false))
+		}
+	}
 	if body.Level != nil {
 		if !(*body.Level == "info" || *body.Level == "success" || *body.Level == "warning" || *body.Level == "error" || *body.Level == "attention") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.level", *body.Level, []any{"info", "success", "warning", "error", "attention"}))
 		}
+	}
+	if body.App != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.app", *body.App, "^[A-Za-z0-9][A-Za-z0-9.-]*$"))
+		if utf8.RuneCountInString(*body.App) > 255 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.app", *body.App, utf8.RuneCountInString(*body.App), 255, false))
+		}
+	}
+	if body.Branch != nil {
+		if utf8.RuneCountInString(*body.Branch) > 200 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.branch", *body.Branch, utf8.RuneCountInString(*body.Branch), 200, false))
+		}
+	}
+	if body.Terminal != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.terminal", *body.Terminal, "^(herdr:[A-Za-z0-9_-]{1,64}|tty:/dev/tty[A-Za-z0-9]{1,16})$"))
 	}
 	for _, e := range body.Channels {
 		if !(e == "notification" || e == "banner" || e == "flash" || e == "sound" || e == "speech") {
@@ -157,6 +201,9 @@ func ValidateNotifyResultTransport(body *NotifyResultTransport) (err error) {
 		if !(*body.Status == "open" || *body.Status == "acknowledged") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *body.Status, []any{"open", "acknowledged"}))
 		}
+	}
+	if body.AcknowledgedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.acknowledged_at", *body.AcknowledgedAt, goa.FormatDateTime))
 	}
 	if body.SnoozedUntil != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.snoozed_until", *body.SnoozedUntil, goa.FormatDateTime))
@@ -199,10 +246,32 @@ func ValidateNotificationTransport(body *NotificationTransport) (err error) {
 	if body.At != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.at", *body.At, goa.FormatDateTime))
 	}
+	if body.Todo != nil {
+		if utf8.RuneCountInString(*body.Todo) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.todo", *body.Todo, utf8.RuneCountInString(*body.Todo), 1, true))
+		}
+		if utf8.RuneCountInString(*body.Todo) > 200 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.todo", *body.Todo, utf8.RuneCountInString(*body.Todo), 200, false))
+		}
+	}
 	if body.Level != nil {
 		if !(*body.Level == "info" || *body.Level == "success" || *body.Level == "warning" || *body.Level == "error" || *body.Level == "attention") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.level", *body.Level, []any{"info", "success", "warning", "error", "attention"}))
 		}
+	}
+	if body.App != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.app", *body.App, "^[A-Za-z0-9][A-Za-z0-9.-]*$"))
+		if utf8.RuneCountInString(*body.App) > 255 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.app", *body.App, utf8.RuneCountInString(*body.App), 255, false))
+		}
+	}
+	if body.Branch != nil {
+		if utf8.RuneCountInString(*body.Branch) > 200 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.branch", *body.Branch, utf8.RuneCountInString(*body.Branch), 200, false))
+		}
+	}
+	if body.Terminal != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.terminal", *body.Terminal, "^(herdr:[A-Za-z0-9_-]{1,64}|tty:/dev/tty[A-Za-z0-9]{1,16})$"))
 	}
 	for _, e := range body.Channels {
 		if !(e == "notification" || e == "banner" || e == "flash" || e == "sound" || e == "speech") {
@@ -216,6 +285,9 @@ func ValidateNotificationTransport(body *NotificationTransport) (err error) {
 		if !(*body.Status == "open" || *body.Status == "acknowledged") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *body.Status, []any{"open", "acknowledged"}))
 		}
+	}
+	if body.AcknowledgedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.acknowledged_at", *body.AcknowledgedAt, goa.FormatDateTime))
 	}
 	if body.SnoozedUntil != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.snoozed_until", *body.SnoozedUntil, goa.FormatDateTime))

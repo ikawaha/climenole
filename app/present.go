@@ -80,8 +80,8 @@ func (p *presenter) notifyCenter(n service.Notice) bool {
 	err := p.a.notes.SendNotification(notifications.NotificationOptions{
 		ID:       "climenole-" + strconv.FormatInt(n.ID, 10),
 		Title:    n.Title,
-		Subtitle: n.Source,
-		Body:     n.Message,
+		Subtitle: n.Where(),
+		Body:     n.Text(),
 		Sound:    &notifications.NotificationSound{Silent: true},
 	})
 	if err != nil {
@@ -97,20 +97,42 @@ func wireOf(n service.Notice) *notify.Notification {
 	if n.Source != "" {
 		w.Source = &n.Source
 	}
+	if n.App != "" {
+		w.App = &n.App
+	}
+	if n.Todo != "" {
+		w.Todo = &n.Todo
+	}
+	if n.Branch != "" {
+		w.Branch = &n.Branch
+	}
+	if n.Terminal != "" {
+		w.Terminal = &n.Terminal
+	}
 	return w
 }
 
-// bannerWindow is the panel of the banners, at the top right of the primary
-// screen. It is as tall as its banners, and hidden when there are none.
+// bannerWindow is the panel of the banners, at the top right of a screen:
+// the one with the mouse pointer when a banner came, or the primary one, as
+// banner.screen of the config says. It is as tall as its banners, and hidden
+// when there are none.
 type bannerWindow struct {
 	win *application.WebviewWindow
 	// seconds is how long a banner that is not sticky stays (banner.seconds
 	// of the config).
 	seconds atomic.Int64
+	// which is banner.screen of the config: config.ScreenMouse or
+	// config.ScreenPrimary.
+	which atomic.Value
+	// screen is the ID of the screen the panel is on, chosen when a banner
+	// comes, so that the banners do not move as the pointer does.
+	mu     sync.Mutex
+	screen string
 	// snooze are the buttons that snooze a banner, and ackLabel the tooltip
 	// of the one that acknowledges it, in the language of the app.
-	snooze   []snoozeButton
-	ackLabel string
+	snooze    []snoozeButton
+	ackLabel  string
+	openLabel string
 }
 
 // snoozeButton is a button of a banner that snoozes it.
@@ -121,11 +143,13 @@ type snoozeButton struct {
 
 func newBannerWindow(w *application.App, tx texts) *bannerWindow {
 	b := &bannerWindow{
-		win:      w.Window.NewWithOptions(overlayOptions("banner", "/banner.html", bannerWidth, 10, false)),
-		snooze:   []snoozeButton{{tx.snooze5, 5}, {tx.snooze15, 15}},
-		ackLabel: tx.ack,
+		win:       w.Window.NewWithOptions(overlayOptions("banner", "/banner.html", bannerWidth, 10, false)),
+		snooze:    []snoozeButton{{tx.snooze5, 5}, {tx.snooze15, 15}},
+		ackLabel:  tx.ack,
+		openLabel: tx.open,
 	}
 	b.seconds.Store(config.DefaultBannerSeconds)
+	b.which.Store(config.ScreenMouse)
 	return b
 }
 
@@ -134,13 +158,18 @@ type bannerData struct {
 	ID       int64          `json:"id"`
 	Snooze   []snoozeButton `json:"snooze"`
 	AckLabel string         `json:"ackLabel"`
-	Title    string         `json:"title"`
-	Message  string         `json:"message"`
-	Level    string         `json:"level"`
-	Source   string         `json:"source,omitempty"`
-	Time     string         `json:"time"`
-	Sticky   bool           `json:"sticky"`
-	Seconds  int            `json:"seconds"`
+	// OpenLabel is the tooltip of a banner whose click brings an app to
+	// the front; "" for none.
+	OpenLabel string `json:"openLabel,omitempty"`
+	Title     string `json:"title"`
+	Todo      string `json:"todo,omitempty"`
+	Message   string `json:"message"`
+	Level     string `json:"level"`
+	Source    string `json:"source,omitempty"`
+	Branch    string `json:"branch,omitempty"`
+	Time      string `json:"time"`
+	Sticky    bool   `json:"sticky"`
+	Seconds   int    `json:"seconds"`
 }
 
 // push shows a banner of n, which stays until clicked when sticky.
@@ -158,10 +187,24 @@ func (b *bannerWindow) push(n *notify.Notification, sticky bool) {
 	if n.Source != nil {
 		d.Source = *n.Source
 	}
+	if n.Todo != nil {
+		d.Todo = *n.Todo
+	}
+	if n.Branch != nil {
+		d.Branch = *n.Branch
+	}
+	if n.App != nil && n.ID != 0 {
+		d.OpenLabel = b.openLabel
+	}
 	js, err := json.Marshal(d)
 	if err != nil {
 		return
 	}
+	// The banners go where the user is now; those shown already go along.
+	s := bannerScreen(b.which.Load().(string))
+	b.mu.Lock()
+	b.screen = s.ID
+	b.mu.Unlock()
 	// The page tells its height (climenole:size), on which the panel is
 	// shown or hidden.
 	b.win.ExecJS("window.climenole.push(" + string(js) + ")")
@@ -175,57 +218,79 @@ func (b *bannerWindow) remove(id int64) {
 }
 
 // resize makes the panel as tall as its banners, at the top right of the
-// work area of the primary screen, and hides it with none.
+// work area of its screen, and hides it with none.
 func (b *bannerWindow) resize(height int) {
 	if height <= 0 {
 		b.win.Hide()
 		return
 	}
-	area := primaryArea(false)
+	b.mu.Lock()
+	id := b.screen
+	b.mu.Unlock()
+	area := screenByID(screens(), id).WorkArea
 	height = min(height, area.Height)
-	b.win.SetBounds(application.Rect{X: area.X + area.Width - bannerWidth, Y: area.Y, Width: bannerWidth, Height: height})
+	place(b.win, application.Rect{X: area.X + area.Width - bannerWidth, Y: area.Y, Width: bannerWidth, Height: height})
 	// Shown each time, also when it is visible already: after the user
 	// moved to another Space or into a full-screen app, it may be behind.
 	// The panel does not activate the app, so this takes no focus.
 	b.win.Show()
 }
 
-// flashWindow is the panel that covers the primary screen, through which
-// the clicks go, whose edges glow for a moment.
+// flashWindow makes the edges of every screen glow for a moment, with a
+// panel on each screen through which the clicks go.
 type flashWindow struct {
-	win *application.WebviewWindow
+	app *application.App
 
-	mu    sync.Mutex
-	timer *time.Timer
+	mu     sync.Mutex
+	panels map[string]*application.WebviewWindow // by the ID of the screen
+	timer  *time.Timer
 }
 
 func newFlashWindow(w *application.App) *flashWindow {
-	return &flashWindow{win: w.Window.NewWithOptions(overlayOptions("flash", "/flash.html", 10, 10, true))}
+	return &flashWindow{app: w, panels: map[string]*application.WebviewWindow{}}
 }
 
-// flash makes the edges of the screen glow in color.
+// flash makes the edges of every screen glow in color.
 func (f *flashWindow) flash(color string) {
-	f.win.SetBounds(primaryArea(true))
-	f.win.ExecJS("window.climenole.flash(" + strconv.Quote(color) + ")")
-	f.win.Show()
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	js := "window.climenole.flash(" + strconv.Quote(color) + ")"
+	for _, s := range screens() {
+		p, ok := f.panels[s.ID]
+		if !ok {
+			// A panel is made the first time its screen glows, and kept: a
+			// display taken away and put back gets its panel again.
+			p = f.app.Window.NewWithOptions(overlayOptions("flash-"+s.ID, "/flash.html", 10, 10, true))
+			f.panels[s.ID] = p
+		}
+		place(p, flashArea(s))
+		p.ExecJS(js)
+		p.Show()
+	}
 	if f.timer != nil {
 		f.timer.Stop()
 	}
-	f.timer = time.AfterFunc(flashFor, func() { f.win.Hide() })
+	f.timer = time.AfterFunc(flashFor, f.hide)
 }
 
-// primaryArea is the work area of the primary screen, or its whole bounds.
-func primaryArea(whole bool) application.Rect {
-	s := application.Get().Screen.GetPrimary()
-	if s == nil {
-		return application.Rect{Width: 1440, Height: 900}
+// hide hides the panels of every screen, also of those taken away.
+func (f *flashWindow) hide() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, p := range f.panels {
+		p.Hide()
 	}
-	if whole {
-		return s.Bounds
-	}
-	return s.WorkArea
+}
+
+// place puts win at r, in the points of Wails (Y down from the top of the
+// primary screen). SetBounds of Wails v3.1.0 on macOS places the window with
+// the size it had and then resizes it keeping its bottom left corner, which
+// leaves a window that grows sticking out above r (the flash panel of a
+// screen made 10 points tall, the first time). The size goes first here, so
+// that the position is computed with it.
+func place(win *application.WebviewWindow, r application.Rect) {
+	win.SetSize(r.Width, r.Height)
+	win.SetPosition(r.X, r.Y)
 }
 
 // overlayOptions are the options of a panel above the other windows, also

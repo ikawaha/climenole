@@ -36,7 +36,10 @@ paths:
                                 $ref: '#/components/schemas/NotificationList'
                             example:
                                 notifications:
-                                    - at: "2026-12-08T15:00:00+09:00"
+                                    - acknowledged_at: "1977-03-07T16:36:56Z"
+                                      app: com.apple.Terminal
+                                      at: "2026-12-08T15:00:00+09:00"
+                                      branch: feat/todo
                                       channels:
                                         - sound
                                         - banner
@@ -51,8 +54,13 @@ paths:
                                       snoozed_until: "1981-05-22T18:37:22Z"
                                       source: climenole
                                       status: open
+                                      terminal: herdr:t1k
                                       title: Build finished
-                                    - at: "2026-12-08T15:00:00+09:00"
+                                      todo: Approve the migration plan
+                                    - acknowledged_at: "1977-03-07T16:36:56Z"
+                                      app: com.apple.Terminal
+                                      at: "2026-12-08T15:00:00+09:00"
+                                      branch: feat/todo
                                       channels:
                                         - sound
                                         - banner
@@ -67,7 +75,9 @@ paths:
                                       snoozed_until: "1981-05-22T18:37:22Z"
                                       source: climenole
                                       status: open
+                                      terminal: herdr:t1k
                                       title: Build finished
+                                      todo: Approve the migration plan
         post:
             tags:
                 - notify
@@ -82,6 +92,8 @@ paths:
                         schema:
                             $ref: '#/components/schemas/SendRequestBody'
                         example:
+                            app: com.apple.Terminal
+                            branch: feat/todo
                             channels:
                                 - banner
                                 - sound
@@ -92,7 +104,9 @@ paths:
                                 for_minutes: 60
                             sound: Purr
                             source: climenole
+                            terminal: herdr:t1k
                             title: Tests finished
+                            todo: Approve the migration plan
             responses:
                 "200":
                     description: OK response.
@@ -101,7 +115,10 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/Notification'
                             example:
+                                acknowledged_at: "1982-04-22T18:39:06Z"
+                                app: com.apple.Terminal
                                 at: "2026-12-08T15:00:00+09:00"
+                                branch: feat/todo
                                 channels:
                                     - flash
                                     - banner
@@ -115,7 +132,9 @@ paths:
                                 snoozed_until: "1993-03-15T19:43:21Z"
                                 source: climenole
                                 status: open
+                                terminal: herdr:t1k
                                 title: Build finished
+                                todo: Approve the migration plan
                 "400":
                     description: 'bad_request: repeat is not valid: for_minutes shorter than every_minutes, or too many notifications repeat already'
                     content:
@@ -164,7 +183,10 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/Notification'
                             example:
+                                acknowledged_at: "2005-03-14T09:02:21Z"
+                                app: com.apple.Terminal
                                 at: "2026-12-08T15:00:00+09:00"
+                                branch: feat/todo
                                 channels:
                                     - speech
                                     - banner
@@ -178,7 +200,9 @@ paths:
                                 snoozed_until: "1991-06-25T23:50:41Z"
                                 source: climenole
                                 status: acknowledged
+                                terminal: herdr:t1k
                                 title: Build finished
+                                todo: Approve the migration plan
                 "404":
                     description: 'not_found: No notification has the id'
                     content:
@@ -375,11 +399,27 @@ components:
         Notification:
             type: object
             properties:
+                acknowledged_at:
+                    type: string
+                    description: When it was acknowledged; left out while it is open
+                    example: "1982-04-22T18:39:06Z"
+                    format: date-time
+                app:
+                    type: string
+                    description: The bundle identifier of the app brought to the front when the user clicks the notification
+                    example: com.apple.Terminal
+                    pattern: ^[A-Za-z0-9][A-Za-z0-9.-]*$
+                    maxLength: 255
                 at:
                     type: string
                     description: When it was sent
                     example: "2026-12-08T15:00:00+09:00"
                     format: date-time
+                branch:
+                    type: string
+                    description: The git branch of the session it came from
+                    example: feat/todo
+                    maxLength: 200
                 channels:
                     type: array
                     items:
@@ -449,13 +489,27 @@ components:
                     enum:
                         - open
                         - acknowledged
+                terminal:
+                    type: string
+                    description: Where the session runs in its terminal app, to go back to it on a click
+                    example: herdr:t1k
+                    pattern: ^(herdr:[A-Za-z0-9_-]{1,64}|tty:/dev/tty[A-Za-z0-9]{1,16})$
                 title:
                     type: string
                     description: Title
                     example: Build finished
+                todo:
+                    type: string
+                    description: What Claude wants the user to do, when it said
+                    example: Approve the migration plan
+                    minLength: 1
+                    maxLength: 200
             description: A notification sent to the user
             example:
+                acknowledged_at: "1982-04-22T18:39:06Z"
+                app: com.apple.Terminal
                 at: "2026-12-08T15:00:00+09:00"
+                branch: feat/todo
                 channels:
                     - flash
                     - banner
@@ -469,7 +523,9 @@ components:
                 snoozed_until: "1993-03-15T19:43:21Z"
                 source: climenole
                 status: open
+                terminal: herdr:t1k
                 title: Build finished
+                todo: Approve the migration plan
             required:
                 - id
                 - at
@@ -488,7 +544,10 @@ components:
                     items:
                         $ref: '#/components/schemas/Notification'
                     example:
-                        - at: "2026-12-08T15:00:00+09:00"
+                        - acknowledged_at: "1977-03-07T16:36:56Z"
+                          app: com.apple.Terminal
+                          at: "2026-12-08T15:00:00+09:00"
+                          branch: feat/todo
                           channels:
                             - sound
                             - banner
@@ -503,8 +562,13 @@ components:
                           snoozed_until: "1981-05-22T18:37:22Z"
                           source: climenole
                           status: open
+                          terminal: herdr:t1k
                           title: Build finished
-                        - at: "2026-12-08T15:00:00+09:00"
+                          todo: Approve the migration plan
+                        - acknowledged_at: "1977-03-07T16:36:56Z"
+                          app: com.apple.Terminal
+                          at: "2026-12-08T15:00:00+09:00"
+                          branch: feat/todo
                           channels:
                             - sound
                             - banner
@@ -519,11 +583,16 @@ components:
                           snoozed_until: "1981-05-22T18:37:22Z"
                           source: climenole
                           status: open
+                          terminal: herdr:t1k
                           title: Build finished
+                          todo: Approve the migration plan
             description: Notifications sent, the newest first
             example:
                 notifications:
-                    - at: "2026-12-08T15:00:00+09:00"
+                    - acknowledged_at: "1977-03-07T16:36:56Z"
+                      app: com.apple.Terminal
+                      at: "2026-12-08T15:00:00+09:00"
+                      branch: feat/todo
                       channels:
                         - sound
                         - banner
@@ -538,8 +607,13 @@ components:
                       snoozed_until: "1981-05-22T18:37:22Z"
                       source: climenole
                       status: open
+                      terminal: herdr:t1k
                       title: Build finished
-                    - at: "2026-12-08T15:00:00+09:00"
+                      todo: Approve the migration plan
+                    - acknowledged_at: "1977-03-07T16:36:56Z"
+                      app: com.apple.Terminal
+                      at: "2026-12-08T15:00:00+09:00"
+                      branch: feat/todo
                       channels:
                         - sound
                         - banner
@@ -554,7 +628,9 @@ components:
                       snoozed_until: "1981-05-22T18:37:22Z"
                       source: climenole
                       status: open
+                      terminal: herdr:t1k
                       title: Build finished
+                      todo: Approve the migration plan
             required:
                 - notifications
         Quiet:
@@ -602,6 +678,17 @@ components:
         SendRequestBody:
             type: object
             properties:
+                app:
+                    type: string
+                    description: 'Leave it out: the hooks of Claude Code set it. The bundle identifier of the app the session runs in (such as com.apple.Terminal), brought to the front when the user clicks the notification; when left out, the one the hooks told last for the same source'
+                    example: com.apple.Terminal
+                    pattern: ^[A-Za-z0-9][A-Za-z0-9.-]*$
+                    maxLength: 255
+                branch:
+                    type: string
+                    description: 'Leave it out: the hooks of Claude Code set it. The git branch the session works on, shown with source; when left out, the one the hooks told last for the same source'
+                    example: feat/todo
+                    maxLength: 200
                 channels:
                     type: array
                     items:
@@ -630,7 +717,7 @@ components:
                         - attention
                 message:
                     type: string
-                    description: What to tell, in one or two short sentences
+                    description: What happened, in one or two short sentences
                     example: The tests passed. Ready to commit?
                     minLength: 1
                     maxLength: 1000
@@ -660,13 +747,26 @@ components:
                     description: 'What the notification is about, shown with the title: the name of the directory of the project (the last element of the working directory), so that the user knows which session it came from. When the user answers in that session, the hooks of Claude Code acknowledge the open notifications of the same source'
                     example: climenole
                     maxLength: 100
+                terminal:
+                    type: string
+                    description: 'Leave it out: the hooks of Claude Code set it. Where the session runs in its terminal app, to go back to it when the user clicks the notification: herdr:<terminal> for Herdr, or tty:<device> for Terminal and iTerm2; when left out, the one the hooks told last for the same source'
+                    example: herdr:t1k
+                    pattern: ^(herdr:[A-Za-z0-9_-]{1,64}|tty:/dev/tty[A-Za-z0-9]{1,16})$
                 title:
                     type: string
                     description: Title; by default the one of the level (Done, Failed, Waiting for you, ...)
                     example: Tests finished
                     maxLength: 200
+                todo:
+                    type: string
+                    description: 'What you want the user to do, as a short imperative sentence the user can check off, in the language of the conversation, such as "Approve the migration plan" or "Choose the name of the package". Give it with level attention and error: it heads the item in the user''s list of things to do, and message below it tells what happened. Leave it out when nothing is asked of the user'
+                    example: Approve the migration plan
+                    minLength: 1
+                    maxLength: 200
             description: Request body for send.
             example:
+                app: com.apple.Terminal
+                branch: feat/todo
                 channels:
                     - banner
                     - sound
@@ -677,7 +777,9 @@ components:
                     for_minutes: 60
                 sound: Purr
                 source: climenole
+                terminal: herdr:t1k
                 title: Tests finished
+                todo: Approve the migration plan
             required:
                 - message
         SetQuietRequestBody:

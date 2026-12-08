@@ -46,7 +46,7 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	NotifyPayloadTransport struct {
-		// What to tell, in one or two short sentences
+		// What happened, in one or two short sentences
 		Message *string `json:"message"`
 		// Title; by default the one of the level (Done, Failed, Waiting for you, ...)
 		Title *string `json:"title,omitempty"`
@@ -79,6 +79,27 @@ type (
 		// screen, the third a voice. At most 3 notifications repeat at a time. Leave
 		// it out otherwise
 		Repeat *RepeatTransport `json:"repeat,omitempty"`
+		// Leave it out: the hooks of Claude Code set it. The bundle identifier of the
+		// app the session runs in (such as com.apple.Terminal), brought to the front
+		// when the user clicks the notification; when left out, the one the hooks told
+		// last for the same source
+		App *string `json:"app,omitempty"`
+		// Leave it out: the hooks of Claude Code set it. The git branch the session
+		// works on, shown with source; when left out, the one the hooks told last for
+		// the same source
+		Branch *string `json:"branch,omitempty"`
+		// Leave it out: the hooks of Claude Code set it. Where the session runs in its
+		// terminal app, to go back to it when the user clicks the notification:
+		// herdr:<terminal> for Herdr, or tty:<device> for Terminal and iTerm2; when
+		// left out, the one the hooks told last for the same source
+		Terminal *string `json:"terminal,omitempty"`
+		// What you want the user to do, as a short imperative sentence the user can
+		// check off, in the language of the conversation, such as "Approve the
+		// migration plan" or "Choose the name of the package". Give it with level
+		// attention and error: it heads the item in the user's list of things to do,
+		// and message below it tells what happened. Leave it out when nothing is asked
+		// of the user
+		Todo *string `json:"todo,omitempty"`
 	}
 	// NotifyResultTransport is the internal JSON transport type for NotifyResult.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -93,6 +114,8 @@ type (
 		Title *string `json:"title"`
 		// Message
 		Message *string `json:"message"`
+		// What Claude wants the user to do, when it said
+		Todo *string `json:"todo,omitempty"`
 		// How much it asks of the user, which chooses how it is told when channels is
 		// left out: info (a notification), success (a notification and a sound),
 		// warning (a banner and a sound), error and attention (a banner, a sound and a
@@ -105,6 +128,13 @@ type (
 		// that session, the hooks of Claude Code acknowledge the open notifications of
 		// the same source
 		Source *string `json:"source,omitempty"`
+		// The bundle identifier of the app brought to the front when the user clicks
+		// the notification
+		App *string `json:"app,omitempty"`
+		// The git branch of the session it came from
+		Branch *string `json:"branch,omitempty"`
+		// Where the session runs in its terminal app, to go back to it on a click
+		Terminal *string `json:"terminal,omitempty"`
 		// How it was told; empty when the user muted the notifications or none of the
 		// channels worked
 		Channels []string `json:"channels"`
@@ -117,6 +147,8 @@ type (
 		// open until the user (or Claude, or a hook when the user answered in the
 		// session) acknowledges it
 		Status *string `json:"status"`
+		// When it was acknowledged; left out while it is open
+		AcknowledgedAt *string `json:"acknowledged_at,omitempty"`
 		// When it is told again, after the user snoozed it; left out when it is not
 		// snoozed
 		SnoozedUntil *string `json:"snoozed_until,omitempty"`
@@ -139,6 +171,8 @@ type (
 		Title *string `json:"title"`
 		// Message
 		Message *string `json:"message"`
+		// What Claude wants the user to do, when it said
+		Todo *string `json:"todo,omitempty"`
 		// How much it asks of the user, which chooses how it is told when channels is
 		// left out: info (a notification), success (a notification and a sound),
 		// warning (a banner and a sound), error and attention (a banner, a sound and a
@@ -151,6 +185,13 @@ type (
 		// that session, the hooks of Claude Code acknowledge the open notifications of
 		// the same source
 		Source *string `json:"source,omitempty"`
+		// The bundle identifier of the app brought to the front when the user clicks
+		// the notification
+		App *string `json:"app,omitempty"`
+		// The git branch of the session it came from
+		Branch *string `json:"branch,omitempty"`
+		// Where the session runs in its terminal app, to go back to it on a click
+		Terminal *string `json:"terminal,omitempty"`
 		// How it was told; empty when the user muted the notifications or none of the
 		// channels worked
 		Channels []string `json:"channels"`
@@ -163,6 +204,8 @@ type (
 		// open until the user (or Claude, or a hook when the user answered in the
 		// session) acknowledges it
 		Status *string `json:"status"`
+		// When it was acknowledged; left out while it is open
+		AcknowledgedAt *string `json:"acknowledged_at,omitempty"`
 		// When it is told again, after the user snoozed it; left out when it is not
 		// snoozed
 		SnoozedUntil *string `json:"snoozed_until,omitempty"`
