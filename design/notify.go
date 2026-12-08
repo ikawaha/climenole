@@ -29,6 +29,14 @@ var todoDSL = func() {
 	Example("Approve the migration plan")
 }
 
+const branchDesc = "Leave it out: the hooks of Claude Code set it. The git branch the session works on, shown with source; when left out, the one the hooks told last for the same source"
+
+// branchDSL is the form of branch.
+var branchDSL = func() {
+	MaxLength(200)
+	Example("feat/todo")
+}
+
 const appDesc = "Leave it out: the hooks of Claude Code set it. The bundle identifier of the app the session runs in (such as com.apple.Terminal), brought to the front when the user clicks the notification; when left out, the one the hooks told last for the same source"
 
 // appDSL is the form of a bundle identifier.
@@ -66,6 +74,7 @@ var NotificationType = Type("Notification", func() {
 	RequiredAttribute("level", String, levelDesc, levelDSL)
 	Attribute("source", String, sourceDesc, func() { Example("climenole") })
 	Attribute("app", String, "The bundle identifier of the app brought to the front when the user clicks the notification", appDSL)
+	Attribute("branch", String, "The git branch of the session it came from", branchDSL)
 	RequiredAttribute("channels", ArrayOf(String, channelDSL), "How it was told; empty when the user muted the notifications or none of the channels worked")
 	RequiredAttribute("muted", Boolean, "The user muted the notifications, or made them quiet for a while (quiet_until): it was kept in the history but not told")
 	Attribute("quiet_until", String, "Until when the user made the notifications quiet, when it was not told for that; the open ones are summed up when it is over", func() {
@@ -154,6 +163,7 @@ var _ = Service("notify", func() {
 			Attribute("sound", String, soundDesc, soundDSL)
 			Attribute("repeat", Repeat, repeatDesc)
 			Attribute("app", String, appDesc, appDSL)
+			Attribute("branch", String, branchDesc, branchDSL)
 			Attribute("todo", String, todoDesc, todoDSL)
 		})
 		Result(NotificationType)

@@ -40,6 +40,7 @@ paths:
                                     - acknowledged_at: "1977-03-07T16:36:56Z"
                                       app: com.apple.Terminal
                                       at: "2026-12-08T15:00:00+09:00"
+                                      branch: feat/todo
                                       channels:
                                         - sound
                                         - banner
@@ -59,6 +60,7 @@ paths:
                                     - acknowledged_at: "1977-03-07T16:36:56Z"
                                       app: com.apple.Terminal
                                       at: "2026-12-08T15:00:00+09:00"
+                                      branch: feat/todo
                                       channels:
                                         - sound
                                         - banner
@@ -90,6 +92,7 @@ paths:
                             $ref: '#/components/schemas/SendRequestBody'
                         example:
                             app: com.apple.Terminal
+                            branch: feat/todo
                             channels:
                                 - banner
                                 - sound
@@ -113,6 +116,7 @@ paths:
                                 acknowledged_at: "1982-04-22T18:39:06Z"
                                 app: com.apple.Terminal
                                 at: "2026-12-08T15:00:00+09:00"
+                                branch: feat/todo
                                 channels:
                                     - flash
                                     - banner
@@ -179,6 +183,7 @@ paths:
                                 acknowledged_at: "2005-03-14T09:02:21Z"
                                 app: com.apple.Terminal
                                 at: "2026-12-08T15:00:00+09:00"
+                                branch: feat/todo
                                 channels:
                                     - speech
                                     - banner
@@ -406,6 +411,11 @@ components:
                     description: When it was sent
                     example: "2026-12-08T15:00:00+09:00"
                     format: date-time
+                branch:
+                    type: string
+                    description: The git branch of the session it came from
+                    example: feat/todo
+                    maxLength: 200
                 channels:
                     type: array
                     items:
@@ -490,6 +500,7 @@ components:
                 acknowledged_at: "1982-04-22T18:39:06Z"
                 app: com.apple.Terminal
                 at: "2026-12-08T15:00:00+09:00"
+                branch: feat/todo
                 channels:
                     - flash
                     - banner
@@ -526,6 +537,7 @@ components:
                         - acknowledged_at: "1977-03-07T16:36:56Z"
                           app: com.apple.Terminal
                           at: "2026-12-08T15:00:00+09:00"
+                          branch: feat/todo
                           channels:
                             - sound
                             - banner
@@ -545,6 +557,7 @@ components:
                         - acknowledged_at: "1977-03-07T16:36:56Z"
                           app: com.apple.Terminal
                           at: "2026-12-08T15:00:00+09:00"
+                          branch: feat/todo
                           channels:
                             - sound
                             - banner
@@ -567,6 +580,7 @@ components:
                     - acknowledged_at: "1977-03-07T16:36:56Z"
                       app: com.apple.Terminal
                       at: "2026-12-08T15:00:00+09:00"
+                      branch: feat/todo
                       channels:
                         - sound
                         - banner
@@ -586,6 +600,7 @@ components:
                     - acknowledged_at: "1977-03-07T16:36:56Z"
                       app: com.apple.Terminal
                       at: "2026-12-08T15:00:00+09:00"
+                      branch: feat/todo
                       channels:
                         - sound
                         - banner
@@ -655,6 +670,11 @@ components:
                     example: com.apple.Terminal
                     pattern: ^[A-Za-z0-9][A-Za-z0-9.-]*$
                     maxLength: 255
+                branch:
+                    type: string
+                    description: 'Leave it out: the hooks of Claude Code set it. The git branch the session works on, shown with source; when left out, the one the hooks told last for the same source'
+                    example: feat/todo
+                    maxLength: 200
                 channels:
                     type: array
                     items:
@@ -727,6 +747,7 @@ components:
             description: Request body for send.
             example:
                 app: com.apple.Terminal
+                branch: feat/todo
                 channels:
                     - banner
                     - sound

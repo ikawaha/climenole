@@ -537,3 +537,35 @@ func TestTodoText(t *testing.T) {
 		t.Errorf("restored %+v", got[0])
 	}
 }
+
+func TestBranch(t *testing.T) {
+	ctx := context.Background()
+	s, r, _, _ := newTestService()
+	// A hook tells the branch of the session of proj; Claude's notification
+	// of proj by MCP gets it.
+	s.Send(ctx, &notify.SendPayload{Message: "done", Level: Success, Source: ptr("proj"), Branch: ptr("feat/todo"), App: ptr("dev.herdr.app")})
+	n, _ := s.Send(ctx, &notify.SendPayload{Message: "waiting", Level: Attention, Source: ptr("proj")})
+	if n.Branch == nil || *n.Branch != "feat/todo" || r.got[1].Where() != "proj · feat/todo" || s.App(n.ID) != "dev.herdr.app" {
+		t.Fatalf("mcp: %+v, where %q", n, r.got[1].Where())
+	}
+	// A hook of another branch keeps the app it told before.
+	s.Send(ctx, &notify.SendPayload{Message: "x", Source: ptr("proj"), Branch: ptr("main")})
+	last, _ := s.Send(ctx, &notify.SendPayload{Message: "y", Source: ptr("proj")})
+	if *last.Branch != "main" || s.App(last.ID) != "dev.herdr.app" {
+		t.Errorf("after main: %+v, app %q", last, s.App(last.ID))
+	}
+	// No source: no branch kept, only the one told.
+	none, _ := s.Send(ctx, &notify.SendPayload{Message: "z", Branch: ptr("b")})
+	other, _ := s.Send(ctx, &notify.SendPayload{Message: "w"})
+	if *none.Branch != "b" || other.Branch != nil {
+		t.Errorf("none %+v, other %+v", none, other)
+	}
+	if got := (Notice{Branch: "b"}).Where(); got != "" {
+		t.Errorf("where with no source %q", got)
+	}
+	s2, _, _, _ := newTestService()
+	s2.Restore(s.Todos())
+	if got := s2.Todos(); *got[0].Branch != "feat/todo" {
+		t.Errorf("restored %+v", got[0])
+	}
+}

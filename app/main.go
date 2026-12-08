@@ -433,7 +433,11 @@ func menuLabel(n *notify.Notification) string {
 	}
 	text := n.Title + " — " + what
 	if n.Source != nil && *n.Source != "" {
-		text = "[" + *n.Source + "] " + text
+		where := *n.Source
+		if n.Branch != nil {
+			where += " · " + *n.Branch
+		}
+		text = "[" + where + "] " + text
 	}
 	if r := []rune(text); len(r) > 60 {
 		text = string(r[:59]) + "…"

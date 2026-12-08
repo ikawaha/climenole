@@ -80,7 +80,7 @@ func (p *presenter) notifyCenter(n service.Notice) bool {
 	err := p.a.notes.SendNotification(notifications.NotificationOptions{
 		ID:       "climenole-" + strconv.FormatInt(n.ID, 10),
 		Title:    n.Title,
-		Subtitle: n.Source,
+		Subtitle: n.Where(),
 		Body:     n.Text(),
 		Sound:    &notifications.NotificationSound{Silent: true},
 	})
@@ -102,6 +102,9 @@ func wireOf(n service.Notice) *notify.Notification {
 	}
 	if n.Todo != "" {
 		w.Todo = &n.Todo
+	}
+	if n.Branch != "" {
+		w.Branch = &n.Branch
 	}
 	return w
 }
@@ -160,6 +163,7 @@ type bannerData struct {
 	Message   string `json:"message"`
 	Level     string `json:"level"`
 	Source    string `json:"source,omitempty"`
+	Branch    string `json:"branch,omitempty"`
 	Time      string `json:"time"`
 	Sticky    bool   `json:"sticky"`
 	Seconds   int    `json:"seconds"`
@@ -182,6 +186,9 @@ func (b *bannerWindow) push(n *notify.Notification, sticky bool) {
 	}
 	if n.Todo != nil {
 		d.Todo = *n.Todo
+	}
+	if n.Branch != nil {
+		d.Branch = *n.Branch
 	}
 	if n.App != nil && n.ID != 0 {
 		d.OpenLabel = b.openLabel

@@ -152,6 +152,7 @@ type sendPayload struct {
 	Repeat   *repeat  `json:"repeat,omitempty"`
 	App      string   `json:"app,omitempty"`
 	Todo     string   `json:"todo,omitempty"`
+	Branch   string   `json:"branch,omitempty"`
 }
 
 // repeat is the repeat of a notification.
@@ -170,6 +171,7 @@ func cmdSend(args []string) error {
 	fs.Var(&channels, "channel", "notification, banner, flash, sound or speech; may be repeated or comma separated")
 	fs.StringVar(&p.Sound, "sound", "", "a sound of the system (Glass, Ping, Basso, ...)")
 	fs.StringVar(&p.Todo, "todo", "", "what the user is asked to do, which heads the item in the list of things to do")
+	fs.StringVar(&p.Branch, "branch", "", "the git branch of the session, shown with -source")
 	fs.StringVar(&p.App, "app", "", "the bundle identifier of the app brought to the front when the notification is clicked (com.apple.Terminal)")
 	every := fs.Int("repeat-every", 0, "tell it again every this many minutes until it is acknowledged (with -repeat-for)")
 	span := fs.Int("repeat-for", 0, "minutes after which it is no longer told again")
@@ -267,6 +269,7 @@ func cmdHook(args []string, stdin io.Reader) {
 	}
 	p.Channels = channels
 	p.App = terminalApp(os.Getenv)
+	p.Branch = gitBranch(in.Cwd)
 	if err := post(p, 2*time.Second); err != nil {
 		fmt.Fprintln(os.Stderr, "climenole hook:", err)
 	}
@@ -285,6 +288,26 @@ func terminalApp(getenv func(string) string) string {
 		return ""
 	}
 	return id
+}
+
+// gitBranch is the git branch checked out in dir, or "" when dir is not in
+// a repository, the head is detached, or git takes too long: a hook must
+// not keep Claude waiting.
+func gitBranch(dir string) string {
+	if dir == "" {
+		return ""
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, "git", "-C", dir, "rev-parse", "--abbrev-ref", "HEAD").Output()
+	if err != nil {
+		return ""
+	}
+	b := strings.TrimSpace(string(out))
+	if b == "HEAD" || len(b) > 200 {
+		return ""
+	}
+	return b
 }
 
 // action is what a hook event does: send a notification, or acknowledge

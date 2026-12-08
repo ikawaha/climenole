@@ -28,7 +28,7 @@ func BuildSendPayload(notifySendBody *string) (*notify.SendPayload, error) {
 		}
 		err = json.Unmarshal([]byte(*notifySendBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"app\": \"com.apple.Terminal\",\n      \"channels\": [\n         \"banner\",\n         \"sound\"\n      ],\n      \"level\": \"error\",\n      \"message\": \"The tests passed. Ready to commit?\",\n      \"repeat\": {\n         \"every_minutes\": 10,\n         \"for_minutes\": 60\n      },\n      \"sound\": \"Purr\",\n      \"source\": \"climenole\",\n      \"title\": \"Tests finished\",\n      \"todo\": \"Approve the migration plan\"\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"app\": \"com.apple.Terminal\",\n      \"branch\": \"feat/todo\",\n      \"channels\": [\n         \"banner\",\n         \"sound\"\n      ],\n      \"level\": \"error\",\n      \"message\": \"The tests passed. Ready to commit?\",\n      \"repeat\": {\n         \"every_minutes\": 10,\n         \"for_minutes\": 60\n      },\n      \"sound\": \"Purr\",\n      \"source\": \"climenole\",\n      \"title\": \"Tests finished\",\n      \"todo\": \"Approve the migration plan\"\n   }'")
 		}
 		if utf8.RuneCountInString(body.Message) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.message", body.Message, utf8.RuneCountInString(body.Message), 1, true))
@@ -70,6 +70,11 @@ func BuildSendPayload(notifySendBody *string) (*notify.SendPayload, error) {
 				err = goa.MergeErrors(err, goa.InvalidLengthError("body.app", *body.App, utf8.RuneCountInString(*body.App), 255, false))
 			}
 		}
+		if body.Branch != nil {
+			if utf8.RuneCountInString(*body.Branch) > 200 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.branch", *body.Branch, utf8.RuneCountInString(*body.Branch), 200, false))
+			}
+		}
 		if body.Todo != nil {
 			if utf8.RuneCountInString(*body.Todo) < 1 {
 				err = goa.MergeErrors(err, goa.InvalidLengthError("body.todo", *body.Todo, utf8.RuneCountInString(*body.Todo), 1, true))
@@ -89,6 +94,7 @@ func BuildSendPayload(notifySendBody *string) (*notify.SendPayload, error) {
 		Source:  body.Source,
 		Sound:   body.Sound,
 		App:     body.App,
+		Branch:  body.Branch,
 		Todo:    body.Todo,
 	}
 	{

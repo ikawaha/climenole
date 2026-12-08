@@ -20,8 +20,8 @@ func notifyCenter(n service.Notice) bool {
 		urgency = "critical"
 	}
 	title := n.Title
-	if n.Source != "" {
-		title += " — " + n.Source
+	if w := n.Where(); w != "" {
+		title += " — " + w
 	}
 	return start("notify-send", "--app-name=climenole", "--urgency="+urgency, "--", title, n.Text())
 }

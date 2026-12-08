@@ -55,6 +55,10 @@ type SendRequestBody struct {
 	// when the user clicks the notification; when left out, the one the hooks told
 	// last for the same source
 	App *string `form:"app,omitempty" json:"app,omitempty" xml:"app,omitempty"`
+	// Leave it out: the hooks of Claude Code set it. The git branch the session
+	// works on, shown with source; when left out, the one the hooks told last for
+	// the same source
+	Branch *string `form:"branch,omitempty" json:"branch,omitempty" xml:"branch,omitempty"`
 	// What you want the user to do, as a short imperative sentence the user can
 	// check off, in the language of the conversation, such as "Approve the
 	// migration plan" or "Choose the name of the package". Give it with level
@@ -115,6 +119,8 @@ type SendResponseBody struct {
 	// The bundle identifier of the app brought to the front when the user clicks
 	// the notification
 	App *string `form:"app,omitempty" json:"app,omitempty" xml:"app,omitempty"`
+	// The git branch of the session it came from
+	Branch *string `form:"branch,omitempty" json:"branch,omitempty" xml:"branch,omitempty"`
 	// How it was told; empty when the user muted the notifications or none of the
 	// channels worked
 	Channels []string `form:"channels" json:"channels" xml:"channels"`
@@ -174,6 +180,8 @@ type SnoozeResponseBody struct {
 	// The bundle identifier of the app brought to the front when the user clicks
 	// the notification
 	App *string `form:"app,omitempty" json:"app,omitempty" xml:"app,omitempty"`
+	// The git branch of the session it came from
+	Branch *string `form:"branch,omitempty" json:"branch,omitempty" xml:"branch,omitempty"`
 	// How it was told; empty when the user muted the notifications or none of the
 	// channels worked
 	Channels []string `form:"channels" json:"channels" xml:"channels"`
@@ -321,6 +329,8 @@ type NotificationResponseBody struct {
 	// The bundle identifier of the app brought to the front when the user clicks
 	// the notification
 	App *string `form:"app,omitempty" json:"app,omitempty" xml:"app,omitempty"`
+	// The git branch of the session it came from
+	Branch *string `form:"branch,omitempty" json:"branch,omitempty" xml:"branch,omitempty"`
 	// How it was told; empty when the user muted the notifications or none of the
 	// channels worked
 	Channels []string `form:"channels" json:"channels" xml:"channels"`
@@ -365,6 +375,7 @@ func NewSendResponseBody(res *notify.Notification) *SendResponseBody {
 		Level:          res.Level,
 		Source:         res.Source,
 		App:            res.App,
+		Branch:         res.Branch,
 		Muted:          res.Muted,
 		QuietUntil:     res.QuietUntil,
 		Status:         res.Status,
@@ -411,6 +422,7 @@ func NewSnoozeResponseBody(res *notify.Notification) *SnoozeResponseBody {
 		Level:          res.Level,
 		Source:         res.Source,
 		App:            res.App,
+		Branch:         res.Branch,
 		Muted:          res.Muted,
 		QuietUntil:     res.QuietUntil,
 		Status:         res.Status,
@@ -533,6 +545,7 @@ func NewSendPayload(body *SendRequestBody) *notify.SendPayload {
 		Source:  body.Source,
 		Sound:   body.Sound,
 		App:     body.App,
+		Branch:  body.Branch,
 		Todo:    body.Todo,
 	}
 	if body.Level != nil {
@@ -638,6 +651,11 @@ func ValidateSendRequestBody(body *SendRequestBody) (err error) {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.app", *body.App, "^[A-Za-z0-9][A-Za-z0-9.-]*$"))
 		if utf8.RuneCountInString(*body.App) > 255 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.app", *body.App, utf8.RuneCountInString(*body.App), 255, false))
+		}
+	}
+	if body.Branch != nil {
+		if utf8.RuneCountInString(*body.Branch) > 200 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.branch", *body.Branch, utf8.RuneCountInString(*body.Branch), 200, false))
 		}
 	}
 	if body.Todo != nil {

@@ -55,11 +55,23 @@ type Notice struct {
 	Source   string
 	Channels []string
 	Sound    string // a sound of the system, for the sound channel
+	// Branch is the git branch of the session it came from; "" when not
+	// known.
+	Branch string
 	// Todo is what Claude wants the user to do; "" when it did not say.
 	Todo string
 	// App is the bundle identifier of the app the notification came from,
 	// brought to the front when the user clicks it; "" when not known.
 	App string
+}
+
+// Where is where the notice came from: the source, with the branch of
+// its session when it is known.
+func (n Notice) Where() string {
+	if n.Source != "" && n.Branch != "" {
+		return n.Source + " · " + n.Branch
+	}
+	return n.Source
 }
 
 // Text is what a notification center shows of the notice: what to do
@@ -124,13 +136,17 @@ type Service struct {
 	history       []*entry // the oldest first
 	last          Notice
 	watchers      []func(*notify.Notification)
-	// apps are the apps the sessions of each source run in, as the hooks
-	// told last, for the notifications of the source that do not tell.
-	apps map[string]string
+	// sessions are the app and the branch of the session of each source,
+	// as the hooks told last, for the notifications of the source that do
+	// not tell.
+	sessions map[string]session
 }
 
-// maxApps is how many sources apps keeps; it is emptied past that.
-const maxApps = 100
+// session is what the hooks tell of the session of a source.
+type session struct{ app, branch string }
+
+// maxSessions is how many sources sessions keeps; it is emptied past that.
+const maxSessions = 100
 
 // The statuses of a notification.
 const (
@@ -163,7 +179,7 @@ var _ notify.Service = (*Service)(nil)
 // New returns a service that tells the notifications with p.
 func New(p Presenter) *Service {
 	return &Service{
-		presenter: p, styles: DefaultStyles(), now: time.Now, nextID: 1, apps: map[string]string{},
+		presenter: p, styles: DefaultStyles(), now: time.Now, nextID: 1, sessions: map[string]session{},
 		after: func(d time.Duration, f func()) Timer { return time.AfterFunc(d, f) },
 		summary: func(n int) Notice {
 			return Notice{Title: "climenole", Message: fmt.Sprintf("%d notifications came while it was quiet", n),
@@ -395,6 +411,9 @@ func (s *Service) Send(ctx context.Context, p *notify.SendPayload) (*notify.Noti
 	if n.Todo != "" {
 		res.Todo = &n.Todo
 	}
+	if n.Branch != "" {
+		res.Branch = &n.Branch
+	}
 
 	s.mu.Lock()
 	e := &entry{notice: n, wire: res}
@@ -485,6 +504,9 @@ func (s *Service) Restore(todos []*notify.Notification) {
 		}
 		if w.Todo != nil {
 			n.Todo = *w.Todo
+		}
+		if w.Branch != nil {
+			n.Branch = *w.Branch
 		}
 		restored = append(restored, &entry{notice: n, wire: w})
 		s.nextID = max(s.nextID, w.ID+1)
@@ -705,7 +727,7 @@ func (s *Service) noticeOf(p *notify.SendPayload) Notice {
 	if p.Source != nil {
 		n.Source = strings.TrimSpace(*p.Source)
 	}
-	n.App = s.appOf(n.Source, p.App)
+	n.App, n.Branch = s.sessionOf(n.Source, p.App, p.Branch)
 	if p.Todo != nil {
 		n.Todo = strings.TrimSpace(*p.Todo)
 	}
@@ -725,21 +747,34 @@ func (s *Service) noticeOf(p *notify.SendPayload) Notice {
 	return n
 }
 
-// appOf is the app of a notification of source: app when it tells one,
-// which is kept for the source, or else the one kept.
-func (s *Service) appOf(source string, app *string) string {
+// sessionOf is the app and the branch of a notification of source: each
+// the one it tells, which is kept for the source, or else the one kept.
+func (s *Service) sessionOf(source string, app, branch *string) (string, string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if app == nil || *app == "" {
-		return s.apps[source]
+	kept := s.sessions[source]
+	if app != nil && *app != "" {
+		kept.app = *app
 	}
-	if source != "" {
-		if _, ok := s.apps[source]; !ok && len(s.apps) >= maxApps {
-			clear(s.apps)
+	if branch != nil && strings.TrimSpace(*branch) != "" {
+		kept.branch = strings.TrimSpace(*branch)
+	}
+	if source != "" && kept != s.sessions[source] {
+		if _, ok := s.sessions[source]; !ok && len(s.sessions) >= maxSessions {
+			clear(s.sessions)
 		}
-		s.apps[source] = *app
+		s.sessions[source] = kept
 	}
-	return *app
+	if source == "" { // nothing kept: only what it tells
+		kept = session{}
+		if app != nil {
+			kept.app = *app
+		}
+		if branch != nil {
+			kept.branch = strings.TrimSpace(*branch)
+		}
+	}
+	return kept.app, kept.branch
 }
 
 // List returns the notifications sent, the newest first.

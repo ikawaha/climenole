@@ -193,7 +193,7 @@ To be told on the events of Claude Code as well, add hooks to `~/.claude/setting
 
 A session is told by its `source` (the name of the working directory). With `UserPromptSubmit` and `PostToolUse`, a banner does not stay after you answered, and a snoozed notification does not come back. Giving a permission does not run `UserPromptSubmit`, so `PostToolUse` is needed to take away the notification of a permission (it runs `climenole hook` once for each tool).
 
-The hooks also tell which app the session runs in (the terminal, from `__CFBundleIdentifier`), and climenole keeps it for the source: click a banner, or a notification in the notification center, and that app comes to the front, also for the notifications Claude sends by the tool. The × of a banner only closes it.
+The hooks also tell the git branch of the session, shown with the source ("climenole · feat/todo") on banners, notifications and the list of things to do, with a color for each source; the list groups its items by source. They tell which app the session runs in (the terminal, from `__CFBundleIdentifier`), and climenole keeps it for the source: click a banner, or a notification in the notification center, and that app comes to the front, also for the notifications Claude sends by the tool. The × of a banner only closes it.
 
 `climenole hook` never fails (exit code 0), even when climenole is not running, so it never stops Claude. `-level`, `-message` and `-channel` override the event.
 

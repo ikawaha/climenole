@@ -84,6 +84,10 @@ type (
 		// when the user clicks the notification; when left out, the one the hooks told
 		// last for the same source
 		App *string `json:"app,omitempty"`
+		// Leave it out: the hooks of Claude Code set it. The git branch the session
+		// works on, shown with source; when left out, the one the hooks told last for
+		// the same source
+		Branch *string `json:"branch,omitempty"`
 		// What you want the user to do, as a short imperative sentence the user can
 		// check off, in the language of the conversation, such as "Approve the
 		// migration plan" or "Choose the name of the package". Give it with level
@@ -122,6 +126,8 @@ type (
 		// The bundle identifier of the app brought to the front when the user clicks
 		// the notification
 		App *string `json:"app,omitempty"`
+		// The git branch of the session it came from
+		Branch *string `json:"branch,omitempty"`
 		// How it was told; empty when the user muted the notifications or none of the
 		// channels worked
 		Channels []string `json:"channels"`
@@ -175,6 +181,8 @@ type (
 		// The bundle identifier of the app brought to the front when the user clicks
 		// the notification
 		App *string `json:"app,omitempty"`
+		// The git branch of the session it came from
+		Branch *string `json:"branch,omitempty"`
 		// How it was told; empty when the user muted the notifications or none of the
 		// channels worked
 		Channels []string `json:"channels"`

@@ -1,6 +1,10 @@
 package main
 
-import "testing"
+import (
+	"os"
+	"os/exec"
+	"testing"
+)
 
 func TestHookAction(t *testing.T) {
 	tests := []struct {
@@ -58,5 +62,35 @@ func TestTerminalApp(t *testing.T) {
 		if got != want {
 			t.Errorf("%q: %q, want %q", in, got, want)
 		}
+	}
+}
+
+func TestGitBranch(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip(err)
+	}
+	dir := t.TempDir()
+	if got := gitBranch(dir); got != "" {
+		t.Errorf("not a repository: %q", got)
+	}
+	if got := gitBranch(""); got != "" {
+		t.Errorf("no dir: %q", got)
+	}
+	run := func(args ...string) {
+		t.Helper()
+		cmd := exec.Command("git", append([]string{"-C", dir}, args...)...)
+		cmd.Env = append(os.Environ(), "GIT_CONFIG_GLOBAL=/dev/null", "GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@example.com", "GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@example.com")
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v: %s", args, err, out)
+		}
+	}
+	run("init", "-q", "-b", "feat/todo")
+	run("commit", "-q", "--allow-empty", "-m", "x")
+	if got := gitBranch(dir); got != "feat/todo" {
+		t.Errorf("branch %q", got)
+	}
+	run("checkout", "-q", "--detach")
+	if got := gitBranch(dir); got != "" {
+		t.Errorf("detached: %q", got)
 	}
 }

@@ -245,6 +245,11 @@ var listNotificationsResultFields = []tools.FieldMetadata{
 		Description: "The bundle identifier of the app brought to the front when the user clicks the notification",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("notifications"), tools.DynamicField{}, tools.FixedField("branch")},
+		JSONType:    "string",
+		Description: "The git branch of the session it came from",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("notifications"), tools.DynamicField{}, tools.FixedField("channels")},
 		JSONType:    "array",
 		Description: "How it was told; empty when the user muted the notifications or none of the channels worked",
@@ -350,6 +355,11 @@ var notifyPayloadFields = []tools.FieldMetadata{
 		Description: "Leave it out: the hooks of Claude Code set it. The bundle identifier of the app the session runs in (such as com.apple.Terminal), brought to the front when the user clicks the notification; when left out, the one the hooks told last for the same source",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("branch")},
+		JSONType:    "string",
+		Description: "Leave it out: the hooks of Claude Code set it. The git branch the session works on, shown with source; when left out, the one the hooks told last for the same source",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("todo")},
 		JSONType:    "string",
 		Description: "What you want the user to do, as a short imperative sentence the user can check off, in the language of the conversation, such as \"Approve the migration plan\" or \"Choose the name of the package\". Give it with level attention and error: it heads the item in the user's list of things to do, and message below it tells what happened. Leave it out when nothing is asked of the user",
@@ -399,6 +409,11 @@ var notifyResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("app")},
 		JSONType:    "string",
 		Description: "The bundle identifier of the app brought to the front when the user clicks the notification",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("branch")},
+		JSONType:    "string",
+		Description: "The git branch of the session it came from",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("channels")},
@@ -964,6 +979,7 @@ func MarshalNotifyPayload(v *NotifyPayload) ([]byte, error) {
 		Source:  in.Source,
 		Sound:   in.Sound,
 		App:     in.App,
+		Branch:  in.Branch,
 		Todo:    in.Todo,
 	}
 	if in.Channels != nil {
@@ -1004,6 +1020,7 @@ func UnmarshalNotifyPayload(data []byte) (*NotifyPayload, error) {
 		Source:  in.Source,
 		Sound:   in.Sound,
 		App:     in.App,
+		Branch:  in.Branch,
 		Todo:    in.Todo,
 	}
 	if in.Level != nil {
@@ -1041,6 +1058,7 @@ func MarshalNotifyResult(v *NotifyResult) ([]byte, error) {
 		Level:          &in.Level,
 		Source:         in.Source,
 		App:            in.App,
+		Branch:         in.Branch,
 		Muted:          &in.Muted,
 		QuietUntil:     in.QuietUntil,
 		Status:         &in.Status,
@@ -1085,6 +1103,7 @@ func UnmarshalNotifyResult(data []byte) (*NotifyResult, error) {
 		Level:          *in.Level,
 		Source:         in.Source,
 		App:            in.App,
+		Branch:         in.Branch,
 		Muted:          *in.Muted,
 		QuietUntil:     in.QuietUntil,
 		Status:         *in.Status,
@@ -1309,6 +1328,13 @@ func validateNotifyPayloadJSONValue(path string, value any, description string) 
 			); err != nil {
 				return err
 			}
+		case "branch":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Leave it out: the hooks of Claude Code set it. The git branch the session works on, shown with source; when left out, the one the hooks told last for the same source",
+			); err != nil {
+				return err
+			}
 		case "channels":
 			if err := validateNotifyPayloadRootChannelsJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -1368,6 +1394,7 @@ func validateNotifyPayloadJSONValue(path string, value any, description string) 
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"app",
+				"branch",
 				"channels",
 				"level",
 				"message",
@@ -1526,6 +1553,13 @@ func validateNotifyResultJSONValue(path string, value any, description string) e
 			); err != nil {
 				return err
 			}
+		case "branch":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The git branch of the session it came from",
+			); err != nil {
+				return err
+			}
 		case "channels":
 			if err := validateNotifyPayloadRootChannelsJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -1622,6 +1656,7 @@ func validateNotifyResultJSONValue(path string, value any, description string) e
 				"acknowledged_at",
 				"app",
 				"at",
+				"branch",
 				"channels",
 				"id",
 				"level",
@@ -1989,6 +2024,7 @@ func decodeNotificationTransportToNotification(v *toolhttp.NotificationTransport
 		Level:          *v.Level,
 		Source:         v.Source,
 		App:            v.App,
+		Branch:         v.Branch,
 		Muted:          *v.Muted,
 		QuietUntil:     v.QuietUntil,
 		Status:         *v.Status,
@@ -2014,6 +2050,7 @@ func encodeNotificationToNotificationTransport(v *Notification) *toolhttp.Notifi
 		Level:          &v.Level,
 		Source:         v.Source,
 		App:            v.App,
+		Branch:         v.Branch,
 		Muted:          &v.Muted,
 		QuietUntil:     v.QuietUntil,
 		Status:         &v.Status,

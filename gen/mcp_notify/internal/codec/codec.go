@@ -149,6 +149,8 @@ type ListResultNotificationTransport struct {
 	// The bundle identifier of the app brought to the front when the user clicks
 	// the notification
 	App *string `json:"app,omitempty"`
+	// The git branch of the session it came from
+	Branch *string `json:"branch,omitempty"`
 	// How it was told; empty when the user muted the notifications or none of the
 	// channels worked
 	Channels []string `json:"channels"`
@@ -225,6 +227,11 @@ func ValidateListResultNotificationTransport(value *ListResultNotificationTransp
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.app", *value.App, "^[A-Za-z0-9][A-Za-z0-9.-]*$"))
 		if utf8.RuneCountInString(*value.App) > 255 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.app", *value.App, utf8.RuneCountInString(*value.App), 255, false))
+		}
+	}
+	if value.Branch != nil {
+		if utf8.RuneCountInString(*value.Branch) > 200 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.branch", *value.Branch, utf8.RuneCountInString(*value.Branch), 200, false))
 		}
 	}
 	for _, e := range value.Channels {
@@ -373,6 +380,10 @@ type SendPayloadTransport struct {
 	// when the user clicks the notification; when left out, the one the hooks told
 	// last for the same source
 	App *string `json:"app,omitempty"`
+	// Leave it out: the hooks of Claude Code set it. The git branch the session
+	// works on, shown with source; when left out, the one the hooks told last for
+	// the same source
+	Branch *string `json:"branch,omitempty"`
 	// What you want the user to do, as a short imperative sentence the user can
 	// check off, in the language of the conversation, such as "Approve the
 	// migration plan" or "Choose the name of the package". Give it with level
@@ -434,6 +445,11 @@ func ValidateSendPayloadTransport(value *SendPayloadTransport) (err error) {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.app", *value.App, utf8.RuneCountInString(*value.App), 255, false))
 		}
 	}
+	if value.Branch != nil {
+		if utf8.RuneCountInString(*value.Branch) > 200 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.branch", *value.Branch, utf8.RuneCountInString(*value.Branch), 200, false))
+		}
+	}
 	if value.Todo != nil {
 		if utf8.RuneCountInString(*value.Todo) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.todo", *value.Todo, utf8.RuneCountInString(*value.Todo), 1, true))
@@ -472,6 +488,8 @@ type SendResultTransport struct {
 	// The bundle identifier of the app brought to the front when the user clicks
 	// the notification
 	App *string `json:"app,omitempty"`
+	// The git branch of the session it came from
+	Branch *string `json:"branch,omitempty"`
 	// How it was told; empty when the user muted the notifications or none of the
 	// channels worked
 	Channels []string `json:"channels"`
@@ -548,6 +566,11 @@ func ValidateSendResultTransport(value *SendResultTransport) (err error) {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.app", *value.App, "^[A-Za-z0-9][A-Za-z0-9.-]*$"))
 		if utf8.RuneCountInString(*value.App) > 255 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.app", *value.App, utf8.RuneCountInString(*value.App), 255, false))
+		}
+	}
+	if value.Branch != nil {
+		if utf8.RuneCountInString(*value.Branch) > 200 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.branch", *value.Branch, utf8.RuneCountInString(*value.Branch), 200, false))
 		}
 	}
 	for _, e := range value.Channels {
@@ -701,6 +724,7 @@ func DecodeSendPayload(data []byte) (out *notify.SendPayload, err error) {
 			Source:  body.Source,
 			Sound:   body.Sound,
 			App:     body.App,
+			Branch:  body.Branch,
 			Todo:    body.Todo,
 		}
 		if body.Level != nil {
@@ -735,6 +759,7 @@ func EncodeSendResult(in *notify.Notification) ([]byte, error) {
 			Level:          &in.Level,
 			Source:         in.Source,
 			App:            in.App,
+			Branch:         in.Branch,
 			Muted:          &in.Muted,
 			QuietUntil:     in.QuietUntil,
 			Status:         &in.Status,
@@ -777,6 +802,7 @@ func encodeNotificationToListResultNotificationTransport(v *notify.Notification)
 		Level:          &v.Level,
 		Source:         v.Source,
 		App:            v.App,
+		Branch:         v.Branch,
 		Muted:          &v.Muted,
 		QuietUntil:     v.QuietUntil,
 		Status:         &v.Status,

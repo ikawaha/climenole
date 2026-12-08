@@ -56,10 +56,11 @@ func TestTodoStore(t *testing.T) {
 	old := now.Add(-4 * 24 * time.Hour).Format(time.RFC3339)
 	src, todo := "proj", "Approve it"
 	open := todoAt(1, old, "")
-	open.Source, open.Todo = &src, &todo
+	branch := "feat/todo"
+	open.Source, open.Todo, open.Branch = &src, &todo, &branch
 	st.save([]*notify.Notification{open, todoAt(2, old, old)}, now)
 	got := st.load()
-	if len(got) != 1 || got[0].ID != 1 || got[0].Source == nil || *got[0].Source != "proj" || got[0].Status != service.Open || got[0].Todo == nil || *got[0].Todo != "Approve it" {
+	if len(got) != 1 || got[0].ID != 1 || got[0].Source == nil || *got[0].Source != "proj" || got[0].Status != service.Open || got[0].Todo == nil || *got[0].Todo != "Approve it" || got[0].Branch == nil || *got[0].Branch != "feat/todo" {
 		t.Errorf("loaded %+v", got)
 	}
 	b, _ := os.ReadFile(st.path)

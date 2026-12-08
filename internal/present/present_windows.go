@@ -16,8 +16,8 @@ import (
 // sound. error and attention stay longer.
 func notifyCenter(n service.Notice) bool {
 	title := n.Title
-	if n.Source != "" {
-		title += " — " + n.Source
+	if w := n.Where(); w != "" {
+		title += " — " + w
 	}
 	t := toast.Notification{AppID: "climenole", Title: title, Body: n.Text(), Audio: toast.Silent, Duration: toast.Short}
 	if n.Sticky() {

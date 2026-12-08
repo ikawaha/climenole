@@ -596,6 +596,7 @@ func unmarshalNotificationResponseBodyToNotifyNotification(v *NotificationRespon
 		Level:          *v.Level,
 		Source:         v.Source,
 		App:            v.App,
+		Branch:         v.Branch,
 		Muted:          *v.Muted,
 		QuietUntil:     v.QuietUntil,
 		Status:         *v.Status,
