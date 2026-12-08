@@ -262,6 +262,60 @@ func EncodeSnoozeError(encoder func(context.Context, http.ResponseWriter) goahtt
 	}
 }
 
+// EncodeSetQuietResponse returns an encoder for responses returned by the
+// notify set_quiet endpoint.
+func EncodeSetQuietResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*notify.Quiet)
+		enc := encoder(ctx, w)
+		body := NewSetQuietResponseBody(res)
+		w.WriteHeader(http.StatusOK)
+		return enc.Encode(body)
+	}
+}
+
+// DecodeSetQuietRequest returns a decoder for requests sent to the notify
+// set_quiet endpoint.
+func DecodeSetQuietRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*notify.SetQuietPayload, error) {
+	return func(r *http.Request) (*notify.SetQuietPayload, error) {
+		var payload *notify.SetQuietPayload
+		var (
+			body SetQuietRequestBody
+			err  error
+		)
+		err = decoder(r).Decode(&body)
+		if err != nil {
+			if errors.Is(err, io.EOF) {
+				return payload, goa.MissingPayloadError()
+			}
+			var gerr *goa.ServiceError
+			if errors.As(err, &gerr) {
+				return payload, gerr
+			}
+			return payload, goa.DecodePayloadError(err.Error())
+		}
+		err = ValidateSetQuietRequestBody(&body)
+		if err != nil {
+			return payload, err
+		}
+		payload = NewSetQuietPayload(&body)
+
+		return payload, nil
+	}
+}
+
+// EncodeGetQuietResponse returns an encoder for responses returned by the
+// notify get_quiet endpoint.
+func EncodeGetQuietResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*notify.Quiet)
+		enc := encoder(ctx, w)
+		body := NewGetQuietResponseBody(res)
+		w.WriteHeader(http.StatusOK)
+		return enc.Encode(body)
+	}
+}
+
 // EncodeListResponse returns an encoder for responses returned by the notify
 // list endpoint.
 func EncodeListResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
@@ -332,6 +386,7 @@ func marshalNotifyNotificationToNotificationResponseBody(v *notify.Notification)
 		Level:        v.Level,
 		Source:       v.Source,
 		Muted:        v.Muted,
+		QuietUntil:   v.QuietUntil,
 		Status:       v.Status,
 		SnoozedUntil: v.SnoozedUntil,
 		Reminded:     v.Reminded,

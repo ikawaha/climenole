@@ -22,3 +22,20 @@ func TestHookAction(t *testing.T) {
 		}
 	}
 }
+
+func TestQuietMinutes(t *testing.T) {
+	tests := []struct {
+		in   string
+		want int
+		ok   bool
+	}{
+		{"off", 0, true}, {"90", 90, true}, {"1h30m", 90, true}, {"45m", 45, true},
+		{"0", 0, false}, {"30s", 0, false}, {"soon", 0, false}, {"-5", 0, false},
+	}
+	for _, tt := range tests {
+		got, err := quietMinutes(tt.in)
+		if (err == nil) != tt.ok || got != tt.want {
+			t.Errorf("%q: %d, %v", tt.in, got, err)
+		}
+	}
+}

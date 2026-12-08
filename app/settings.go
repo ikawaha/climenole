@@ -5,6 +5,8 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"sync"
+	"time"
 
 	"github.com/ikawaha/climenole/internal/config"
 )
@@ -13,8 +15,27 @@ import (
 // ~/.local/state/climenole/state.json (config.StatePath).
 type settings struct {
 	Muted bool `json:"muted"`
+	// QuietUntil is until when the notifications are quiet; zero for not.
+	QuietUntil time.Time `json:"quiet_until,omitzero"`
 
 	path string
+	mu   sync.Mutex // the fields, and the file
+}
+
+// setMuted keeps whether the notifications are muted.
+func (s *settings) setMuted(on bool) {
+	s.mu.Lock()
+	s.Muted = on
+	s.mu.Unlock()
+	s.save()
+}
+
+// setQuiet keeps until when the notifications are quiet.
+func (s *settings) setQuiet(until time.Time) {
+	s.mu.Lock()
+	s.QuietUntil = until
+	s.mu.Unlock()
+	s.save()
 }
 
 func loadSettings() *settings {
@@ -37,6 +58,8 @@ func (s *settings) save() {
 	if s.path == "" {
 		return
 	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	b, err := json.MarshalIndent(s, "", "  ")
 	if err != nil {
 		return

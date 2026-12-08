@@ -66,6 +66,13 @@ type SnoozeRequestBody struct {
 	Minutes int `form:"minutes" json:"minutes" xml:"minutes"`
 }
 
+// SetQuietRequestBody is the type of the "notify" service "set_quiet" endpoint
+// HTTP request body.
+type SetQuietRequestBody struct {
+	// How long, in minutes; 0 to end it now
+	Minutes int `form:"minutes" json:"minutes" xml:"minutes"`
+}
+
 // SendResponseBody is the type of the "notify" service "send" endpoint HTTP
 // response body.
 type SendResponseBody struct {
@@ -92,8 +99,12 @@ type SendResponseBody struct {
 	// How it was told; empty when the user muted the notifications or none of the
 	// channels worked
 	Channels []string `form:"channels,omitempty" json:"channels,omitempty" xml:"channels,omitempty"`
-	// The user muted the notifications: it was kept in the history but not told
+	// The user muted the notifications, or made them quiet for a while
+	// (quiet_until): it was kept in the history but not told
 	Muted *bool `form:"muted,omitempty" json:"muted,omitempty" xml:"muted,omitempty"`
+	// Until when the user made the notifications quiet, when it was not told for
+	// that; the open ones are summed up when it is over
+	QuietUntil *string `form:"quiet_until,omitempty" json:"quiet_until,omitempty" xml:"quiet_until,omitempty"`
 	// open until the user (or Claude, or a hook when the user answered in the
 	// session) acknowledges it
 	Status *string `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
@@ -140,8 +151,12 @@ type SnoozeResponseBody struct {
 	// How it was told; empty when the user muted the notifications or none of the
 	// channels worked
 	Channels []string `form:"channels,omitempty" json:"channels,omitempty" xml:"channels,omitempty"`
-	// The user muted the notifications: it was kept in the history but not told
+	// The user muted the notifications, or made them quiet for a while
+	// (quiet_until): it was kept in the history but not told
 	Muted *bool `form:"muted,omitempty" json:"muted,omitempty" xml:"muted,omitempty"`
+	// Until when the user made the notifications quiet, when it was not told for
+	// that; the open ones are summed up when it is over
+	QuietUntil *string `form:"quiet_until,omitempty" json:"quiet_until,omitempty" xml:"quiet_until,omitempty"`
 	// open until the user (or Claude, or a hook when the user answered in the
 	// session) acknowledges it
 	Status *string `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
@@ -153,6 +168,24 @@ type SnoozeResponseBody struct {
 	// Until when it is told again, every every_minutes of repeat, while it is
 	// open; left out when it does not repeat, or no longer
 	RepeatUntil *string `form:"repeat_until,omitempty" json:"repeat_until,omitempty" xml:"repeat_until,omitempty"`
+}
+
+// SetQuietResponseBody is the type of the "notify" service "set_quiet"
+// endpoint HTTP response body.
+type SetQuietResponseBody struct {
+	// The user muted the notifications until unmuted
+	Muted *bool `form:"muted,omitempty" json:"muted,omitempty" xml:"muted,omitempty"`
+	// Until when the notifications are quiet; left out when they are not
+	QuietUntil *string `form:"quiet_until,omitempty" json:"quiet_until,omitempty" xml:"quiet_until,omitempty"`
+}
+
+// GetQuietResponseBody is the type of the "notify" service "get_quiet"
+// endpoint HTTP response body.
+type GetQuietResponseBody struct {
+	// The user muted the notifications until unmuted
+	Muted *bool `form:"muted,omitempty" json:"muted,omitempty" xml:"muted,omitempty"`
+	// Until when the notifications are quiet; left out when they are not
+	QuietUntil *string `form:"quiet_until,omitempty" json:"quiet_until,omitempty" xml:"quiet_until,omitempty"`
 }
 
 // ListResponseBody is the type of the "notify" service "list" endpoint HTTP
@@ -258,8 +291,12 @@ type NotificationResponseBody struct {
 	// How it was told; empty when the user muted the notifications or none of the
 	// channels worked
 	Channels []string `form:"channels,omitempty" json:"channels,omitempty" xml:"channels,omitempty"`
-	// The user muted the notifications: it was kept in the history but not told
+	// The user muted the notifications, or made them quiet for a while
+	// (quiet_until): it was kept in the history but not told
 	Muted *bool `form:"muted,omitempty" json:"muted,omitempty" xml:"muted,omitempty"`
+	// Until when the user made the notifications quiet, when it was not told for
+	// that; the open ones are summed up when it is over
+	QuietUntil *string `form:"quiet_until,omitempty" json:"quiet_until,omitempty" xml:"quiet_until,omitempty"`
 	// open until the user (or Claude, or a hook when the user answered in the
 	// session) acknowledges it
 	Status *string `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
@@ -328,6 +365,15 @@ func NewSnoozeRequestBody(p *notify.SnoozePayload) *SnoozeRequestBody {
 	return body
 }
 
+// NewSetQuietRequestBody builds the HTTP request body from the payload of the
+// "set_quiet" endpoint of the "notify" service.
+func NewSetQuietRequestBody(p *notify.SetQuietPayload) *SetQuietRequestBody {
+	body := &SetQuietRequestBody{
+		Minutes: p.Minutes,
+	}
+	return body
+}
+
 // NewSendNotificationOK builds a "notify" service "send" endpoint result from
 // a HTTP "OK" response.
 func NewSendNotificationOK(body *SendResponseBody) *notify.Notification {
@@ -339,6 +385,7 @@ func NewSendNotificationOK(body *SendResponseBody) *notify.Notification {
 		Level:        *body.Level,
 		Source:       body.Source,
 		Muted:        *body.Muted,
+		QuietUntil:   body.QuietUntil,
 		Status:       *body.Status,
 		SnoozedUntil: body.SnoozedUntil,
 		Reminded:     *body.Reminded,
@@ -417,6 +464,7 @@ func NewSnoozeNotificationOK(body *SnoozeResponseBody) *notify.Notification {
 		Level:        *body.Level,
 		Source:       body.Source,
 		Muted:        *body.Muted,
+		QuietUntil:   body.QuietUntil,
 		Status:       *body.Status,
 		SnoozedUntil: body.SnoozedUntil,
 		Reminded:     *body.Reminded,
@@ -439,6 +487,28 @@ func NewSnoozeNotFound(body *SnoozeNotFoundResponseBody) *goa.ServiceError {
 		Temporary: *body.Temporary,
 		Timeout:   *body.Timeout,
 		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewSetQuietQuietOK builds a "notify" service "set_quiet" endpoint result
+// from a HTTP "OK" response.
+func NewSetQuietQuietOK(body *SetQuietResponseBody) *notify.Quiet {
+	v := &notify.Quiet{
+		Muted:      *body.Muted,
+		QuietUntil: body.QuietUntil,
+	}
+
+	return v
+}
+
+// NewGetQuietQuietOK builds a "notify" service "get_quiet" endpoint result
+// from a HTTP "OK" response.
+func NewGetQuietQuietOK(body *GetQuietResponseBody) *notify.Quiet {
+	v := &notify.Quiet{
+		Muted:      *body.Muted,
+		QuietUntil: body.QuietUntil,
 	}
 
 	return v
@@ -501,6 +571,9 @@ func ValidateSendResponseBody(body *SendResponseBody) (err error) {
 		if !(e == "notification" || e == "banner" || e == "flash" || e == "sound" || e == "speech") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.channels[*]", e, []any{"notification", "banner", "flash", "sound", "speech"}))
 		}
+	}
+	if body.QuietUntil != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.quiet_until", *body.QuietUntil, goa.FormatDateTime))
 	}
 	if body.Status != nil {
 		if !(*body.Status == "open" || *body.Status == "acknowledged") {
@@ -566,6 +639,9 @@ func ValidateSnoozeResponseBody(body *SnoozeResponseBody) (err error) {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.channels[*]", e, []any{"notification", "banner", "flash", "sound", "speech"}))
 		}
 	}
+	if body.QuietUntil != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.quiet_until", *body.QuietUntil, goa.FormatDateTime))
+	}
 	if body.Status != nil {
 		if !(*body.Status == "open" || *body.Status == "acknowledged") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *body.Status, []any{"open", "acknowledged"}))
@@ -576,6 +652,30 @@ func ValidateSnoozeResponseBody(body *SnoozeResponseBody) (err error) {
 	}
 	if body.RepeatUntil != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.repeat_until", *body.RepeatUntil, goa.FormatDateTime))
+	}
+	return
+}
+
+// ValidateSetQuietResponseBody runs the validations defined on
+// SetQuietResponseBody
+func ValidateSetQuietResponseBody(body *SetQuietResponseBody) (err error) {
+	if body.Muted == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("muted", "body"))
+	}
+	if body.QuietUntil != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.quiet_until", *body.QuietUntil, goa.FormatDateTime))
+	}
+	return
+}
+
+// ValidateGetQuietResponseBody runs the validations defined on
+// GetQuietResponseBody
+func ValidateGetQuietResponseBody(body *GetQuietResponseBody) (err error) {
+	if body.Muted == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("muted", "body"))
+	}
+	if body.QuietUntil != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.quiet_until", *body.QuietUntil, goa.FormatDateTime))
 	}
 	return
 }
@@ -733,6 +833,9 @@ func ValidateNotificationResponseBody(body *NotificationResponseBody) (err error
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.channels[*]", e, []any{"notification", "banner", "flash", "sound", "speech"}))
 		}
 	}
+	if body.QuietUntil != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.quiet_until", *body.QuietUntil, goa.FormatDateTime))
+	}
 	if body.Status != nil {
 		if !(*body.Status == "open" || *body.Status == "acknowledged") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *body.Status, []any{"open", "acknowledged"}))
@@ -789,6 +892,9 @@ func validateNotificationResponseBody(body *NotificationResponseBody, path strin
 		if !(e == "notification" || e == "banner" || e == "flash" || e == "sound" || e == "speech") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".channels[*]", e, []any{"notification", "banner", "flash", "sound", "speech"}))
 		}
+	}
+	if body.QuietUntil != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat(path+".quiet_until", *body.QuietUntil, goa.FormatDateTime))
 	}
 	if body.Status != nil {
 		if !(*body.Status == "open" || *body.Status == "acknowledged") {

@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"testing"
 	"time"
@@ -343,5 +344,89 @@ func TestRepeatLimits(t *testing.T) {
 	if _, err := s.Send(ctx, &notify.SendPayload{Message: "now", Level: Attention,
 		Repeat: &notify.Repeat{EveryMinutes: 1, ForMinutes: 10}}); err != nil {
 		t.Error(err)
+	}
+}
+
+func TestQuiet(t *testing.T) {
+	ctx := context.Background()
+	s, r, ft, _ := newTestService()
+	now := time.Date(2026, 12, 8, 15, 0, 0, 0, time.UTC)
+	s.now = func() time.Time { return now }
+	var states []*notify.Quiet
+	s.WatchQuiet(func(q *notify.Quiet) { states = append(states, q) })
+
+	q, _ := s.SetQuiet(ctx, &notify.SetQuietPayload{Minutes: 60})
+	if q.QuietUntil == nil || *q.QuietUntil != "2026-12-08T16:00:00Z" || q.Muted {
+		t.Fatalf("quiet: %+v", q)
+	}
+	quietTimer := ft.timers[len(ft.timers)-1]
+	if quietTimer.d != time.Hour {
+		t.Fatalf("quiet timer %v", quietTimer.d)
+	}
+
+	a, _ := s.Send(ctx, &notify.SendPayload{Message: "a", Level: Attention, Source: ptr("p")})
+	b, _ := s.Send(ctx, &notify.SendPayload{Message: "b", Level: Error, Source: ptr("p")})
+	s.Send(ctx, &notify.SendPayload{Message: "c", Level: Success, Source: ptr("q")})
+	if len(r.got) != 0 {
+		t.Fatalf("told while quiet: %d", len(r.got))
+	}
+	if !a.Muted || a.QuietUntil == nil || len(a.Channels) != 0 {
+		t.Errorf("sent while quiet: %+v", a)
+	}
+	s.Ack(ctx, &notify.AckPayload{ID: &b.ID}) // acknowledged meanwhile: not summed up
+
+	// A snooze that comes while quiet is not told.
+	s.Snooze(ctx, &notify.SnoozePayload{ID: a.ID, Minutes: 5})
+	now = now.Add(5 * time.Minute)
+	ft.timers[len(ft.timers)-1].f()
+	if len(r.got) != 0 {
+		t.Fatalf("a snooze was told while quiet")
+	}
+
+	// It ends: one summary of the open ones (a and c).
+	now = now.Add(time.Hour)
+	quietTimer.f()
+	if len(r.got) != 1 || r.got[0].Message != "2 notifications came while it was quiet" {
+		t.Fatalf("summary: %+v", r.got)
+	}
+	if got, _ := s.GetQuiet(ctx); got.QuietUntil != nil {
+		t.Errorf("still quiet: %+v", got)
+	}
+	if len(states) != 2 || states[0].QuietUntil == nil || states[1].QuietUntil != nil {
+		t.Errorf("watchers: %+v", states)
+	}
+
+	// After it: told again.
+	s.Send(ctx, &notify.SendPayload{Message: "d", Level: Info})
+	if len(r.got) != 2 {
+		t.Errorf("not told after quiet")
+	}
+}
+
+func TestQuietEndsEarlyAndNothingMissed(t *testing.T) {
+	ctx := context.Background()
+	s, r, _, _ := newTestService()
+	s.SetSummary(func(n int) Notice { return Notice{Message: fmt.Sprint(n), Channels: []string{Banner}} })
+	s.SetQuiet(ctx, &notify.SetQuietPayload{Minutes: 30})
+	s.Send(ctx, &notify.SendPayload{Message: "a", Level: Info})
+	q, _ := s.SetQuiet(ctx, &notify.SetQuietPayload{Minutes: 0})
+	if q.QuietUntil != nil {
+		t.Fatalf("not ended: %+v", q)
+	}
+	if len(r.got) != 1 || r.got[0].Message != "1" {
+		t.Fatalf("summary with SetSummary: %+v", r.got)
+	}
+	// Ending when it is not quiet does nothing.
+	s.SetQuiet(ctx, &notify.SetQuietPayload{Minutes: 0})
+	if len(r.got) != 1 {
+		t.Errorf("a summary without quiet")
+	}
+	// Muted (until unmuted) is not summed up.
+	s.SetMuted(true)
+	s.SetQuiet(ctx, &notify.SetQuietPayload{Minutes: 30})
+	s.Send(ctx, &notify.SendPayload{Message: "b", Level: Info})
+	s.SetQuiet(ctx, &notify.SetQuietPayload{Minutes: 0})
+	if len(r.got) != 1 {
+		t.Errorf("a summary while muted")
 	}
 }

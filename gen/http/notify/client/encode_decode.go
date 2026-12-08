@@ -339,6 +339,150 @@ func DecodeSnoozeResponse(decoder func(*http.Response) goahttp.Decoder, restoreB
 	}
 }
 
+// BuildSetQuietRequest instantiates a HTTP request object with method and path
+// set to call the "notify" service "set_quiet" endpoint
+func (c *Client) BuildSetQuietRequest(ctx context.Context, v any) (*http.Request, error) {
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: SetQuietNotifyPath()}
+	req, err := http.NewRequest("POST", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("notify", "set_quiet", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeSetQuietRequest returns an encoder for requests sent to the notify
+// set_quiet server.
+func EncodeSetQuietRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*notify.SetQuietPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("notify", "set_quiet", "*notify.SetQuietPayload", v)
+		}
+		body := NewSetQuietRequestBody(p)
+		if err := encoder(req).Encode(&body); err != nil {
+			return goahttp.ErrEncodingError("notify", "set_quiet", err)
+		}
+		return nil
+	}
+}
+
+// DecodeSetQuietResponse returns a decoder for responses returned by the
+// notify set_quiet endpoint. restoreBody controls whether the response body
+// should be restored after having been read.
+func DecodeSetQuietResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("notify", "set_quiet", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("notify", "set_quiet", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body SetQuietResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("notify", "set_quiet", err)
+			}
+			err = ValidateSetQuietResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("notify", "set_quiet", err)
+			}
+			res := NewSetQuietQuietOK(&body)
+			return res, nil
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("notify", "set_quiet", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("notify", "set_quiet", resp.StatusCode, string(body))
+		}
+	}
+}
+
+// BuildGetQuietRequest instantiates a HTTP request object with method and path
+// set to call the "notify" service "get_quiet" endpoint
+func (c *Client) BuildGetQuietRequest(ctx context.Context, v any) (*http.Request, error) {
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: GetQuietNotifyPath()}
+	req, err := http.NewRequest("GET", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("notify", "get_quiet", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// DecodeGetQuietResponse returns a decoder for responses returned by the
+// notify get_quiet endpoint. restoreBody controls whether the response body
+// should be restored after having been read.
+func DecodeGetQuietResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("notify", "get_quiet", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("notify", "get_quiet", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body GetQuietResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("notify", "get_quiet", err)
+			}
+			err = ValidateGetQuietResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("notify", "get_quiet", err)
+			}
+			res := NewGetQuietQuietOK(&body)
+			return res, nil
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("notify", "get_quiet", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("notify", "get_quiet", resp.StatusCode, string(body))
+		}
+	}
+}
+
 // BuildListRequest instantiates a HTTP request object with method and path set
 // to call the "notify" service "list" endpoint
 func (c *Client) BuildListRequest(ctx context.Context, v any) (*http.Request, error) {
@@ -451,6 +595,7 @@ func unmarshalNotificationResponseBodyToNotifyNotification(v *NotificationRespon
 		Level:        *v.Level,
 		Source:       v.Source,
 		Muted:        *v.Muted,
+		QuietUntil:   v.QuietUntil,
 		Status:       *v.Status,
 		SnoozedUntil: v.SnoozedUntil,
 		Reminded:     *v.Reminded,

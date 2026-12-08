@@ -157,6 +157,36 @@ func BuildSnoozePayload(notifySnoozeBody *string, notifySnoozeID *string) (*noti
 	return v, nil
 }
 
+// BuildSetQuietPayload builds the payload for the notify set_quiet endpoint
+// from CLI flags.
+func BuildSetQuietPayload(notifySetQuietBody *string) (*notify.SetQuietPayload, error) {
+	var err error
+	var body SetQuietRequestBody
+	{
+		if notifySetQuietBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*notifySetQuietBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"minutes\": 1809\n   }'")
+		}
+		if body.Minutes < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.minutes", body.Minutes, 0, true))
+		}
+		if body.Minutes > 2880 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.minutes", body.Minutes, 2880, false))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &notify.SetQuietPayload{
+		Minutes: body.Minutes,
+	}
+
+	return v, nil
+}
+
 // BuildListPayload builds the payload for the notify list endpoint from CLI
 // flags.
 func BuildListPayload(notifyListLimit string) (*notify.ListPayload, error) {

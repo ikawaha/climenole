@@ -147,8 +147,12 @@ type ListResultNotificationTransport struct {
 	// How it was told; empty when the user muted the notifications or none of the
 	// channels worked
 	Channels []string `json:"channels"`
-	// The user muted the notifications: it was kept in the history but not told
+	// The user muted the notifications, or made them quiet for a while
+	// (quiet_until): it was kept in the history but not told
 	Muted *bool `json:"muted"`
+	// Until when the user made the notifications quiet, when it was not told for
+	// that; the open ones are summed up when it is over
+	QuietUntil *string `json:"quiet_until,omitempty"`
 	// open until the user (or Claude, or a hook when the user answered in the
 	// session) acknowledges it
 	Status *string `json:"status"`
@@ -206,6 +210,9 @@ func ValidateListResultNotificationTransport(value *ListResultNotificationTransp
 		if !(e == "notification" || e == "banner" || e == "flash" || e == "sound" || e == "speech") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.channels[*]", e, []any{"notification", "banner", "flash", "sound", "speech"}))
 		}
+	}
+	if value.QuietUntil != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.quiet_until", *value.QuietUntil, goa.FormatDateTime))
 	}
 	if value.Status != nil {
 		if !(*value.Status == "open" || *value.Status == "acknowledged") {
@@ -413,8 +420,12 @@ type SendResultTransport struct {
 	// How it was told; empty when the user muted the notifications or none of the
 	// channels worked
 	Channels []string `json:"channels"`
-	// The user muted the notifications: it was kept in the history but not told
+	// The user muted the notifications, or made them quiet for a while
+	// (quiet_until): it was kept in the history but not told
 	Muted *bool `json:"muted"`
+	// Until when the user made the notifications quiet, when it was not told for
+	// that; the open ones are summed up when it is over
+	QuietUntil *string `json:"quiet_until,omitempty"`
 	// open until the user (or Claude, or a hook when the user answered in the
 	// session) acknowledges it
 	Status *string `json:"status"`
@@ -472,6 +483,9 @@ func ValidateSendResultTransport(value *SendResultTransport) (err error) {
 		if !(e == "notification" || e == "banner" || e == "flash" || e == "sound" || e == "speech") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.channels[*]", e, []any{"notification", "banner", "flash", "sound", "speech"}))
 		}
+	}
+	if value.QuietUntil != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.quiet_until", *value.QuietUntil, goa.FormatDateTime))
 	}
 	if value.Status != nil {
 		if !(*value.Status == "open" || *value.Status == "acknowledged") {
@@ -644,6 +658,7 @@ func EncodeSendResult(in *notify.Notification) ([]byte, error) {
 			Level:        &in.Level,
 			Source:       in.Source,
 			Muted:        &in.Muted,
+			QuietUntil:   in.QuietUntil,
 			Status:       &in.Status,
 			SnoozedUntil: in.SnoozedUntil,
 			Reminded:     &in.Reminded,
@@ -682,6 +697,7 @@ func encodeNotificationToListResultNotificationTransport(v *notify.Notification)
 		Level:        &v.Level,
 		Source:       v.Source,
 		Muted:        &v.Muted,
+		QuietUntil:   v.QuietUntil,
 		Status:       &v.Status,
 		SnoozedUntil: v.SnoozedUntil,
 		Reminded:     &v.Reminded,

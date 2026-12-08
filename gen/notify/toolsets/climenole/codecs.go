@@ -247,7 +247,12 @@ var listNotificationsResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("notifications"), tools.DynamicField{}, tools.FixedField("muted")},
 		JSONType:    "boolean",
-		Description: "The user muted the notifications: it was kept in the history but not told",
+		Description: "The user muted the notifications, or made them quiet for a while (quiet_until): it was kept in the history but not told",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("notifications"), tools.DynamicField{}, tools.FixedField("quiet_until")},
+		JSONType:    "string",
+		Description: "Until when the user made the notifications quiet, when it was not told for that; the open ones are summed up when it is over",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("notifications"), tools.DynamicField{}, tools.FixedField("status")},
@@ -373,7 +378,12 @@ var notifyResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("muted")},
 		JSONType:    "boolean",
-		Description: "The user muted the notifications: it was kept in the history but not told",
+		Description: "The user muted the notifications, or made them quiet for a while (quiet_until): it was kept in the history but not told",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("quiet_until")},
+		JSONType:    "string",
+		Description: "Until when the user made the notifications quiet, when it was not told for that; the open ones are summed up when it is over",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("status")},
@@ -986,6 +996,7 @@ func MarshalNotifyResult(v *NotifyResult) ([]byte, error) {
 		Level:        &in.Level,
 		Source:       in.Source,
 		Muted:        &in.Muted,
+		QuietUntil:   in.QuietUntil,
 		Status:       &in.Status,
 		SnoozedUntil: in.SnoozedUntil,
 		Reminded:     &in.Reminded,
@@ -1026,6 +1037,7 @@ func UnmarshalNotifyResult(data []byte) (*NotifyResult, error) {
 		Level:        *in.Level,
 		Source:       in.Source,
 		Muted:        *in.Muted,
+		QuietUntil:   in.QuietUntil,
 		Status:       *in.Status,
 		SnoozedUntil: in.SnoozedUntil,
 		Reminded:     *in.Reminded,
@@ -1465,7 +1477,14 @@ func validateNotifyResultJSONValue(path string, value any, description string) e
 		case "muted":
 			if err := validateBooleanJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The user muted the notifications: it was kept in the history but not told",
+				typed[key], "The user muted the notifications, or made them quiet for a while (quiet_until): it was kept in the history but not told",
+			); err != nil {
+				return err
+			}
+		case "quiet_until":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Until when the user made the notifications quiet, when it was not told for that; the open ones are summed up when it is over",
 			); err != nil {
 				return err
 			}
@@ -1519,6 +1538,7 @@ func validateNotifyResultJSONValue(path string, value any, description string) e
 				"level",
 				"message",
 				"muted",
+				"quiet_until",
 				"reminded",
 				"repeat_until",
 				"snoozed_until",
@@ -1878,6 +1898,7 @@ func decodeNotificationTransportToNotification(v *toolhttp.NotificationTransport
 		Level:        *v.Level,
 		Source:       v.Source,
 		Muted:        *v.Muted,
+		QuietUntil:   v.QuietUntil,
 		Status:       *v.Status,
 		SnoozedUntil: v.SnoozedUntil,
 		Reminded:     *v.Reminded,
@@ -1899,6 +1920,7 @@ func encodeNotificationToNotificationTransport(v *Notification) *toolhttp.Notifi
 		Level:        &v.Level,
 		Source:       v.Source,
 		Muted:        &v.Muted,
+		QuietUntil:   v.QuietUntil,
 		Status:       &v.Status,
 		SnoozedUntil: v.SnoozedUntil,
 		Reminded:     &v.Reminded,

@@ -62,6 +62,10 @@ func main() {
 	a := &app{notes: notifications.New(), set: loadSettings(), texts: textsFor(systemLang()), addr: addr}
 	a.svc = service.New(&presenter{a: a})
 	a.svc.SetMuted(a.set.Muted)
+	a.svc.SetSummary(func(n int) service.Notice {
+		return service.Notice{Title: "climenole", Message: fmt.Sprintf(a.texts.quietSummary, n),
+			Level: service.Info, Channels: []string{service.Banner, service.Sound}, Sound: "Glass"}
+	})
 
 	sub, err := fs.Sub(assets, "assets")
 	if err != nil {
@@ -94,6 +98,18 @@ func main() {
 		}
 		a.updateMenu()
 	})
+	a.svc.WatchQuiet(func(q *notify.Quiet) {
+		var until time.Time
+		if q.QuietUntil != nil {
+			until, _ = time.Parse(time.RFC3339, *q.QuietUntil)
+		}
+		a.set.setQuiet(until)
+		a.updateMenu()
+	})
+	// A quiet that was going on when the app quit goes on.
+	if until := a.set.QuietUntil; until.After(time.Now()) {
+		a.svc.Quiet(until)
+	}
 
 	a.wails.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
 		go a.allowNotifications()
@@ -246,14 +262,28 @@ func (a *app) updateMenu() {
 	}
 	m.AddSeparator()
 
+	if until := a.svc.QuietUntil(); !until.IsZero() {
+		m.Add(fmt.Sprintf(tx.quietNow, until.Local().Format("15:04"))).SetEnabled(false)
+	}
 	mute := m.AddCheckbox(tx.mute, a.svc.Muted())
 	mute.OnClick(func(*application.Context) {
 		on := mute.Checked()
 		a.svc.SetMuted(on)
-		a.set.Muted = on
-		a.set.save()
+		a.set.setMuted(on)
 		a.updateTray()
 	})
+	quiet := m.AddSubmenu(tx.quiet)
+	for _, q := range []struct {
+		label string
+		d     time.Duration
+	}{{tx.minutes30, 30 * time.Minute}, {tx.hour1, time.Hour}, {tx.hours2, 2 * time.Hour}} {
+		quiet.Add(q.label).OnClick(func(*application.Context) { a.svc.Quiet(time.Now().Add(q.d)) })
+	}
+	quiet.Add(tx.quietMorning).OnClick(func(*application.Context) { a.svc.Quiet(nextMorning(time.Now())) })
+	if !a.svc.QuietUntil().IsZero() {
+		quiet.AddSeparator()
+		quiet.Add(tx.quietEnd).OnClick(func(*application.Context) { a.svc.Quiet(time.Time{}) })
+	}
 	test := m.AddSubmenu(tx.test)
 	for _, level := range []string{service.Info, service.Success, service.Warning, service.Error, service.Attention} {
 		level := level
@@ -292,6 +322,11 @@ func (a *app) updateTray() {
 		a.tray.SetTooltip("climenole: " + a.texts.muted)
 		return
 	}
+	if until := a.svc.QuietUntil(); !until.IsZero() {
+		a.tray.SetLabel("z")
+		a.tray.SetTooltip("climenole: " + fmt.Sprintf(a.texts.quietNow, until.Local().Format("15:04")))
+		return
+	}
 	a.tray.SetLabel("")
 	a.tray.SetTooltip("climenole")
 }
@@ -322,6 +357,15 @@ func menuLabel(n *notify.Notification) string {
 		mark = "↻"
 	}
 	return mark + " " + at + "  " + text
+}
+
+// nextMorning is the next 9:00 after t, in its location.
+func nextMorning(t time.Time) time.Time {
+	m := time.Date(t.Year(), t.Month(), t.Day(), 9, 0, 0, 0, t.Location())
+	if !m.After(t) {
+		m = m.AddDate(0, 0, 1)
+	}
+	return m
 }
 
 // logLevel is debug with CLIMENOLE_DEBUG, for the log of Wails.

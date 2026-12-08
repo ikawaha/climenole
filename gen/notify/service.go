@@ -31,6 +31,12 @@ type Service interface {
 	Ack(context.Context, *AckPayload) (res *AckResult, err error)
 	// Tell a notification again after minutes, as the user asked.
 	Snooze(context.Context, *SnoozePayload) (res *Notification, err error)
+	// Make the notifications quiet for minutes: they are kept but not told, the
+	// repeats and the snoozes too; when it is over, the ones still open are summed
+	// up in one. 0 ends it now.
+	SetQuiet(context.Context, *SetQuietPayload) (res *Quiet, err error)
+	// Tell whether the notifications are muted or quiet now.
+	GetQuiet(context.Context) (res *Quiet, err error)
 	// List the notifications sent, the newest first.
 	List(context.Context, *ListPayload) (res *NotificationList, err error)
 }
@@ -49,7 +55,7 @@ const ServiceName = "notify"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [4]string{"send", "ack", "snooze", "list"}
+var MethodNames = [6]string{"send", "ack", "snooze", "set_quiet", "get_quiet", "list"}
 
 // AckPayload is the payload type of the notify service ack method.
 type AckPayload struct {
@@ -96,8 +102,12 @@ type Notification struct {
 	// How it was told; empty when the user muted the notifications or none of the
 	// channels worked
 	Channels []string
-	// The user muted the notifications: it was kept in the history but not told
+	// The user muted the notifications, or made them quiet for a while
+	// (quiet_until): it was kept in the history but not told
 	Muted bool
+	// Until when the user made the notifications quiet, when it was not told for
+	// that; the open ones are summed up when it is over
+	QuietUntil *string
 	// open until the user (or Claude, or a hook when the user answered in the
 	// session) acknowledges it
 	Status string
@@ -114,6 +124,14 @@ type Notification struct {
 // NotificationList is the result type of the notify service list method.
 type NotificationList struct {
 	Notifications []*Notification
+}
+
+// Quiet is the result type of the notify service set_quiet method.
+type Quiet struct {
+	// The user muted the notifications until unmuted
+	Muted bool
+	// Until when the notifications are quiet; left out when they are not
+	QuietUntil *string
 }
 
 // Tell the notification again every every_minutes, until it is acknowledged or
@@ -160,6 +178,12 @@ type SendPayload struct {
 	// screen, the third a voice. At most 3 notifications repeat at a time. Leave
 	// it out otherwise
 	Repeat *Repeat
+}
+
+// SetQuietPayload is the payload type of the notify service set_quiet method.
+type SetQuietPayload struct {
+	// How long, in minutes; 0 to end it now
+	Minutes int
 }
 
 // SnoozePayload is the payload type of the notify service snooze method.
@@ -228,8 +252,12 @@ type jsonNotificationTransport struct {
 	// How it was told; empty when the user muted the notifications or none of the
 	// channels worked
 	Channels []string `json:"channels"`
-	// The user muted the notifications: it was kept in the history but not told
+	// The user muted the notifications, or made them quiet for a while
+	// (quiet_until): it was kept in the history but not told
 	Muted *bool `json:"muted"`
+	// Until when the user made the notifications quiet, when it was not told for
+	// that; the open ones are summed up when it is over
+	QuietUntil *string `json:"quiet_until,omitempty"`
 	// open until the user (or Claude, or a hook when the user answered in the
 	// session) acknowledges it
 	Status *string `json:"status"`
@@ -288,6 +316,9 @@ func validatejsonNotificationTransport(value *jsonNotificationTransport) (err er
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.channels[*]", e, []any{"notification", "banner", "flash", "sound", "speech"}))
 		}
 	}
+	if value.QuietUntil != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.quiet_until", *value.QuietUntil, goa.FormatDateTime))
+	}
 	if value.Status != nil {
 		if !(*value.Status == "open" || *value.Status == "acknowledged") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *value.Status, []any{"open", "acknowledged"}))
@@ -298,6 +329,28 @@ func validatejsonNotificationTransport(value *jsonNotificationTransport) (err er
 	}
 	if value.RepeatUntil != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.repeat_until", *value.RepeatUntil, goa.FormatDateTime))
+	}
+	return err
+}
+
+// jsonQuietTransport stores JSON fields until they have been validated.
+type jsonQuietTransport struct {
+	// The user muted the notifications until unmuted
+	Muted *bool `json:"muted"`
+	// Until when the notifications are quiet; left out when they are not
+	QuietUntil *string `json:"quiet_until,omitempty"`
+}
+
+// validatejsonQuietTransport checks decoded JSON before it becomes a service value.
+func validatejsonQuietTransport(value *jsonQuietTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Muted == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("muted", "body"))
+	}
+	if value.QuietUntil != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.quiet_until", *value.QuietUntil, goa.FormatDateTime))
 	}
 	return err
 }
@@ -414,6 +467,9 @@ func validateNotificationOriginal(value *Notification) (err error) {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.channels[*]", e, []any{"notification", "banner", "flash", "sound", "speech"}))
 		}
 	}
+	if value.QuietUntil != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("value.quiet_until", *value.QuietUntil, goa.FormatDateTime))
+	}
 	if !(value.Status == "open" || value.Status == "acknowledged") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.status", value.Status, []any{"open", "acknowledged"}))
 	}
@@ -437,6 +493,14 @@ func validateNotificationListOriginal(value *NotificationList) (err error) {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
+	}
+	return err
+}
+
+// validateQuietOriginal checks the original typed value before JSON conversion.
+func validateQuietOriginal(value *Quiet) (err error) {
+	if value.QuietUntil != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("value.quiet_until", *value.QuietUntil, goa.FormatDateTime))
 	}
 	return err
 }
@@ -475,6 +539,7 @@ func EncodeNotification(in *Notification) ([]byte, error) {
 			Level:        &in.Level,
 			Source:       in.Source,
 			Muted:        &in.Muted,
+			QuietUntil:   in.QuietUntil,
 			Status:       &in.Status,
 			SnoozedUntil: in.SnoozedUntil,
 			RepeatUntil:  in.RepeatUntil,
@@ -522,6 +587,7 @@ func ValidateNotificationValue(in *Notification) error {
 			Level:        &in.Level,
 			Source:       in.Source,
 			Muted:        &in.Muted,
+			QuietUntil:   in.QuietUntil,
 			Status:       &in.Status,
 			SnoozedUntil: in.SnoozedUntil,
 			RepeatUntil:  in.RepeatUntil,
@@ -574,6 +640,7 @@ func DecodeNotification(data []byte) (out *Notification, err error) {
 			Level:        *body.Level,
 			Source:       body.Source,
 			Muted:        *body.Muted,
+			QuietUntil:   body.QuietUntil,
 			Status:       *body.Status,
 			SnoozedUntil: body.SnoozedUntil,
 			Reminded:     int(*body.Reminded),
@@ -688,6 +755,92 @@ func DecodeNotificationList(data []byte) (out *NotificationList, err error) {
 	return out, nil
 }
 
+// EncodeQuiet turns a service value into JSON using the field names in the Goa design.
+func EncodeQuiet(in *Quiet) ([]byte, error) {
+	if err := checkQuietValue(in); err != nil {
+		return nil, fmt.Errorf("encode Quiet JSON: %w", err)
+	}
+	if err := validateQuietOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate Quiet value: %w", err)
+	}
+	var body *jsonQuietTransport
+	{
+		body = &jsonQuietTransport{
+			Muted:      &in.Muted,
+			QuietUntil: in.QuietUntil,
+		}
+	}
+	if err := validatejsonQuietTransport(body); err != nil {
+		return nil, fmt.Errorf("validate Quiet JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode Quiet JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateQuietValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateQuietValue(in *Quiet) error {
+	if err := checkQuietValue(in); err != nil {
+		return fmt.Errorf("validate Quiet value: %w", err)
+	}
+	if err := validateQuietOriginal(in); err != nil {
+		return fmt.Errorf("validate Quiet value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "Quiet")
+	}
+
+	var body *jsonQuietTransport
+	{
+		body = &jsonQuietTransport{
+			Muted:      &in.Muted,
+			QuietUntil: in.QuietUntil,
+		}
+	}
+	if err := validatejsonQuietTransport(body); err != nil {
+		return fmt.Errorf("validate Quiet value: %w", err)
+	}
+	return nil
+}
+
+// DecodeQuiet checks JSON field names from the Goa design and returns a service value.
+func DecodeQuiet(data []byte) (out *Quiet, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode Quiet JSON: %w", err)
+	}
+	if err := validateQuietJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode Quiet JSON: %w", err)
+	}
+	var body *jsonQuietTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode Quiet JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode Quiet JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode Quiet JSON after first value: %w", err)
+	}
+	if err := validatejsonQuietTransport(body); err != nil {
+		return out, fmt.Errorf("validate Quiet JSON: %w", err)
+	}
+	{
+		out = &Quiet{
+			Muted:      *body.Muted,
+			QuietUntil: body.QuietUntil,
+		}
+	}
+	return out, nil
+}
+
 // EncodeRepeat turns a service value into JSON using the field names in the Goa design.
 func EncodeRepeat(in *Repeat) ([]byte, error) {
 	if err := checkRepeatValue(in); err != nil {
@@ -785,6 +938,7 @@ func decodeNotificationTransportToNotification(v *jsonNotificationTransport) *No
 		Level:        *v.Level,
 		Source:       v.Source,
 		Muted:        *v.Muted,
+		QuietUntil:   v.QuietUntil,
 		Status:       *v.Status,
 		SnoozedUntil: v.SnoozedUntil,
 		Reminded:     int(*v.Reminded),
@@ -806,6 +960,7 @@ func encodeNotificationToNotificationTransport(v *Notification) *jsonNotificatio
 		Level:        &v.Level,
 		Source:       v.Source,
 		Muted:        &v.Muted,
+		QuietUntil:   v.QuietUntil,
 		Status:       &v.Status,
 		SnoozedUntil: v.SnoozedUntil,
 		RepeatUntil:  v.RepeatUntil,
@@ -880,7 +1035,14 @@ func validateNotificationJSONValue(path string, value any, description string) e
 		case "muted":
 			if err := validateNotificationJSONValue5(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The user muted the notifications: it was kept in the history but not told",
+				typed[key], "The user muted the notifications, or made them quiet for a while (quiet_until): it was kept in the history but not told",
+			); err != nil {
+				return err
+			}
+		case "quiet_until":
+			if err := validateNotificationJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Until when the user made the notifications quiet, when it was not told for that; the open ones are summed up when it is over",
 			); err != nil {
 				return err
 			}
@@ -934,6 +1096,7 @@ func validateNotificationJSONValue(path string, value any, description string) e
 				"level",
 				"message",
 				"muted",
+				"quiet_until",
 				"reminded",
 				"repeat_until",
 				"snoozed_until",
@@ -1092,6 +1255,50 @@ func validateNotificationListJSONValue2(path string, value any, description stri
 			item, description,
 		); err != nil {
 			return err
+		}
+	}
+	return nil
+}
+
+// validateQuietJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateQuietJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "muted":
+			if err := validateNotificationJSONValue5(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The user muted the notifications until unmuted",
+			); err != nil {
+				return err
+			}
+		case "quiet_until":
+			if err := validateNotificationJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Until when the notifications are quiet; left out when they are not",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"muted",
+				"quiet_until",
+			})
 		}
 	}
 	return nil
@@ -1345,6 +1552,11 @@ func checkNotificationNotificationValue(in *Notification, field string, active m
 				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(generatedJSONChildPath(field, "channels", false), strconv.Itoa(index1), true))
 			}
 		}
+		if in.QuietUntil != nil {
+			if !utf8.ValidString(string(*in.QuietUntil)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "quiet_until", false))
+			}
+		}
 		if !utf8.ValidString(string(in.Status)) {
 			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "status", false))
 		}
@@ -1390,6 +1602,38 @@ func checkNotificationListNotificationListValue(in *NotificationList, field stri
 			_ = item1
 			if err := checkNotificationNotificationValue(item1, generatedJSONChildPath(generatedJSONChildPath(field, "notifications", false), strconv.Itoa(index1), true), active); err != nil {
 				return err
+			}
+		}
+	}
+	return nil
+}
+
+// checkQuietValue checks text and cycles before conversion.
+func checkQuietValue(in *Quiet) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkQuietQuietValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkQuietQuietValue checks one generated value on the active path.
+func checkQuietQuietValue(in *Quiet, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if in.QuietUntil != nil {
+			if !utf8.ValidString(string(*in.QuietUntil)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "quiet_until", false))
 			}
 		}
 	}

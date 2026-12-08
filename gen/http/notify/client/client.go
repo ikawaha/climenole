@@ -26,6 +26,14 @@ type Client struct {
 	// Snooze Doer is the HTTP client used to make requests to the snooze endpoint.
 	SnoozeDoer goahttp.Doer
 
+	// SetQuiet Doer is the HTTP client used to make requests to the set_quiet
+	// endpoint.
+	SetQuietDoer goahttp.Doer
+
+	// GetQuiet Doer is the HTTP client used to make requests to the get_quiet
+	// endpoint.
+	GetQuietDoer goahttp.Doer
+
 	// List Doer is the HTTP client used to make requests to the list endpoint.
 	ListDoer goahttp.Doer
 
@@ -52,6 +60,8 @@ func NewClient(
 		SendDoer:            doer,
 		AckDoer:             doer,
 		SnoozeDoer:          doer,
+		SetQuietDoer:        doer,
+		GetQuietDoer:        doer,
 		ListDoer:            doer,
 		RestoreResponseBody: restoreBody,
 		scheme:              scheme,
@@ -128,6 +138,49 @@ func (c *Client) Snooze() goa.Endpoint {
 		resp, err := c.SnoozeDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("notify", "snooze", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// SetQuiet returns an endpoint that makes HTTP requests to the notify service
+// set_quiet server.
+func (c *Client) SetQuiet() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeSetQuietRequest(c.encoder)
+		decodeResponse = DecodeSetQuietResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildSetQuietRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.SetQuietDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("notify", "set_quiet", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// GetQuiet returns an endpoint that makes HTTP requests to the notify service
+// get_quiet server.
+func (c *Client) GetQuiet() goa.Endpoint {
+	var (
+		decodeResponse = DecodeGetQuietResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildGetQuietRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.GetQuietDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("notify", "get_quiet", err)
 		}
 		return decodeResponse(resp)
 	}

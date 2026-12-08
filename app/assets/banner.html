@@ -63,7 +63,7 @@
       head.append(el("span", "time", n.time));
       body.append(head, el("div", "msg", n.message));
       const actions = el("div", "actions");
-      for (const s of n.snooze) {
+      for (const s of n.snooze ?? []) {
         const b = el("button", "", s.label);
         b.addEventListener("click", e => {
           e.stopPropagation();
@@ -77,7 +77,7 @@
       close.title = n.ackLabel;
       card.append(el("div", "bar"), body, close);
       card.addEventListener("click", () => {
-        post(`climenole:ack:${n.id}`);
+        if (n.id) post(`climenole:ack:${n.id}`);
         remove(card);
       });
       stack.prepend(card);

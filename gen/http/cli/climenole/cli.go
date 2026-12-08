@@ -23,7 +23,7 @@ import (
 //	command (subcommand1|subcommand2|...)
 func UsageCommands() []string {
 	return []string{
-		"notify (send|ack|snooze|list)",
+		"notify (send|ack|snooze|set-quiet|get-quiet|list)",
 	}
 }
 
@@ -74,6 +74,11 @@ func ParseEndpoint(
 		notifySnoozeBodyFlag = new(cliStringFlag)
 		notifySnoozeIDFlag   = new(cliStringFlag)
 
+		notifySetQuietFlags    = flag.NewFlagSet("set-quiet", flag.ExitOnError)
+		notifySetQuietBodyFlag = new(cliStringFlag)
+
+		notifyGetQuietFlags = flag.NewFlagSet("get-quiet", flag.ExitOnError)
+
 		notifyListFlags     = flag.NewFlagSet("list", flag.ExitOnError)
 		notifyListLimitFlag = notifyListFlags.String("limit", "20", "")
 	)
@@ -81,11 +86,14 @@ func ParseEndpoint(
 	notifyAckFlags.Var(notifyAckBodyFlag, "body", "")
 	notifySnoozeFlags.Var(notifySnoozeBodyFlag, "body", "")
 	notifySnoozeFlags.Var(notifySnoozeIDFlag, "id", "ID of the notification")
+	notifySetQuietFlags.Var(notifySetQuietBodyFlag, "body", "")
 
 	notifyFlags.Usage = notifyUsage
 	notifySendFlags.Usage = notifySendUsage
 	notifyAckFlags.Usage = notifyAckUsage
 	notifySnoozeFlags.Usage = notifySnoozeUsage
+	notifySetQuietFlags.Usage = notifySetQuietUsage
+	notifyGetQuietFlags.Usage = notifyGetQuietUsage
 	notifyListFlags.Usage = notifyListUsage
 
 	if err := flag.CommandLine.Parse(os.Args[1:]); err != nil {
@@ -131,6 +139,12 @@ func ParseEndpoint(
 			case "snooze":
 				epf = notifySnoozeFlags
 
+			case "set-quiet":
+				epf = notifySetQuietFlags
+
+			case "get-quiet":
+				epf = notifyGetQuietFlags
+
 			case "list":
 				epf = notifyListFlags
 
@@ -168,6 +182,11 @@ func ParseEndpoint(
 			case "snooze":
 				endpoint = c.Snooze()
 				data, err = notifyc.BuildSnoozePayload(notifySnoozeBodyFlag.value, notifySnoozeIDFlag.value)
+			case "set-quiet":
+				endpoint = c.SetQuiet()
+				data, err = notifyc.BuildSetQuietPayload(notifySetQuietBodyFlag.value)
+			case "get-quiet":
+				endpoint = c.GetQuiet()
 			case "list":
 				endpoint = c.List()
 				data, err = notifyc.BuildListPayload(*notifyListLimitFlag)
@@ -189,6 +208,8 @@ func notifyUsage() {
 	fmt.Fprintln(os.Stderr, `    send: Tell the user something: a notification, a banner, a flash, a sound or a voice, as the level and the settings of the user say.`)
 	fmt.Fprintln(os.Stderr, `    ack: Acknowledge notifications: the one of id, or all the open ones of source. An acknowledged notification is not told again, and its banner goes.`)
 	fmt.Fprintln(os.Stderr, `    snooze: Tell a notification again after minutes, as the user asked.`)
+	fmt.Fprintln(os.Stderr, `    set-quiet: Make the notifications quiet for minutes: they are kept but not told, the repeats and the snoozes too; when it is over, the ones still open are summed up in one. 0 ends it now.`)
+	fmt.Fprintln(os.Stderr, `    get-quiet: Tell whether the notifications are muted or quiet now.`)
 	fmt.Fprintln(os.Stderr, `    list: List the notifications sent, the newest first.`)
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Additional help:")
@@ -248,6 +269,40 @@ func notifySnoozeUsage() {
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
 	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "notify snooze --body '{\n      \"minutes\": 1002\n   }' --id 5488324254361169307")
+}
+
+func notifySetQuietUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] notify set-quiet", os.Args[0])
+	fmt.Fprint(os.Stderr, " -body JSON")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Make the notifications quiet for minutes: they are kept but not told, the repeats and the snoozes too; when it is over, the ones still open are summed up in one. 0 ends it now.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -body JSON: `)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "notify set-quiet --body '{\n      \"minutes\": 1809\n   }'")
+}
+
+func notifyGetQuietUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] notify get-quiet", os.Args[0])
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Tell whether the notifications are muted or quiet now.`)
+
+	// Flags list
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "notify get-quiet")
 }
 
 func notifyListUsage() {

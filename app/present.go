@@ -145,7 +145,13 @@ type bannerData struct {
 
 // push shows a banner of n, which stays until clicked when sticky.
 func (b *bannerWindow) push(n *notify.Notification, sticky bool) {
-	d := bannerData{ID: n.ID, Snooze: b.snooze, AckLabel: b.ackLabel, Title: n.Title, Message: n.Message, Level: n.Level, Time: n.At, Sticky: sticky, Seconds: int(b.seconds.Load())}
+	// A banner of no notification (ID 0, such as the summary after a quiet)
+	// has nothing to snooze nor acknowledge.
+	snooze := b.snooze
+	if n.ID == 0 {
+		snooze = nil
+	}
+	d := bannerData{ID: n.ID, Snooze: snooze, AckLabel: b.ackLabel, Title: n.Title, Message: n.Message, Level: n.Level, Time: n.At, Sticky: sticky, Seconds: int(b.seconds.Load())}
 	if t, err := time.Parse(time.RFC3339, n.At); err == nil {
 		d.Time = t.Local().Format("15:04")
 	}

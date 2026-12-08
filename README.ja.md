@@ -75,6 +75,8 @@ flowchart LR
 { "message": "本番のマイグレーションの承認を待っています", "level": "attention", "repeat": { "every_minutes": 10, "for_minutes": 60 } }
 ```
 
+**しばらく静かに**: 会議中などは、メニューの「しばらく静かに」（30 分・1 時間・2 時間・朝 9 時まで）か `climenole quiet 1h` で、通知を止められます。その間の通知は履歴に残り、繰り返しやスヌーズも知らせません。明けたときに、まだ確認されていないものを「静かにしている間に N 件の知らせがありました」とまとめて 1 回知らせます。アプリを再起動しても続き、メニューバーの風船の横に `z` が付きます。Claude には notify の結果の `muted` と `quiet_until` で、届かなかったことが分かります。解除するまで止める「ミュート」もあります。
+
 `channels`（`notification` / `banner` / `flash` / `sound` / `speech`）と `sound` を渡せば、その通知だけ知らせ方を変えられます。level ごとの既定は[設定](#設定)で変えられます。通知センターが許可されていないときは、通知の代わりにバナーで知らせます。
 
 ## 設定
@@ -165,6 +167,7 @@ climenole hook                          # フックの入力（stdin）から知
 climenole send -repeat-every 10 -repeat-for 60 -level attention MESSAGE   # 確認されるまで 10 分ごとに
 climenole ack ID | -source S            # 通知を確認済みにする（-source でそのセッションの全部）
 climenole snooze ID MINUTES             # 通知を何分後かにもう一度知らせる
+climenole quiet [1h30m | 90 | off]      # しばらく静かにする・やめる（引数なしで今の状態）
 climenole mcp [-add] [-scope user]      # Claude Code への登録コマンド
 climenole config [-init]                # 設定を確かめる（-init で例を書き出す）
 ```

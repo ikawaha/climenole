@@ -18,11 +18,13 @@ import (
 
 // Server lists the notify service endpoint HTTP handlers.
 type Server struct {
-	Mounts []*MountPoint
-	Send   http.Handler
-	Ack    http.Handler
-	Snooze http.Handler
-	List   http.Handler
+	Mounts   []*MountPoint
+	Send     http.Handler
+	Ack      http.Handler
+	Snooze   http.Handler
+	SetQuiet http.Handler
+	GetQuiet http.Handler
+	List     http.Handler
 }
 
 // MountPoint holds information about the mounted endpoints.
@@ -55,12 +57,16 @@ func New(
 			{"Send", "POST", "/api/notifications"},
 			{"Ack", "POST", "/api/notifications/ack"},
 			{"Snooze", "POST", "/api/notifications/{id}/snooze"},
+			{"SetQuiet", "POST", "/api/quiet"},
+			{"GetQuiet", "GET", "/api/quiet"},
 			{"List", "GET", "/api/notifications"},
 		},
-		Send:   NewSendHandler(e.Send, mux, decoder, encoder, errhandler, formatter),
-		Ack:    NewAckHandler(e.Ack, mux, decoder, encoder, errhandler, formatter),
-		Snooze: NewSnoozeHandler(e.Snooze, mux, decoder, encoder, errhandler, formatter),
-		List:   NewListHandler(e.List, mux, decoder, encoder, errhandler, formatter),
+		Send:     NewSendHandler(e.Send, mux, decoder, encoder, errhandler, formatter),
+		Ack:      NewAckHandler(e.Ack, mux, decoder, encoder, errhandler, formatter),
+		Snooze:   NewSnoozeHandler(e.Snooze, mux, decoder, encoder, errhandler, formatter),
+		SetQuiet: NewSetQuietHandler(e.SetQuiet, mux, decoder, encoder, errhandler, formatter),
+		GetQuiet: NewGetQuietHandler(e.GetQuiet, mux, decoder, encoder, errhandler, formatter),
+		List:     NewListHandler(e.List, mux, decoder, encoder, errhandler, formatter),
 	}
 }
 
@@ -72,6 +78,8 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.Send = m(s.Send)
 	s.Ack = m(s.Ack)
 	s.Snooze = m(s.Snooze)
+	s.SetQuiet = m(s.SetQuiet)
+	s.GetQuiet = m(s.GetQuiet)
 	s.List = m(s.List)
 }
 
@@ -83,6 +91,8 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountSendHandler(mux, h.Send)
 	MountAckHandler(mux, h.Ack)
 	MountSnoozeHandler(mux, h.Snooze)
+	MountSetQuietHandler(mux, h.SetQuiet)
+	MountGetQuietHandler(mux, h.GetQuiet)
 	MountListHandler(mux, h.List)
 }
 
@@ -236,6 +246,105 @@ func NewSnoozeHandler(
 			return
 		}
 		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountSetQuietHandler configures the mux to serve the "notify" service
+// "set_quiet" endpoint.
+func MountSetQuietHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/api/quiet", f)
+}
+
+// NewSetQuietHandler creates a HTTP handler which loads the HTTP request and
+// calls the "notify" service "set_quiet" endpoint.
+func NewSetQuietHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeSetQuietRequest(mux, decoder)
+		encodeResponse = EncodeSetQuietResponse(encoder)
+		encodeError    = goahttp.ErrorEncoder(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "set_quiet")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "notify")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountGetQuietHandler configures the mux to serve the "notify" service
+// "get_quiet" endpoint.
+func MountGetQuietHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("GET", "/api/quiet", f)
+}
+
+// NewGetQuietHandler creates a HTTP handler which loads the HTTP request and
+// calls the "notify" service "get_quiet" endpoint.
+func NewGetQuietHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		encodeResponse = EncodeGetQuietResponse(encoder)
+		encodeError    = goahttp.ErrorEncoder(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "get_quiet")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "notify")
+		var err error
+		res, err := endpoint(ctx, nil)
 		if err != nil {
 			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
 				errhandler(ctx, w, err)

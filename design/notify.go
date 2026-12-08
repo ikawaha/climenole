@@ -47,7 +47,10 @@ var NotificationType = Type("Notification", func() {
 	RequiredAttribute("level", String, levelDesc, levelDSL)
 	Attribute("source", String, sourceDesc, func() { Example("climenole") })
 	RequiredAttribute("channels", ArrayOf(String, channelDSL), "How it was told; empty when the user muted the notifications or none of the channels worked")
-	RequiredAttribute("muted", Boolean, "The user muted the notifications: it was kept in the history but not told")
+	RequiredAttribute("muted", Boolean, "The user muted the notifications, or made them quiet for a while (quiet_until): it was kept in the history but not told")
+	Attribute("quiet_until", String, "Until when the user made the notifications quiet, when it was not told for that; the open ones are summed up when it is over", func() {
+		Format(FormatDateTime)
+	})
 	RequiredAttribute("status", String, "open until the user (or Claude, or a hook when the user answered in the session) acknowledges it", func() {
 		Enum("open", "acknowledged")
 	})
@@ -56,6 +59,15 @@ var NotificationType = Type("Notification", func() {
 	})
 	RequiredAttribute("reminded", Int, "How many times it was told again, after a snooze or by repeat")
 	Attribute("repeat_until", String, "Until when it is told again, every every_minutes of repeat, while it is open; left out when it does not repeat, or no longer", func() {
+		Format(FormatDateTime)
+	})
+})
+
+// Quiet is whether the notifications are told now.
+var Quiet = Type("Quiet", func() {
+	Description("Whether the notifications are told now")
+	RequiredAttribute("muted", Boolean, "The user muted the notifications until unmuted")
+	Attribute("quiet_until", String, "Until when the notifications are quiet; left out when they are not", func() {
 		Format(FormatDateTime)
 	})
 })
@@ -175,6 +187,30 @@ var _ = Service("notify", func() {
 		HTTP(func() {
 			POST("/api/notifications/{id}/snooze")
 			Response("not_found", StatusNotFound)
+		})
+	})
+
+	// set_quiet and get_quiet are for the user (the menu, the CLI), not
+	// tools: Claude does not make the user deaf to it.
+	Method("set_quiet", func() {
+		Description("Make the notifications quiet for minutes: they are kept but not told, the repeats and the snoozes too; when it is over, the ones still open are summed up in one. 0 ends it now.")
+		Payload(func() {
+			RequiredAttribute("minutes", Int, "How long, in minutes; 0 to end it now", func() {
+				Minimum(0)
+				Maximum(2880)
+			})
+		})
+		Result(Quiet)
+		HTTP(func() {
+			POST("/api/quiet")
+		})
+	})
+
+	Method("get_quiet", func() {
+		Description("Tell whether the notifications are muted or quiet now.")
+		Result(Quiet)
+		HTTP(func() {
+			GET("/api/quiet")
 		})
 	})
 

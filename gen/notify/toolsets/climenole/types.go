@@ -90,8 +90,12 @@ type (
 		// How it was told; empty when the user muted the notifications or none of the
 		// channels worked
 		Channels []string
-		// The user muted the notifications: it was kept in the history but not told
+		// The user muted the notifications, or made them quiet for a while
+		// (quiet_until): it was kept in the history but not told
 		Muted bool
+		// Until when the user made the notifications quiet, when it was not told for
+		// that; the open ones are summed up when it is over
+		QuietUntil *string
 		// open until the user (or Claude, or a hook when the user answered in the
 		// session) acknowledges it
 		Status string
@@ -129,8 +133,12 @@ type (
 		// How it was told; empty when the user muted the notifications or none of the
 		// channels worked
 		Channels []string
-		// The user muted the notifications: it was kept in the history but not told
+		// The user muted the notifications, or made them quiet for a while
+		// (quiet_until): it was kept in the history but not told
 		Muted bool
+		// Until when the user made the notifications quiet, when it was not told for
+		// that; the open ones are summed up when it is over
+		QuietUntil *string
 		// open until the user (or Claude, or a hook when the user answered in the
 		// session) acknowledges it
 		Status string

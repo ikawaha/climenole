@@ -108,8 +108,12 @@ type (
 		// How it was told; empty when the user muted the notifications or none of the
 		// channels worked
 		Channels []string `json:"channels"`
-		// The user muted the notifications: it was kept in the history but not told
+		// The user muted the notifications, or made them quiet for a while
+		// (quiet_until): it was kept in the history but not told
 		Muted *bool `json:"muted"`
+		// Until when the user made the notifications quiet, when it was not told for
+		// that; the open ones are summed up when it is over
+		QuietUntil *string `json:"quiet_until,omitempty"`
 		// open until the user (or Claude, or a hook when the user answered in the
 		// session) acknowledges it
 		Status *string `json:"status"`
@@ -150,8 +154,12 @@ type (
 		// How it was told; empty when the user muted the notifications or none of the
 		// channels worked
 		Channels []string `json:"channels"`
-		// The user muted the notifications: it was kept in the history but not told
+		// The user muted the notifications, or made them quiet for a while
+		// (quiet_until): it was kept in the history but not told
 		Muted *bool `json:"muted"`
+		// Until when the user made the notifications quiet, when it was not told for
+		// that; the open ones are summed up when it is over
+		QuietUntil *string `json:"quiet_until,omitempty"`
 		// open until the user (or Claude, or a hook when the user answered in the
 		// session) acknowledges it
 		Status *string `json:"status"`

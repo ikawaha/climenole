@@ -68,6 +68,13 @@ type SnoozeRequestBody struct {
 	Minutes *int `form:"minutes,omitempty" json:"minutes,omitempty" xml:"minutes,omitempty"`
 }
 
+// SetQuietRequestBody is the type of the "notify" service "set_quiet" endpoint
+// HTTP request body.
+type SetQuietRequestBody struct {
+	// How long, in minutes; 0 to end it now
+	Minutes *int `form:"minutes,omitempty" json:"minutes,omitempty" xml:"minutes,omitempty"`
+}
+
 // SendResponseBody is the type of the "notify" service "send" endpoint HTTP
 // response body.
 type SendResponseBody struct {
@@ -94,8 +101,12 @@ type SendResponseBody struct {
 	// How it was told; empty when the user muted the notifications or none of the
 	// channels worked
 	Channels []string `form:"channels" json:"channels" xml:"channels"`
-	// The user muted the notifications: it was kept in the history but not told
+	// The user muted the notifications, or made them quiet for a while
+	// (quiet_until): it was kept in the history but not told
 	Muted bool `form:"muted" json:"muted" xml:"muted"`
+	// Until when the user made the notifications quiet, when it was not told for
+	// that; the open ones are summed up when it is over
+	QuietUntil *string `form:"quiet_until,omitempty" json:"quiet_until,omitempty" xml:"quiet_until,omitempty"`
 	// open until the user (or Claude, or a hook when the user answered in the
 	// session) acknowledges it
 	Status string `form:"status" json:"status" xml:"status"`
@@ -142,8 +153,12 @@ type SnoozeResponseBody struct {
 	// How it was told; empty when the user muted the notifications or none of the
 	// channels worked
 	Channels []string `form:"channels" json:"channels" xml:"channels"`
-	// The user muted the notifications: it was kept in the history but not told
+	// The user muted the notifications, or made them quiet for a while
+	// (quiet_until): it was kept in the history but not told
 	Muted bool `form:"muted" json:"muted" xml:"muted"`
+	// Until when the user made the notifications quiet, when it was not told for
+	// that; the open ones are summed up when it is over
+	QuietUntil *string `form:"quiet_until,omitempty" json:"quiet_until,omitempty" xml:"quiet_until,omitempty"`
 	// open until the user (or Claude, or a hook when the user answered in the
 	// session) acknowledges it
 	Status string `form:"status" json:"status" xml:"status"`
@@ -155,6 +170,24 @@ type SnoozeResponseBody struct {
 	// Until when it is told again, every every_minutes of repeat, while it is
 	// open; left out when it does not repeat, or no longer
 	RepeatUntil *string `form:"repeat_until,omitempty" json:"repeat_until,omitempty" xml:"repeat_until,omitempty"`
+}
+
+// SetQuietResponseBody is the type of the "notify" service "set_quiet"
+// endpoint HTTP response body.
+type SetQuietResponseBody struct {
+	// The user muted the notifications until unmuted
+	Muted bool `form:"muted" json:"muted" xml:"muted"`
+	// Until when the notifications are quiet; left out when they are not
+	QuietUntil *string `form:"quiet_until,omitempty" json:"quiet_until,omitempty" xml:"quiet_until,omitempty"`
+}
+
+// GetQuietResponseBody is the type of the "notify" service "get_quiet"
+// endpoint HTTP response body.
+type GetQuietResponseBody struct {
+	// The user muted the notifications until unmuted
+	Muted bool `form:"muted" json:"muted" xml:"muted"`
+	// Until when the notifications are quiet; left out when they are not
+	QuietUntil *string `form:"quiet_until,omitempty" json:"quiet_until,omitempty" xml:"quiet_until,omitempty"`
 }
 
 // ListResponseBody is the type of the "notify" service "list" endpoint HTTP
@@ -260,8 +293,12 @@ type NotificationResponseBody struct {
 	// How it was told; empty when the user muted the notifications or none of the
 	// channels worked
 	Channels []string `form:"channels" json:"channels" xml:"channels"`
-	// The user muted the notifications: it was kept in the history but not told
+	// The user muted the notifications, or made them quiet for a while
+	// (quiet_until): it was kept in the history but not told
 	Muted bool `form:"muted" json:"muted" xml:"muted"`
+	// Until when the user made the notifications quiet, when it was not told for
+	// that; the open ones are summed up when it is over
+	QuietUntil *string `form:"quiet_until,omitempty" json:"quiet_until,omitempty" xml:"quiet_until,omitempty"`
 	// open until the user (or Claude, or a hook when the user answered in the
 	// session) acknowledges it
 	Status string `form:"status" json:"status" xml:"status"`
@@ -294,6 +331,7 @@ func NewSendResponseBody(res *notify.Notification) *SendResponseBody {
 		Level:        res.Level,
 		Source:       res.Source,
 		Muted:        res.Muted,
+		QuietUntil:   res.QuietUntil,
 		Status:       res.Status,
 		SnoozedUntil: res.SnoozedUntil,
 		Reminded:     res.Reminded,
@@ -336,6 +374,7 @@ func NewSnoozeResponseBody(res *notify.Notification) *SnoozeResponseBody {
 		Level:        res.Level,
 		Source:       res.Source,
 		Muted:        res.Muted,
+		QuietUntil:   res.QuietUntil,
 		Status:       res.Status,
 		SnoozedUntil: res.SnoozedUntil,
 		Reminded:     res.Reminded,
@@ -348,6 +387,26 @@ func NewSnoozeResponseBody(res *notify.Notification) *SnoozeResponseBody {
 		}
 	} else {
 		body.Channels = []string{}
+	}
+	return body
+}
+
+// NewSetQuietResponseBody builds the HTTP response body from the result of the
+// "set_quiet" endpoint of the "notify" service.
+func NewSetQuietResponseBody(res *notify.Quiet) *SetQuietResponseBody {
+	body := &SetQuietResponseBody{
+		Muted:      res.Muted,
+		QuietUntil: res.QuietUntil,
+	}
+	return body
+}
+
+// NewGetQuietResponseBody builds the HTTP response body from the result of the
+// "get_quiet" endpoint of the "notify" service.
+func NewGetQuietResponseBody(res *notify.Quiet) *GetQuietResponseBody {
+	body := &GetQuietResponseBody{
+		Muted:      res.Muted,
+		QuietUntil: res.QuietUntil,
 	}
 	return body
 }
@@ -474,6 +533,15 @@ func NewSnoozePayload(body *SnoozeRequestBody, id int64) *notify.SnoozePayload {
 	return v
 }
 
+// NewSetQuietPayload builds a notify service set_quiet endpoint payload.
+func NewSetQuietPayload(body *SetQuietRequestBody) *notify.SetQuietPayload {
+	v := &notify.SetQuietPayload{
+		Minutes: *body.Minutes,
+	}
+
+	return v
+}
+
 // NewListPayload builds a notify service list endpoint payload.
 func NewListPayload(limit int) *notify.ListPayload {
 	v := &notify.ListPayload{}
@@ -552,6 +620,23 @@ func ValidateSnoozeRequestBody(body *SnoozeRequestBody) (err error) {
 		}
 		if *body.Minutes > 1440 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.minutes", *body.Minutes, 1440, false))
+		}
+	}
+	return
+}
+
+// ValidateSetQuietRequestBody runs the validations defined on
+// SetQuietRequestBody
+func ValidateSetQuietRequestBody(body *SetQuietRequestBody) (err error) {
+	if body.Minutes == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("minutes", "body"))
+	}
+	if body.Minutes != nil {
+		if *body.Minutes < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.minutes", *body.Minutes, 0, true))
+		}
+		if *body.Minutes > 2880 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.minutes", *body.Minutes, 2880, false))
 		}
 	}
 	return

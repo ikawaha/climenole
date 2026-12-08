@@ -45,6 +45,7 @@ paths:
                                       level: success
                                       message: All 128 tests passed.
                                       muted: true
+                                      quiet_until: "2003-07-01T06:11:00Z"
                                       reminded: 1268773427421564157
                                       repeat_until: "1999-05-11T17:15:54Z"
                                       snoozed_until: "1981-05-22T18:37:22Z"
@@ -60,6 +61,7 @@ paths:
                                       level: success
                                       message: All 128 tests passed.
                                       muted: true
+                                      quiet_until: "2003-07-01T06:11:00Z"
                                       reminded: 1268773427421564157
                                       repeat_until: "1999-05-11T17:15:54Z"
                                       snoozed_until: "1981-05-22T18:37:22Z"
@@ -107,6 +109,7 @@ paths:
                                 level: info
                                 message: All 128 tests passed.
                                 muted: false
+                                quiet_until: "2006-05-04T20:10:36Z"
                                 reminded: 617686713832827830
                                 repeat_until: "2015-02-20T12:32:28Z"
                                 snoozed_until: "1993-03-15T19:43:21Z"
@@ -169,6 +172,7 @@ paths:
                                 level: error
                                 message: All 128 tests passed.
                                 muted: false
+                                quiet_until: "1995-03-02T04:41:03Z"
                                 reminded: 724276120579164690
                                 repeat_until: "1993-12-05T20:17:41Z"
                                 snoozed_until: "1991-06-25T23:50:41Z"
@@ -243,6 +247,48 @@ paths:
                                 name: not_found
                                 temporary: false
                                 timeout: false
+    /api/quiet:
+        get:
+            tags:
+                - notify
+            summary: get_quiet notify
+            description: Tell whether the notifications are muted or quiet now.
+            operationId: notify#get_quiet
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Quiet'
+                            example:
+                                muted: true
+                                quiet_until: "1976-10-05T15:48:24Z"
+        post:
+            tags:
+                - notify
+            summary: set_quiet notify
+            description: 'Make the notifications quiet for minutes: they are kept but not told, the repeats and the snoozes too; when it is over, the ones still open are summed up in one. 0 ends it now.'
+            operationId: notify#set_quiet
+            requestBody:
+                description: Request body for set_quiet.
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/SetQuietRequestBody'
+                        example:
+                            minutes: 1809
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Quiet'
+                            example:
+                                muted: false
+                                quiet_until: "2001-02-12T18:03:44Z"
 components:
     schemas:
         AckRequestBody:
@@ -370,8 +416,13 @@ components:
                     example: All 128 tests passed.
                 muted:
                     type: boolean
-                    description: 'The user muted the notifications: it was kept in the history but not told'
+                    description: 'The user muted the notifications, or made them quiet for a while (quiet_until): it was kept in the history but not told'
                     example: false
+                quiet_until:
+                    type: string
+                    description: Until when the user made the notifications quiet, when it was not told for that; the open ones are summed up when it is over
+                    example: "2006-05-04T20:10:36Z"
+                    format: date-time
                 reminded:
                     type: integer
                     description: How many times it was told again, after a snooze or by repeat
@@ -412,6 +463,7 @@ components:
                 level: info
                 message: All 128 tests passed.
                 muted: false
+                quiet_until: "2006-05-04T20:10:36Z"
                 reminded: 617686713832827830
                 repeat_until: "2015-02-20T12:32:28Z"
                 snoozed_until: "1993-03-15T19:43:21Z"
@@ -445,6 +497,7 @@ components:
                           level: success
                           message: All 128 tests passed.
                           muted: true
+                          quiet_until: "2003-07-01T06:11:00Z"
                           reminded: 1268773427421564157
                           repeat_until: "1999-05-11T17:15:54Z"
                           snoozed_until: "1981-05-22T18:37:22Z"
@@ -460,6 +513,7 @@ components:
                           level: success
                           message: All 128 tests passed.
                           muted: true
+                          quiet_until: "2003-07-01T06:11:00Z"
                           reminded: 1268773427421564157
                           repeat_until: "1999-05-11T17:15:54Z"
                           snoozed_until: "1981-05-22T18:37:22Z"
@@ -478,6 +532,7 @@ components:
                       level: success
                       message: All 128 tests passed.
                       muted: true
+                      quiet_until: "2003-07-01T06:11:00Z"
                       reminded: 1268773427421564157
                       repeat_until: "1999-05-11T17:15:54Z"
                       snoozed_until: "1981-05-22T18:37:22Z"
@@ -493,6 +548,7 @@ components:
                       level: success
                       message: All 128 tests passed.
                       muted: true
+                      quiet_until: "2003-07-01T06:11:00Z"
                       reminded: 1268773427421564157
                       repeat_until: "1999-05-11T17:15:54Z"
                       snoozed_until: "1981-05-22T18:37:22Z"
@@ -501,6 +557,24 @@ components:
                       title: Build finished
             required:
                 - notifications
+        Quiet:
+            type: object
+            properties:
+                muted:
+                    type: boolean
+                    description: The user muted the notifications until unmuted
+                    example: false
+                quiet_until:
+                    type: string
+                    description: Until when the notifications are quiet; left out when they are not
+                    example: "2001-02-12T18:03:44Z"
+                    format: date-time
+            description: Whether the notifications are told now
+            example:
+                muted: false
+                quiet_until: "2001-02-12T18:03:44Z"
+            required:
+                - muted
         Repeat:
             type: object
             properties:
@@ -606,6 +680,21 @@ components:
                 title: Tests finished
             required:
                 - message
+        SetQuietRequestBody:
+            type: object
+            properties:
+                minutes:
+                    type: integer
+                    description: How long, in minutes; 0 to end it now
+                    example: 1809
+                    format: int64
+                    minimum: 0
+                    maximum: 2880
+            description: Request body for set_quiet.
+            example:
+                minutes: 1809
+            required:
+                - minutes
         SnoozeRequestBody:
             type: object
             properties:

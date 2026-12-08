@@ -93,12 +93,22 @@ type Service struct {
 	// after starts a timer; time.AfterFunc but in tests.
 	after func(time.Duration, func()) Timer
 
-	mu       sync.Mutex
-	muted    bool
-	nextID   int64
-	history  []*entry // the oldest first
-	last     Notice
-	watchers []func(*notify.Notification)
+	mu    sync.Mutex
+	muted bool
+	// quietUntil is until when the notifications are quiet (zero for not),
+	// quietTimer ends it, and missed are the IDs of the notifications not
+	// told meanwhile, summed up when it ends.
+	quietUntil time.Time
+	quietTimer Timer
+	missed     []int64
+	// summary is the notice that sums up n notifications missed while it
+	// was quiet; the app gives it in its language.
+	summary       func(n int) Notice
+	quietWatchers []func(*notify.Quiet)
+	nextID        int64
+	history       []*entry // the oldest first
+	last          Notice
+	watchers      []func(*notify.Notification)
 }
 
 // The statuses of a notification.
@@ -134,6 +144,10 @@ func New(p Presenter) *Service {
 	return &Service{
 		presenter: p, styles: DefaultStyles(), now: time.Now, nextID: 1,
 		after: func(d time.Duration, f func()) Timer { return time.AfterFunc(d, f) },
+		summary: func(n int) Notice {
+			return Notice{Title: "climenole", Message: fmt.Sprintf("%d notifications came while it was quiet", n),
+				Level: Info, Channels: []string{Banner}}
+		},
 	}
 }
 
@@ -145,11 +159,124 @@ func (s *Service) SetMuted(muted bool) {
 	s.mu.Unlock()
 }
 
-// Muted tells whether the notifications are muted.
+// Muted tells whether the notifications are muted (until unmuted, not
+// quiet).
 func (s *Service) Muted() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.muted
+}
+
+// SetSummary sets the notice that sums up the n notifications missed while
+// it was quiet.
+func (s *Service) SetSummary(f func(n int) Notice) {
+	s.mu.Lock()
+	s.summary = f
+	s.mu.Unlock()
+}
+
+// WatchQuiet calls f each time the notifications become quiet or stop being.
+func (s *Service) WatchQuiet(f func(*notify.Quiet)) {
+	s.mu.Lock()
+	s.quietWatchers = append(s.quietWatchers, f)
+	s.mu.Unlock()
+}
+
+// quietLocked tells whether the notifications are quiet at t; call it with
+// s.mu held.
+func (s *Service) quietLocked(t time.Time) bool {
+	return !s.quietUntil.IsZero() && t.Before(s.quietUntil)
+}
+
+// quietLockedState is the state of quiet; call it with s.mu held.
+func (s *Service) quietLockedState() *notify.Quiet {
+	q := &notify.Quiet{Muted: s.muted}
+	if s.quietLocked(s.now()) {
+		u := s.quietUntil.Format(time.RFC3339)
+		q.QuietUntil = &u
+	}
+	return q
+}
+
+// Quiet makes the notifications quiet until until, or ends it with the zero
+// time. A quiet that was going on is replaced.
+func (s *Service) Quiet(until time.Time) {
+	s.mu.Lock()
+	if s.quietTimer != nil {
+		s.quietTimer.Stop()
+		s.quietTimer = nil
+	}
+	if until.IsZero() || !until.After(s.now()) {
+		s.mu.Unlock()
+		s.endQuiet()
+		return
+	}
+	s.quietUntil = until
+	s.quietTimer = s.after(until.Sub(s.now()), s.endQuiet)
+	q := s.quietLockedState()
+	watchers := slices.Clone(s.quietWatchers)
+	s.mu.Unlock()
+	for _, f := range watchers {
+		f(q)
+	}
+}
+
+// QuietUntil is until when the notifications are quiet; zero for not.
+func (s *Service) QuietUntil() time.Time {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.quietLocked(s.now()) {
+		return time.Time{}
+	}
+	return s.quietUntil
+}
+
+// endQuiet ends the quiet, and sums up in one notice the notifications
+// missed meanwhile that are still open.
+func (s *Service) endQuiet() {
+	s.mu.Lock()
+	was := !s.quietUntil.IsZero()
+	s.quietUntil = time.Time{}
+	s.quietTimer = nil
+	open := 0
+	for _, id := range s.missed {
+		if e := s.find(id); e != nil && e.wire.Status == Open {
+			open++
+		}
+	}
+	s.missed = nil
+	summary, muted := s.summary, s.muted
+	q := s.quietLockedState()
+	watchers := slices.Clone(s.quietWatchers)
+	s.mu.Unlock()
+	if !was {
+		return
+	}
+	if open > 0 && !muted && summary != nil {
+		n := summary(open)
+		n.At = s.now()
+		s.presenter.Present(context.Background(), n)
+	}
+	for _, f := range watchers {
+		f(q)
+	}
+}
+
+// SetQuiet makes the notifications quiet for p.Minutes, or ends it with 0.
+func (s *Service) SetQuiet(_ context.Context, p *notify.SetQuietPayload) (*notify.Quiet, error) {
+	var until time.Time
+	if p.Minutes > 0 {
+		until = s.now().Add(time.Duration(p.Minutes) * time.Minute)
+	}
+	s.Quiet(until)
+	return s.GetQuiet(context.Background())
+}
+
+// GetQuiet tells whether the notifications are muted or quiet now.
+func (s *Service) GetQuiet(context.Context) (*notify.Quiet, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.quietLockedState(), nil
 }
 
 // SetStyles replaces the styles of the levels, such as those of the
@@ -205,7 +332,13 @@ func (s *Service) Send(ctx context.Context, p *notify.SendPayload) (*notify.Noti
 	}
 
 	s.mu.Lock()
-	muted := s.muted
+	quiet := s.quietLocked(n.At)
+	muted := s.muted || quiet
+	var quietUntil *string
+	if quiet {
+		u := s.quietUntil.Format(time.RFC3339)
+		quietUntil = &u
+	}
 	dup := s.last.Message == n.Message && s.last.Title == n.Title && s.last.Source == n.Source &&
 		n.At.Sub(s.last.At) < dedupWindow
 	n.ID = s.nextID
@@ -222,14 +355,15 @@ func (s *Service) Send(ctx context.Context, p *notify.SendPayload) (*notify.Noti
 		}
 	}
 	res := &notify.Notification{
-		ID:       n.ID,
-		At:       n.At.Format(time.RFC3339),
-		Title:    n.Title,
-		Message:  n.Message,
-		Level:    n.Level,
-		Channels: told,
-		Muted:    muted,
-		Status:   Open,
+		ID:         n.ID,
+		At:         n.At.Format(time.RFC3339),
+		Title:      n.Title,
+		Message:    n.Message,
+		Level:      n.Level,
+		Channels:   told,
+		Muted:      muted,
+		QuietUntil: quietUntil,
+		Status:     Open,
 	}
 	if n.Source != "" {
 		res.Source = &n.Source
@@ -245,6 +379,9 @@ func (s *Service) Send(ctx context.Context, p *notify.SendPayload) (*notify.Noti
 		e.timer = s.after(every, func() { s.remind(id) })
 	}
 	s.history = append(s.history, e)
+	if quiet && !s.muted {
+		s.missed = append(s.missed, n.ID)
+	}
 	if over := len(s.history) - MaxHistory; over > 0 {
 		for _, e := range s.history[:over] {
 			if e.timer != nil {
@@ -363,7 +500,10 @@ func (s *Service) remind(id int64) {
 	e.timer = nil
 	e.wire.SnoozedUntil = nil
 	e.wire.Reminded++
-	n, muted := e.notice, s.muted
+	n, muted := e.notice, s.muted || s.quietLocked(now)
+	if s.quietLocked(now) && !s.muted && !slices.Contains(s.missed, id) {
+		s.missed = append(s.missed, id)
+	}
 	if e.every > 0 {
 		n = escalate(n, e.wire.Reminded)
 	}
@@ -412,6 +552,10 @@ func clone(n *notify.Notification) *notify.Notification {
 	if n.RepeatUntil != nil {
 		u := *n.RepeatUntil
 		c.RepeatUntil = &u
+	}
+	if n.QuietUntil != nil {
+		u := *n.QuietUntil
+		c.QuietUntil = &u
 	}
 	return &c
 }

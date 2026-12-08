@@ -15,19 +15,23 @@ import (
 
 // Client is the "notify" service client.
 type Client struct {
-	SendEndpoint   goa.Endpoint
-	AckEndpoint    goa.Endpoint
-	SnoozeEndpoint goa.Endpoint
-	ListEndpoint   goa.Endpoint
+	SendEndpoint     goa.Endpoint
+	AckEndpoint      goa.Endpoint
+	SnoozeEndpoint   goa.Endpoint
+	SetQuietEndpoint goa.Endpoint
+	GetQuietEndpoint goa.Endpoint
+	ListEndpoint     goa.Endpoint
 }
 
 // NewClient initializes a "notify" service client given the endpoints.
-func NewClient(send, ack, snooze, list goa.Endpoint) *Client {
+func NewClient(send, ack, snooze, setQuiet, getQuiet, list goa.Endpoint) *Client {
 	return &Client{
-		SendEndpoint:   send,
-		AckEndpoint:    ack,
-		SnoozeEndpoint: snooze,
-		ListEndpoint:   list,
+		SendEndpoint:     send,
+		AckEndpoint:      ack,
+		SnoozeEndpoint:   snooze,
+		SetQuietEndpoint: setQuiet,
+		GetQuietEndpoint: getQuiet,
+		ListEndpoint:     list,
 	}
 }
 
@@ -69,6 +73,26 @@ func (c *Client) Snooze(ctx context.Context, p *SnoozePayload) (res *Notificatio
 		return
 	}
 	return ires.(*Notification), nil
+}
+
+// SetQuiet calls the "set_quiet" endpoint of the "notify" service.
+func (c *Client) SetQuiet(ctx context.Context, p *SetQuietPayload) (res *Quiet, err error) {
+	var ires any
+	ires, err = c.SetQuietEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*Quiet), nil
+}
+
+// GetQuiet calls the "get_quiet" endpoint of the "notify" service.
+func (c *Client) GetQuiet(ctx context.Context) (res *Quiet, err error) {
+	var ires any
+	ires, err = c.GetQuietEndpoint(ctx, nil)
+	if err != nil {
+		return
+	}
+	return ires.(*Quiet), nil
 }
 
 // List calls the "list" endpoint of the "notify" service.

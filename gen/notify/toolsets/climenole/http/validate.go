@@ -150,6 +150,9 @@ func ValidateNotifyResultTransport(body *NotifyResultTransport) (err error) {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.channels[*]", e, []any{"notification", "banner", "flash", "sound", "speech"}))
 		}
 	}
+	if body.QuietUntil != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.quiet_until", *body.QuietUntil, goa.FormatDateTime))
+	}
 	if body.Status != nil {
 		if !(*body.Status == "open" || *body.Status == "acknowledged") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *body.Status, []any{"open", "acknowledged"}))
@@ -205,6 +208,9 @@ func ValidateNotificationTransport(body *NotificationTransport) (err error) {
 		if !(e == "notification" || e == "banner" || e == "flash" || e == "sound" || e == "speech") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.channels[*]", e, []any{"notification", "banner", "flash", "sound", "speech"}))
 		}
+	}
+	if body.QuietUntil != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.quiet_until", *body.QuietUntil, goa.FormatDateTime))
 	}
 	if body.Status != nil {
 		if !(*body.Status == "open" || *body.Status == "acknowledged") {

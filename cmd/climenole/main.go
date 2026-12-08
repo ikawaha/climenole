@@ -7,6 +7,7 @@
 //	climenole hook             tell the event of a hook of Claude Code (stdin): send, or acknowledge
 //	climenole ack ID|-source S acknowledge notifications
 //	climenole snooze ID MIN    tell a notification again after minutes
+//	climenole quiet [DUR|off]  make the notifications quiet for a while, end it, or tell
 //	climenole mcp [-add]       print (or run) the command that registers climenole with Claude Code
 //	climenole config [-init]   check the config (~/.config/climenole/config.yaml) and print how each level is told
 package main
@@ -45,6 +46,7 @@ Usage:
   climenole hook [flags]                 tell the event of a hook of Claude Code, read from stdin
   climenole ack ID | -source SOURCE      acknowledge a notification, or all the open ones of a source
   climenole snooze ID MINUTES            tell a notification again after minutes
+  climenole quiet [DURATION | off]       make the notifications quiet for a while (90, 1h30m), end it (off), or tell whether they are
   climenole mcp [-add] [-scope SCOPE]    print (or run) the command that registers climenole with Claude Code
   climenole config [-init]               check the config and print how each level is told; -init writes an example
 
@@ -69,6 +71,8 @@ func main() {
 		err = cmdAck(args)
 	case "snooze":
 		err = cmdSnooze(args)
+	case "quiet":
+		err = cmdQuiet(args, os.Stdout)
 	case "mcp":
 		err = cmdMCP(args)
 	case "config":
@@ -418,4 +422,62 @@ func cmdConfig(args []string, out io.Writer) error {
 	}
 	fmt.Fprintf(out, "\nbanner: %d seconds\n", c.BannerSeconds())
 	return nil
+}
+
+// quietState is the state of quiet, as /api/quiet tells it.
+type quietState struct {
+	Muted      bool   `json:"muted"`
+	QuietUntil string `json:"quiet_until"`
+}
+
+// cmdQuiet makes the notifications quiet for a while (minutes, or a
+// duration such as 1h30m), ends it (off), or tells whether they are.
+func cmdQuiet(args []string, out io.Writer) error {
+	var st quietState
+	switch len(args) {
+	case 0:
+		res, err := (&http.Client{Timeout: 5 * time.Second}).Get("http://" + addr() + "/api/quiet")
+		if err != nil {
+			return fmt.Errorf("climenole does not answer at %s: %w", addr(), err)
+		}
+		defer res.Body.Close()
+		if err := json.NewDecoder(res.Body).Decode(&st); err != nil {
+			return err
+		}
+	case 1:
+		minutes, err := quietMinutes(args[0])
+		if err != nil {
+			return err
+		}
+		if err := postJSON("/api/quiet", map[string]int{"minutes": minutes}, 5*time.Second, &st); err != nil {
+			return err
+		}
+	default:
+		return errors.New("quiet: give a duration (90, 1h30m) or off")
+	}
+	switch {
+	case st.QuietUntil != "":
+		fmt.Fprintln(out, "quiet until", st.QuietUntil)
+	case st.Muted:
+		fmt.Fprintln(out, "muted (until unmuted in the menu)")
+	default:
+		fmt.Fprintln(out, "not quiet")
+	}
+	return nil
+}
+
+// quietMinutes is the minutes of a duration as quiet takes it: off, a
+// number of minutes, or a duration of Go such as 1h30m.
+func quietMinutes(s string) (int, error) {
+	if s == "off" {
+		return 0, nil
+	}
+	if n, err := strconv.Atoi(s); err == nil && n > 0 {
+		return n, nil
+	}
+	d, err := time.ParseDuration(s)
+	if err != nil || d < time.Minute {
+		return 0, fmt.Errorf("quiet: %q is not a duration of a minute or more (90, 1h30m) nor off", s)
+	}
+	return int(d.Round(time.Minute) / time.Minute), nil
 }

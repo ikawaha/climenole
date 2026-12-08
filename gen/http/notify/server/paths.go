@@ -24,6 +24,16 @@ func SnoozeNotifyPath(id int64) string {
 	return fmt.Sprintf("/api/notifications/%v/snooze", id)
 }
 
+// SetQuietNotifyPath returns the URL path to the notify service set_quiet HTTP endpoint.
+func SetQuietNotifyPath() string {
+	return "/api/quiet"
+}
+
+// GetQuietNotifyPath returns the URL path to the notify service get_quiet HTTP endpoint.
+func GetQuietNotifyPath() string {
+	return "/api/quiet"
+}
+
 // ListNotifyPath returns the URL path to the notify service list HTTP endpoint.
 func ListNotifyPath() string {
 	return "/api/notifications"

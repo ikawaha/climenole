@@ -74,6 +74,8 @@ A click on a banner acknowledges it; its buttons "In 5 min" and "In 15 min" snoo
 { "message": "Waiting for your approval of the production migration", "level": "attention", "repeat": { "every_minutes": 10, "for_minutes": 60 } }
 ```
 
+**Quiet for a while**: in a meeting, make the notifications quiet with "Quiet for a while" in the menu (30 minutes, 1 hour, 2 hours, until 9 in the morning) or `climenole quiet 1h`. Meanwhile, the notifications are kept in the history and nothing is told, repeats and snoozes neither; when it is over, the ones still open are summed up in one ("N notifications came while it was quiet"). It goes on after a restart of the app, with a `z` beside the balloon in the menu bar. Claude learns from `muted` and `quiet_until` in the result of notify that you were not told. "Mute" stops them until you unmute.
+
 Pass `channels` (`notification`, `banner`, `flash`, `sound`, `speech`) and `sound` to choose otherwise for one notification; change the defaults of the levels in the [configuration](#configuration). When the notification center does not allow climenole, notifications are shown as banners.
 
 ## Configuration
@@ -164,6 +166,7 @@ climenole hook                          # tell the event of a hook, read from st
 climenole send -repeat-every 10 -repeat-for 60 -level attention MESSAGE   # every 10 minutes until acknowledged
 climenole ack ID | -source S            # acknowledge a notification (-source: all the open ones of a session)
 climenole snooze ID MINUTES             # tell a notification again after minutes
+climenole quiet [1h30m | 90 | off]      # be quiet for a while, or stop (no argument: tell whether it is)
 climenole mcp [-add] [-scope user]      # the command that registers climenole with Claude Code
 climenole config [-init]                # check the config (-init writes an example)
 ```
