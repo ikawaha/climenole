@@ -151,6 +151,8 @@ type ListResultNotificationTransport struct {
 	App *string `json:"app,omitempty"`
 	// The git branch of the session it came from
 	Branch *string `json:"branch,omitempty"`
+	// Where the session runs in its terminal app, to go back to it on a click
+	Terminal *string `json:"terminal,omitempty"`
 	// How it was told; empty when the user muted the notifications or none of the
 	// channels worked
 	Channels []string `json:"channels"`
@@ -233,6 +235,9 @@ func ValidateListResultNotificationTransport(value *ListResultNotificationTransp
 		if utf8.RuneCountInString(*value.Branch) > 200 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.branch", *value.Branch, utf8.RuneCountInString(*value.Branch), 200, false))
 		}
+	}
+	if value.Terminal != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.terminal", *value.Terminal, "^(herdr:[A-Za-z0-9_-]{1,64}|tty:/dev/tty[A-Za-z0-9]{1,16})$"))
 	}
 	for _, e := range value.Channels {
 		if !(e == "notification" || e == "banner" || e == "flash" || e == "sound" || e == "speech") {
@@ -384,6 +389,11 @@ type SendPayloadTransport struct {
 	// works on, shown with source; when left out, the one the hooks told last for
 	// the same source
 	Branch *string `json:"branch,omitempty"`
+	// Leave it out: the hooks of Claude Code set it. Where the session runs in its
+	// terminal app, to go back to it when the user clicks the notification:
+	// herdr:<terminal> for Herdr, or tty:<device> for Terminal and iTerm2; when
+	// left out, the one the hooks told last for the same source
+	Terminal *string `json:"terminal,omitempty"`
 	// What you want the user to do, as a short imperative sentence the user can
 	// check off, in the language of the conversation, such as "Approve the
 	// migration plan" or "Choose the name of the package". Give it with level
@@ -450,6 +460,9 @@ func ValidateSendPayloadTransport(value *SendPayloadTransport) (err error) {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.branch", *value.Branch, utf8.RuneCountInString(*value.Branch), 200, false))
 		}
 	}
+	if value.Terminal != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.terminal", *value.Terminal, "^(herdr:[A-Za-z0-9_-]{1,64}|tty:/dev/tty[A-Za-z0-9]{1,16})$"))
+	}
 	if value.Todo != nil {
 		if utf8.RuneCountInString(*value.Todo) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.todo", *value.Todo, utf8.RuneCountInString(*value.Todo), 1, true))
@@ -490,6 +503,8 @@ type SendResultTransport struct {
 	App *string `json:"app,omitempty"`
 	// The git branch of the session it came from
 	Branch *string `json:"branch,omitempty"`
+	// Where the session runs in its terminal app, to go back to it on a click
+	Terminal *string `json:"terminal,omitempty"`
 	// How it was told; empty when the user muted the notifications or none of the
 	// channels worked
 	Channels []string `json:"channels"`
@@ -572,6 +587,9 @@ func ValidateSendResultTransport(value *SendResultTransport) (err error) {
 		if utf8.RuneCountInString(*value.Branch) > 200 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.branch", *value.Branch, utf8.RuneCountInString(*value.Branch), 200, false))
 		}
+	}
+	if value.Terminal != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.terminal", *value.Terminal, "^(herdr:[A-Za-z0-9_-]{1,64}|tty:/dev/tty[A-Za-z0-9]{1,16})$"))
 	}
 	for _, e := range value.Channels {
 		if !(e == "notification" || e == "banner" || e == "flash" || e == "sound" || e == "speech") {
@@ -719,13 +737,14 @@ func DecodeSendPayload(data []byte) (out *notify.SendPayload, err error) {
 	}
 	{
 		out = &notify.SendPayload{
-			Message: *body.Message,
-			Title:   body.Title,
-			Source:  body.Source,
-			Sound:   body.Sound,
-			App:     body.App,
-			Branch:  body.Branch,
-			Todo:    body.Todo,
+			Message:  *body.Message,
+			Title:    body.Title,
+			Source:   body.Source,
+			Sound:    body.Sound,
+			App:      body.App,
+			Branch:   body.Branch,
+			Terminal: body.Terminal,
+			Todo:     body.Todo,
 		}
 		if body.Level != nil {
 			out.Level = *body.Level
@@ -760,6 +779,7 @@ func EncodeSendResult(in *notify.Notification) ([]byte, error) {
 			Source:         in.Source,
 			App:            in.App,
 			Branch:         in.Branch,
+			Terminal:       in.Terminal,
 			Muted:          &in.Muted,
 			QuietUntil:     in.QuietUntil,
 			Status:         &in.Status,
@@ -803,6 +823,7 @@ func encodeNotificationToListResultNotificationTransport(v *notify.Notification)
 		Source:         v.Source,
 		App:            v.App,
 		Branch:         v.Branch,
+		Terminal:       v.Terminal,
 		Muted:          &v.Muted,
 		QuietUntil:     v.QuietUntil,
 		Status:         &v.Status,

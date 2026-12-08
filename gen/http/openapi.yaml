@@ -311,6 +311,11 @@ definitions:
                 enum:
                     - open
                     - acknowledged
+            terminal:
+                type: string
+                description: Where the session runs in its terminal app, to go back to it on a click
+                example: herdr:t1k
+                pattern: ^(herdr:[A-Za-z0-9_-]{1,64}|tty:/dev/tty[A-Za-z0-9]{1,16})$
             title:
                 type: string
                 description: Title
@@ -340,6 +345,7 @@ definitions:
             snoozed_until: "1993-03-15T19:43:21Z"
             source: climenole
             status: open
+            terminal: herdr:t1k
             title: Build finished
             todo: Approve the migration plan
         required:
@@ -379,6 +385,7 @@ definitions:
                       snoozed_until: "1981-05-22T18:37:22Z"
                       source: climenole
                       status: open
+                      terminal: herdr:t1k
                       title: Build finished
                       todo: Approve the migration plan
                     - acknowledged_at: "1977-03-07T16:36:56Z"
@@ -399,6 +406,7 @@ definitions:
                       snoozed_until: "1981-05-22T18:37:22Z"
                       source: climenole
                       status: open
+                      terminal: herdr:t1k
                       title: Build finished
                       todo: Approve the migration plan
         description: Notifications sent, the newest first
@@ -422,6 +430,7 @@ definitions:
                   snoozed_until: "1981-05-22T18:37:22Z"
                   source: climenole
                   status: open
+                  terminal: herdr:t1k
                   title: Build finished
                   todo: Approve the migration plan
                 - acknowledged_at: "1977-03-07T16:36:56Z"
@@ -442,6 +451,7 @@ definitions:
                   snoozed_until: "1981-05-22T18:37:22Z"
                   source: climenole
                   status: open
+                  terminal: herdr:t1k
                   title: Build finished
                   todo: Approve the migration plan
         required:
@@ -688,6 +698,11 @@ definitions:
                 description: 'What the notification is about, shown with the title: the name of the directory of the project (the last element of the working directory), so that the user knows which session it came from. When the user answers in that session, the hooks of Claude Code acknowledge the open notifications of the same source'
                 example: climenole
                 maxLength: 100
+            terminal:
+                type: string
+                description: 'Leave it out: the hooks of Claude Code set it. Where the session runs in its terminal app, to go back to it when the user clicks the notification: herdr:<terminal> for Herdr, or tty:<device> for Terminal and iTerm2; when left out, the one the hooks told last for the same source'
+                example: herdr:t1k
+                pattern: ^(herdr:[A-Za-z0-9_-]{1,64}|tty:/dev/tty[A-Za-z0-9]{1,16})$
             title:
                 type: string
                 description: Title; by default the one of the level (Done, Failed, Waiting for you, ...)
@@ -712,6 +727,7 @@ definitions:
                 for_minutes: 60
             sound: Purr
             source: climenole
+            terminal: herdr:t1k
             title: Tests finished
             todo: Approve the migration plan
         required:

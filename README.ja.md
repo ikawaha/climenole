@@ -194,7 +194,7 @@ Claude Code のイベントで確実に知らせたいときは、`~/.claude/set
 
 セッションは `source`（作業ディレクトリの名前）で見分けます。`UserPromptSubmit` と `PostToolUse` があれば、返事をしたのにバナーが残ったり、スヌーズした通知が鳴り直したりしません。権限の確認を許可しても `UserPromptSubmit` は動かないので、許可待ちの通知を消すには `PostToolUse` も要ります（ツールのたびに動くので、`climenole hook` が 1 回ずつ起動します）。
 
-フックはセッションの git のブランチも知らせます。バナー・通知・やることの窓に「climenole · feat/todo」のように source と並べて出し、source ごとに色を付けます。やることの窓は source ごとにまとめて並べます。またフックは、セッションが動いているアプリ（ターミナル。`__CFBundleIdentifier` から）も知らせます。climenole はそれを source ごとに覚えておき、バナーや通知センターの通知をクリックすると、そのアプリを前面に出します。Claude が道具で送った知らせも同じです。バナーの × は閉じるだけです。
+フックはセッションの git のブランチも知らせます。バナー・通知・やることの窓に「climenole · feat/todo」のように source と並べて出し、source ごとに色を付けます。やることの窓は source ごとにまとめて並べます。またフックは、セッションが動いているアプリ（ターミナル。`__CFBundleIdentifier` から）も知らせます。climenole はそれを source ごとに覚えておき、バナーや通知センターの通知をクリックすると、そのアプリを前面に出します。Claude が道具で送った知らせも同じです。Herdr・Terminal・iTerm2 では、そのセッションのターミナル（タブ）まで戻ります（フックが Herdr の `HC_TERMINAL_ID`、または Claude Code の端末デバイスを知らせます）。Terminal と iTerm2 は、初回に climenole からの操作を許可するか尋ねられます。バナーの × は閉じるだけです。
 
 `climenole hook` は、climenole が動いていなくても失敗せず（終了コード 0）、Claude を止めません。`-level`・`-message`・`-channel` で上書きできます。
 

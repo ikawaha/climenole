@@ -153,6 +153,7 @@ type sendPayload struct {
 	App      string   `json:"app,omitempty"`
 	Todo     string   `json:"todo,omitempty"`
 	Branch   string   `json:"branch,omitempty"`
+	Terminal string   `json:"terminal,omitempty"`
 }
 
 // repeat is the repeat of a notification.
@@ -172,6 +173,7 @@ func cmdSend(args []string) error {
 	fs.StringVar(&p.Sound, "sound", "", "a sound of the system (Glass, Ping, Basso, ...)")
 	fs.StringVar(&p.Todo, "todo", "", "what the user is asked to do, which heads the item in the list of things to do")
 	fs.StringVar(&p.Branch, "branch", "", "the git branch of the session, shown with -source")
+	fs.StringVar(&p.Terminal, "terminal", "", "where the session runs in its terminal app, to go back to on a click (herdr:<terminal>, tty:<device>)")
 	fs.StringVar(&p.App, "app", "", "the bundle identifier of the app brought to the front when the notification is clicked (com.apple.Terminal)")
 	every := fs.Int("repeat-every", 0, "tell it again every this many minutes until it is acknowledged (with -repeat-for)")
 	span := fs.Int("repeat-for", 0, "minutes after which it is no longer told again")
@@ -270,6 +272,7 @@ func cmdHook(args []string, stdin io.Reader) {
 	p.Channels = channels
 	p.App = terminalApp(os.Getenv)
 	p.Branch = gitBranch(in.Cwd)
+	p.Terminal = sessionTerminal(os.Getenv, ancestorTTY)
 	if err := post(p, 2*time.Second); err != nil {
 		fmt.Fprintln(os.Stderr, "climenole hook:", err)
 	}
@@ -288,6 +291,57 @@ func terminalApp(getenv func(string) string) string {
 		return ""
 	}
 	return id
+}
+
+// herdrTerminal and ttyDevice are the forms of what sessionTerminal tells,
+// as the API takes them.
+var (
+	herdrTerminal = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
+	ttyDevice     = regexp.MustCompile(`^/dev/tty[A-Za-z0-9]{1,16}$`)
+)
+
+// sessionTerminal is where the session of the hook runs in its terminal
+// app, to go back to it on a click: herdr:<terminal> in Herdr, which names
+// its terminals in HC_TERMINAL_ID, or else tty:<device>, the terminal
+// device of Claude Code, by which Terminal and iTerm2 find their tabs. ""
+// when neither is known.
+func sessionTerminal(getenv func(string) string, tty func() string) string {
+	if id := getenv("HC_TERMINAL_ID"); herdrTerminal.MatchString(id) {
+		return "herdr:" + id
+	}
+	if t := tty(); ttyDevice.MatchString(t) {
+		return "tty:" + t
+	}
+	return ""
+}
+
+// ancestorTTY is the terminal device of the nearest of the processes above
+// this one that has one: Claude Code, whose hooks run without. "" when none
+// has.
+func ancestorTTY() string {
+	pid := os.Getppid()
+	for range 8 {
+		if pid <= 1 {
+			break
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+		out, err := exec.CommandContext(ctx, "ps", "-o", "ppid=,tty=", "-p", strconv.Itoa(pid)).Output()
+		cancel()
+		if err != nil {
+			return ""
+		}
+		f := strings.Fields(string(out))
+		if len(f) != 2 {
+			return ""
+		}
+		if f[1] != "??" && f[1] != "?" {
+			return "/dev/" + f[1]
+		}
+		if pid, err = strconv.Atoi(f[0]); err != nil {
+			return ""
+		}
+	}
+	return ""
 }
 
 // gitBranch is the git branch checked out in dir, or "" when dir is not in

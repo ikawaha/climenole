@@ -250,6 +250,11 @@ var listNotificationsResultFields = []tools.FieldMetadata{
 		Description: "The git branch of the session it came from",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("notifications"), tools.DynamicField{}, tools.FixedField("terminal")},
+		JSONType:    "string",
+		Description: "Where the session runs in its terminal app, to go back to it on a click",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("notifications"), tools.DynamicField{}, tools.FixedField("channels")},
 		JSONType:    "array",
 		Description: "How it was told; empty when the user muted the notifications or none of the channels worked",
@@ -360,6 +365,11 @@ var notifyPayloadFields = []tools.FieldMetadata{
 		Description: "Leave it out: the hooks of Claude Code set it. The git branch the session works on, shown with source; when left out, the one the hooks told last for the same source",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("terminal")},
+		JSONType:    "string",
+		Description: "Leave it out: the hooks of Claude Code set it. Where the session runs in its terminal app, to go back to it when the user clicks the notification: herdr:<terminal> for Herdr, or tty:<device> for Terminal and iTerm2; when left out, the one the hooks told last for the same source",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("todo")},
 		JSONType:    "string",
 		Description: "What you want the user to do, as a short imperative sentence the user can check off, in the language of the conversation, such as \"Approve the migration plan\" or \"Choose the name of the package\". Give it with level attention and error: it heads the item in the user's list of things to do, and message below it tells what happened. Leave it out when nothing is asked of the user",
@@ -414,6 +424,11 @@ var notifyResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("branch")},
 		JSONType:    "string",
 		Description: "The git branch of the session it came from",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("terminal")},
+		JSONType:    "string",
+		Description: "Where the session runs in its terminal app, to go back to it on a click",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("channels")},
@@ -973,14 +988,15 @@ func MarshalNotifyPayload(v *NotifyPayload) ([]byte, error) {
 	_ = in
 	var out *toolhttp.NotifyPayloadTransport
 	out = &toolhttp.NotifyPayloadTransport{
-		Message: &in.Message,
-		Title:   in.Title,
-		Level:   &in.Level,
-		Source:  in.Source,
-		Sound:   in.Sound,
-		App:     in.App,
-		Branch:  in.Branch,
-		Todo:    in.Todo,
+		Message:  &in.Message,
+		Title:    in.Title,
+		Level:    &in.Level,
+		Source:   in.Source,
+		Sound:    in.Sound,
+		App:      in.App,
+		Branch:   in.Branch,
+		Terminal: in.Terminal,
+		Todo:     in.Todo,
 	}
 	if in.Channels != nil {
 		out.Channels = make([]string, len(in.Channels))
@@ -1015,13 +1031,14 @@ func UnmarshalNotifyPayload(data []byte) (*NotifyPayload, error) {
 	_ = in
 	var out *NotifyPayload
 	out = &NotifyPayload{
-		Message: *in.Message,
-		Title:   in.Title,
-		Source:  in.Source,
-		Sound:   in.Sound,
-		App:     in.App,
-		Branch:  in.Branch,
-		Todo:    in.Todo,
+		Message:  *in.Message,
+		Title:    in.Title,
+		Source:   in.Source,
+		Sound:    in.Sound,
+		App:      in.App,
+		Branch:   in.Branch,
+		Terminal: in.Terminal,
+		Todo:     in.Todo,
 	}
 	if in.Level != nil {
 		out.Level = *in.Level
@@ -1059,6 +1076,7 @@ func MarshalNotifyResult(v *NotifyResult) ([]byte, error) {
 		Source:         in.Source,
 		App:            in.App,
 		Branch:         in.Branch,
+		Terminal:       in.Terminal,
 		Muted:          &in.Muted,
 		QuietUntil:     in.QuietUntil,
 		Status:         &in.Status,
@@ -1104,6 +1122,7 @@ func UnmarshalNotifyResult(data []byte) (*NotifyResult, error) {
 		Source:         in.Source,
 		App:            in.App,
 		Branch:         in.Branch,
+		Terminal:       in.Terminal,
 		Muted:          *in.Muted,
 		QuietUntil:     in.QuietUntil,
 		Status:         *in.Status,
@@ -1377,6 +1396,13 @@ func validateNotifyPayloadJSONValue(path string, value any, description string) 
 			); err != nil {
 				return err
 			}
+		case "terminal":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Leave it out: the hooks of Claude Code set it. Where the session runs in its terminal app, to go back to it when the user clicks the notification: herdr:<terminal> for Herdr, or tty:<device> for Terminal and iTerm2; when left out, the one the hooks told last for the same source",
+			); err != nil {
+				return err
+			}
 		case "title":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -1401,6 +1427,7 @@ func validateNotifyPayloadJSONValue(path string, value any, description string) 
 				"repeat",
 				"sound",
 				"source",
+				"terminal",
 				"title",
 				"todo",
 			})
@@ -1637,6 +1664,13 @@ func validateNotifyResultJSONValue(path string, value any, description string) e
 			); err != nil {
 				return err
 			}
+		case "terminal":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Where the session runs in its terminal app, to go back to it on a click",
+			); err != nil {
+				return err
+			}
 		case "title":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -1668,6 +1702,7 @@ func validateNotifyResultJSONValue(path string, value any, description string) e
 				"snoozed_until",
 				"source",
 				"status",
+				"terminal",
 				"title",
 				"todo",
 			})
@@ -2025,6 +2060,7 @@ func decodeNotificationTransportToNotification(v *toolhttp.NotificationTransport
 		Source:         v.Source,
 		App:            v.App,
 		Branch:         v.Branch,
+		Terminal:       v.Terminal,
 		Muted:          *v.Muted,
 		QuietUntil:     v.QuietUntil,
 		Status:         *v.Status,
@@ -2051,6 +2087,7 @@ func encodeNotificationToNotificationTransport(v *Notification) *toolhttp.Notifi
 		Source:         v.Source,
 		App:            v.App,
 		Branch:         v.Branch,
+		Terminal:       v.Terminal,
 		Muted:          &v.Muted,
 		QuietUntil:     v.QuietUntil,
 		Status:         &v.Status,

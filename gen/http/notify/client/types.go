@@ -59,6 +59,11 @@ type SendRequestBody struct {
 	// works on, shown with source; when left out, the one the hooks told last for
 	// the same source
 	Branch *string `form:"branch,omitempty" json:"branch,omitempty" xml:"branch,omitempty"`
+	// Leave it out: the hooks of Claude Code set it. Where the session runs in its
+	// terminal app, to go back to it when the user clicks the notification:
+	// herdr:<terminal> for Herdr, or tty:<device> for Terminal and iTerm2; when
+	// left out, the one the hooks told last for the same source
+	Terminal *string `form:"terminal,omitempty" json:"terminal,omitempty" xml:"terminal,omitempty"`
 	// What you want the user to do, as a short imperative sentence the user can
 	// check off, in the language of the conversation, such as "Approve the
 	// migration plan" or "Choose the name of the package". Give it with level
@@ -121,6 +126,8 @@ type SendResponseBody struct {
 	App *string `form:"app,omitempty" json:"app,omitempty" xml:"app,omitempty"`
 	// The git branch of the session it came from
 	Branch *string `form:"branch,omitempty" json:"branch,omitempty" xml:"branch,omitempty"`
+	// Where the session runs in its terminal app, to go back to it on a click
+	Terminal *string `form:"terminal,omitempty" json:"terminal,omitempty" xml:"terminal,omitempty"`
 	// How it was told; empty when the user muted the notifications or none of the
 	// channels worked
 	Channels []string `form:"channels,omitempty" json:"channels,omitempty" xml:"channels,omitempty"`
@@ -182,6 +189,8 @@ type SnoozeResponseBody struct {
 	App *string `form:"app,omitempty" json:"app,omitempty" xml:"app,omitempty"`
 	// The git branch of the session it came from
 	Branch *string `form:"branch,omitempty" json:"branch,omitempty" xml:"branch,omitempty"`
+	// Where the session runs in its terminal app, to go back to it on a click
+	Terminal *string `form:"terminal,omitempty" json:"terminal,omitempty" xml:"terminal,omitempty"`
 	// How it was told; empty when the user muted the notifications or none of the
 	// channels worked
 	Channels []string `form:"channels,omitempty" json:"channels,omitempty" xml:"channels,omitempty"`
@@ -331,6 +340,8 @@ type NotificationResponseBody struct {
 	App *string `form:"app,omitempty" json:"app,omitempty" xml:"app,omitempty"`
 	// The git branch of the session it came from
 	Branch *string `form:"branch,omitempty" json:"branch,omitempty" xml:"branch,omitempty"`
+	// Where the session runs in its terminal app, to go back to it on a click
+	Terminal *string `form:"terminal,omitempty" json:"terminal,omitempty" xml:"terminal,omitempty"`
 	// How it was told; empty when the user muted the notifications or none of the
 	// channels worked
 	Channels []string `form:"channels,omitempty" json:"channels,omitempty" xml:"channels,omitempty"`
@@ -367,14 +378,15 @@ type RepeatRequestBody struct {
 // "send" endpoint of the "notify" service.
 func NewSendRequestBody(p *notify.SendPayload) *SendRequestBody {
 	body := &SendRequestBody{
-		Message: p.Message,
-		Title:   p.Title,
-		Level:   p.Level,
-		Source:  p.Source,
-		Sound:   p.Sound,
-		App:     p.App,
-		Branch:  p.Branch,
-		Todo:    p.Todo,
+		Message:  p.Message,
+		Title:    p.Title,
+		Level:    p.Level,
+		Source:   p.Source,
+		Sound:    p.Sound,
+		App:      p.App,
+		Branch:   p.Branch,
+		Terminal: p.Terminal,
+		Todo:     p.Todo,
 	}
 	{
 		var zero string
@@ -435,6 +447,7 @@ func NewSendNotificationOK(body *SendResponseBody) *notify.Notification {
 		Source:         body.Source,
 		App:            body.App,
 		Branch:         body.Branch,
+		Terminal:       body.Terminal,
 		Muted:          *body.Muted,
 		QuietUntil:     body.QuietUntil,
 		Status:         *body.Status,
@@ -518,6 +531,7 @@ func NewSnoozeNotificationOK(body *SnoozeResponseBody) *notify.Notification {
 		Source:         body.Source,
 		App:            body.App,
 		Branch:         body.Branch,
+		Terminal:       body.Terminal,
 		Muted:          *body.Muted,
 		QuietUntil:     body.QuietUntil,
 		Status:         *body.Status,
@@ -642,6 +656,9 @@ func ValidateSendResponseBody(body *SendResponseBody) (err error) {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.branch", *body.Branch, utf8.RuneCountInString(*body.Branch), 200, false))
 		}
 	}
+	if body.Terminal != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.terminal", *body.Terminal, "^(herdr:[A-Za-z0-9_-]{1,64}|tty:/dev/tty[A-Za-z0-9]{1,16})$"))
+	}
 	for _, e := range body.Channels {
 		if !(e == "notification" || e == "banner" || e == "flash" || e == "sound" || e == "speech") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.channels[*]", e, []any{"notification", "banner", "flash", "sound", "speech"}))
@@ -730,6 +747,9 @@ func ValidateSnoozeResponseBody(body *SnoozeResponseBody) (err error) {
 		if utf8.RuneCountInString(*body.Branch) > 200 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.branch", *body.Branch, utf8.RuneCountInString(*body.Branch), 200, false))
 		}
+	}
+	if body.Terminal != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.terminal", *body.Terminal, "^(herdr:[A-Za-z0-9_-]{1,64}|tty:/dev/tty[A-Za-z0-9]{1,16})$"))
 	}
 	for _, e := range body.Channels {
 		if !(e == "notification" || e == "banner" || e == "flash" || e == "sound" || e == "speech") {
@@ -947,6 +967,9 @@ func ValidateNotificationResponseBody(body *NotificationResponseBody) (err error
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.branch", *body.Branch, utf8.RuneCountInString(*body.Branch), 200, false))
 		}
 	}
+	if body.Terminal != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.terminal", *body.Terminal, "^(herdr:[A-Za-z0-9_-]{1,64}|tty:/dev/tty[A-Za-z0-9]{1,16})$"))
+	}
 	for _, e := range body.Channels {
 		if !(e == "notification" || e == "banner" || e == "flash" || e == "sound" || e == "speech") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.channels[*]", e, []any{"notification", "banner", "flash", "sound", "speech"}))
@@ -1028,6 +1051,9 @@ func validateNotificationResponseBody(body *NotificationResponseBody, path strin
 		if utf8.RuneCountInString(*body.Branch) > 200 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".branch", *body.Branch, utf8.RuneCountInString(*body.Branch), 200, false))
 		}
+	}
+	if body.Terminal != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".terminal", *body.Terminal, "^(herdr:[A-Za-z0-9_-]{1,64}|tty:/dev/tty[A-Za-z0-9]{1,16})$"))
 	}
 	for _, e := range body.Channels {
 		if !(e == "notification" || e == "banner" || e == "flash" || e == "sound" || e == "speech") {

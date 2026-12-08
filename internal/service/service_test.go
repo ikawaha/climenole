@@ -569,3 +569,22 @@ func TestBranch(t *testing.T) {
 		t.Errorf("restored %+v", got[0])
 	}
 }
+
+func TestOrigin(t *testing.T) {
+	ctx := context.Background()
+	s, _, _, _ := newTestService()
+	s.Send(ctx, &notify.SendPayload{Message: "done", Source: ptr("proj"), App: ptr("dev.herdr.app"), Terminal: ptr("herdr:t1k")})
+	n, _ := s.Send(ctx, &notify.SendPayload{Message: "waiting", Level: Attention, Source: ptr("proj")})
+	if app, term := s.Origin(n.ID); app != "dev.herdr.app" || term != "herdr:t1k" || n.Terminal == nil {
+		t.Errorf("origin %q %q, %+v", app, term, n)
+	}
+	// A session in another terminal of the same source: the latest wins.
+	s.Send(ctx, &notify.SendPayload{Message: "x", Source: ptr("proj"), Terminal: ptr("herdr:t2")})
+	last, _ := s.Send(ctx, &notify.SendPayload{Message: "y", Source: ptr("proj")})
+	if _, term := s.Origin(last.ID); term != "herdr:t2" {
+		t.Errorf("latest %q", term)
+	}
+	if app, term := s.Origin(999); app != "" || term != "" {
+		t.Errorf("no such: %q %q", app, term)
+	}
+}

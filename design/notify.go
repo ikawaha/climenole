@@ -37,6 +37,14 @@ var branchDSL = func() {
 	Example("feat/todo")
 }
 
+const terminalDesc = "Leave it out: the hooks of Claude Code set it. Where the session runs in its terminal app, to go back to it when the user clicks the notification: herdr:<terminal> for Herdr, or tty:<device> for Terminal and iTerm2; when left out, the one the hooks told last for the same source"
+
+// terminalDSL is the form of terminal.
+var terminalDSL = func() {
+	Pattern(`^(herdr:[A-Za-z0-9_-]{1,64}|tty:/dev/tty[A-Za-z0-9]{1,16})$`)
+	Example("herdr:t1k")
+}
+
 const appDesc = "Leave it out: the hooks of Claude Code set it. The bundle identifier of the app the session runs in (such as com.apple.Terminal), brought to the front when the user clicks the notification; when left out, the one the hooks told last for the same source"
 
 // appDSL is the form of a bundle identifier.
@@ -75,6 +83,7 @@ var NotificationType = Type("Notification", func() {
 	Attribute("source", String, sourceDesc, func() { Example("climenole") })
 	Attribute("app", String, "The bundle identifier of the app brought to the front when the user clicks the notification", appDSL)
 	Attribute("branch", String, "The git branch of the session it came from", branchDSL)
+	Attribute("terminal", String, "Where the session runs in its terminal app, to go back to it on a click", terminalDSL)
 	RequiredAttribute("channels", ArrayOf(String, channelDSL), "How it was told; empty when the user muted the notifications or none of the channels worked")
 	RequiredAttribute("muted", Boolean, "The user muted the notifications, or made them quiet for a while (quiet_until): it was kept in the history but not told")
 	Attribute("quiet_until", String, "Until when the user made the notifications quiet, when it was not told for that; the open ones are summed up when it is over", func() {
@@ -164,6 +173,7 @@ var _ = Service("notify", func() {
 			Attribute("repeat", Repeat, repeatDesc)
 			Attribute("app", String, appDesc, appDSL)
 			Attribute("branch", String, branchDesc, branchDSL)
+			Attribute("terminal", String, terminalDesc, terminalDSL)
 			Attribute("todo", String, todoDesc, todoDSL)
 		})
 		Result(NotificationType)

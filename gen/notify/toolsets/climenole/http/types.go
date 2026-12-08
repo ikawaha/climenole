@@ -88,6 +88,11 @@ type (
 		// works on, shown with source; when left out, the one the hooks told last for
 		// the same source
 		Branch *string `json:"branch,omitempty"`
+		// Leave it out: the hooks of Claude Code set it. Where the session runs in its
+		// terminal app, to go back to it when the user clicks the notification:
+		// herdr:<terminal> for Herdr, or tty:<device> for Terminal and iTerm2; when
+		// left out, the one the hooks told last for the same source
+		Terminal *string `json:"terminal,omitempty"`
 		// What you want the user to do, as a short imperative sentence the user can
 		// check off, in the language of the conversation, such as "Approve the
 		// migration plan" or "Choose the name of the package". Give it with level
@@ -128,6 +133,8 @@ type (
 		App *string `json:"app,omitempty"`
 		// The git branch of the session it came from
 		Branch *string `json:"branch,omitempty"`
+		// Where the session runs in its terminal app, to go back to it on a click
+		Terminal *string `json:"terminal,omitempty"`
 		// How it was told; empty when the user muted the notifications or none of the
 		// channels worked
 		Channels []string `json:"channels"`
@@ -183,6 +190,8 @@ type (
 		App *string `json:"app,omitempty"`
 		// The git branch of the session it came from
 		Branch *string `json:"branch,omitempty"`
+		// Where the session runs in its terminal app, to go back to it on a click
+		Terminal *string `json:"terminal,omitempty"`
 		// How it was told; empty when the user muted the notifications or none of the
 		// channels worked
 		Channels []string `json:"channels"`

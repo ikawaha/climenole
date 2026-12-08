@@ -240,9 +240,7 @@ func (a *app) onMessage(w application.Window, msg string, _ *application.OriginI
 	case strings.HasPrefix(msg, "climenole:todo:go:"):
 		var id int64
 		if _, err := fmt.Sscan(strings.TrimPrefix(msg, "climenole:todo:go:"), &id); err == nil {
-			if app := a.svc.App(id); app != "" {
-				go activate(app)
-			}
+			go goBack(a.svc.Origin(id))
 		}
 	case strings.HasPrefix(msg, "climenole:ack:"):
 		var id int64
@@ -258,13 +256,11 @@ func (a *app) onMessage(w application.Window, msg string, _ *application.OriginI
 	}
 }
 
-// open acknowledges the notification id, which the user clicked, and brings
-// the app it came from to the front, when it is known.
+// open acknowledges the notification id, which the user clicked, and goes
+// back to the app and the terminal it came from, when they are known.
 func (a *app) open(id int64) {
 	a.svc.Ack(context.Background(), &notify.AckPayload{ID: &id})
-	if app := a.svc.App(id); app != "" {
-		activate(app)
-	}
+	goBack(a.svc.Origin(id))
 }
 
 // activate brings the app of the bundle identifier to the front, by open.

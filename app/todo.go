@@ -57,7 +57,7 @@ func (t *todoStore) load() []*notify.Notification {
 	for _, s := range saved {
 		list = append(list, &notify.Notification{
 			ID: s.ID, At: s.At, Title: s.Title, Todo: s.Todo, Message: s.Message, Level: s.Level,
-			Source: s.Source, Branch: s.Branch, App: s.App, Status: s.Status, AcknowledgedAt: s.AcknowledgedAt, Channels: []string{},
+			Source: s.Source, Branch: s.Branch, Terminal: s.Terminal, App: s.App, Status: s.Status, AcknowledgedAt: s.AcknowledgedAt, Channels: []string{},
 		})
 	}
 	return list
@@ -75,6 +75,7 @@ type savedTodo struct {
 	Level          string  `json:"level"`
 	Source         *string `json:"source,omitempty"`
 	Branch         *string `json:"branch,omitempty"`
+	Terminal       *string `json:"terminal,omitempty"`
 	App            *string `json:"app,omitempty"`
 	Status         string  `json:"status"`
 	AcknowledgedAt *string `json:"acknowledged_at,omitempty"`
@@ -90,7 +91,7 @@ func (t *todoStore) save(todos []*notify.Notification, now time.Time) {
 	for _, n := range kept(todos, now) {
 		saved = append(saved, savedTodo{
 			ID: n.ID, At: n.At, Title: n.Title, Todo: n.Todo, Message: n.Message, Level: n.Level,
-			Source: n.Source, Branch: n.Branch, App: n.App, Status: n.Status, AcknowledgedAt: n.AcknowledgedAt,
+			Source: n.Source, Branch: n.Branch, Terminal: n.Terminal, App: n.App, Status: n.Status, AcknowledgedAt: n.AcknowledgedAt,
 		})
 	}
 	b, err := json.MarshalIndent(saved, "", "  ")

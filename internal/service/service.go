@@ -58,6 +58,9 @@ type Notice struct {
 	// Branch is the git branch of the session it came from; "" when not
 	// known.
 	Branch string
+	// Terminal is where the session runs in its terminal app (herdr:<id>
+	// or tty:<device>), to go back to it on a click; "" when not known.
+	Terminal string
 	// Todo is what Claude wants the user to do; "" when it did not say.
 	Todo string
 	// App is the bundle identifier of the app the notification came from,
@@ -143,7 +146,7 @@ type Service struct {
 }
 
 // session is what the hooks tell of the session of a source.
-type session struct{ app, branch string }
+type session struct{ app, branch, terminal string }
 
 // maxSessions is how many sources sessions keeps; it is emptied past that.
 const maxSessions = 100
@@ -414,6 +417,9 @@ func (s *Service) Send(ctx context.Context, p *notify.SendPayload) (*notify.Noti
 	if n.Branch != "" {
 		res.Branch = &n.Branch
 	}
+	if n.Terminal != "" {
+		res.Terminal = &n.Terminal
+	}
 
 	s.mu.Lock()
 	e := &entry{notice: n, wire: res}
@@ -508,6 +514,9 @@ func (s *Service) Restore(todos []*notify.Notification) {
 		if w.Branch != nil {
 			n.Branch = *w.Branch
 		}
+		if w.Terminal != nil {
+			n.Terminal = *w.Terminal
+		}
 		restored = append(restored, &entry{notice: n, wire: w})
 		s.nextID = max(s.nextID, w.ID+1)
 	}
@@ -529,12 +538,19 @@ func (s *Service) changed(n *notify.Notification) {
 // App is the app of the notification id, brought to the front when the
 // user clicks it; "" when not known, or for no such notification.
 func (s *Service) App(id int64) string {
+	app, _ := s.Origin(id)
+	return app
+}
+
+// Origin is the app and the terminal in it of the notification id, to go
+// back to when the user clicks it; "" for what is not known.
+func (s *Service) Origin(id int64) (app, terminal string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if e := s.find(id); e != nil {
-		return e.notice.App
+		return e.notice.App, e.notice.Terminal
 	}
-	return ""
+	return "", ""
 }
 
 // find is the entry of id; call it with s.mu held.
@@ -727,7 +743,7 @@ func (s *Service) noticeOf(p *notify.SendPayload) Notice {
 	if p.Source != nil {
 		n.Source = strings.TrimSpace(*p.Source)
 	}
-	n.App, n.Branch = s.sessionOf(n.Source, p.App, p.Branch)
+	n.App, n.Branch, n.Terminal = s.sessionOf(n.Source, p.App, p.Branch, p.Terminal)
 	if p.Todo != nil {
 		n.Todo = strings.TrimSpace(*p.Todo)
 	}
@@ -747,9 +763,10 @@ func (s *Service) noticeOf(p *notify.SendPayload) Notice {
 	return n
 }
 
-// sessionOf is the app and the branch of a notification of source: each
-// the one it tells, which is kept for the source, or else the one kept.
-func (s *Service) sessionOf(source string, app, branch *string) (string, string) {
+// sessionOf is the app, the branch and the terminal of a notification of
+// source: each the one it tells, which is kept for the source, or else the
+// one kept.
+func (s *Service) sessionOf(source string, app, branch, terminal *string) (string, string, string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	kept := s.sessions[source]
@@ -758,6 +775,9 @@ func (s *Service) sessionOf(source string, app, branch *string) (string, string)
 	}
 	if branch != nil && strings.TrimSpace(*branch) != "" {
 		kept.branch = strings.TrimSpace(*branch)
+	}
+	if terminal != nil && *terminal != "" {
+		kept.terminal = *terminal
 	}
 	if source != "" && kept != s.sessions[source] {
 		if _, ok := s.sessions[source]; !ok && len(s.sessions) >= maxSessions {
@@ -773,8 +793,11 @@ func (s *Service) sessionOf(source string, app, branch *string) (string, string)
 		if branch != nil {
 			kept.branch = strings.TrimSpace(*branch)
 		}
+		if terminal != nil {
+			kept.terminal = *terminal
+		}
 	}
-	return kept.app, kept.branch
+	return kept.app, kept.branch, kept.terminal
 }
 
 // List returns the notifications sent, the newest first.

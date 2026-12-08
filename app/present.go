@@ -106,6 +106,9 @@ func wireOf(n service.Notice) *notify.Notification {
 	if n.Branch != "" {
 		w.Branch = &n.Branch
 	}
+	if n.Terminal != "" {
+		w.Terminal = &n.Terminal
+	}
 	return w
 }
 

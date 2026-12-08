@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"os/exec"
+	"strings"
 	"testing"
 )
 
@@ -92,5 +93,35 @@ func TestGitBranch(t *testing.T) {
 	run("checkout", "-q", "--detach")
 	if got := gitBranch(dir); got != "" {
 		t.Errorf("detached: %q", got)
+	}
+}
+
+func TestSessionTerminal(t *testing.T) {
+	env := func(kv map[string]string) func(string) string { return func(k string) string { return kv[k] } }
+	tty := func(s string) func() string { return func() string { return s } }
+	tests := []struct {
+		name string
+		env  map[string]string
+		tty  string
+		want string
+	}{
+		{"herdr", map[string]string{"HC_TERMINAL_ID": "t1k"}, "/dev/ttys014", "herdr:t1k"},
+		{"tty", nil, "/dev/ttys014", "tty:/dev/ttys014"},
+		{"neither", nil, "", ""},
+		{"a bad id", map[string]string{"HC_TERMINAL_ID": "t1; rm -rf ~"}, "", ""},
+		{"a bad tty", nil, "/dev/pts/3", ""},
+	}
+	for _, tt := range tests {
+		if got := sessionTerminal(env(tt.env), tty(tt.tty)); got != tt.want {
+			t.Errorf("%s: %q, want %q", tt.name, got, tt.want)
+		}
+	}
+}
+
+func TestAncestorTTY(t *testing.T) {
+	// Run by go test, which may or may not have a terminal above it: only
+	// the form is checked.
+	if got := ancestorTTY(); got != "" && !ttyDevice.MatchString(got) && !strings.HasPrefix(got, "/dev/") {
+		t.Errorf("tty %q", got)
 	}
 }

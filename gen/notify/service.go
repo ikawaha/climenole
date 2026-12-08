@@ -106,6 +106,8 @@ type Notification struct {
 	App *string
 	// The git branch of the session it came from
 	Branch *string
+	// Where the session runs in its terminal app, to go back to it on a click
+	Terminal *string
 	// How it was told; empty when the user muted the notifications or none of the
 	// channels worked
 	Channels []string
@@ -196,6 +198,11 @@ type SendPayload struct {
 	// works on, shown with source; when left out, the one the hooks told last for
 	// the same source
 	Branch *string
+	// Leave it out: the hooks of Claude Code set it. Where the session runs in its
+	// terminal app, to go back to it when the user clicks the notification:
+	// herdr:<terminal> for Herdr, or tty:<device> for Terminal and iTerm2; when
+	// left out, the one the hooks told last for the same source
+	Terminal *string
 	// What you want the user to do, as a short imperative sentence the user can
 	// check off, in the language of the conversation, such as "Approve the
 	// migration plan" or "Choose the name of the package". Give it with level
@@ -281,6 +288,8 @@ type jsonNotificationTransport struct {
 	App *string `json:"app,omitempty"`
 	// The git branch of the session it came from
 	Branch *string `json:"branch,omitempty"`
+	// Where the session runs in its terminal app, to go back to it on a click
+	Terminal *string `json:"terminal,omitempty"`
 	// How it was told; empty when the user muted the notifications or none of the
 	// channels worked
 	Channels []string `json:"channels"`
@@ -363,6 +372,9 @@ func validatejsonNotificationTransport(value *jsonNotificationTransport) (err er
 		if utf8.RuneCountInString(*value.Branch) > 200 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.branch", *value.Branch, utf8.RuneCountInString(*value.Branch), 200, false))
 		}
+	}
+	if value.Terminal != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.terminal", *value.Terminal, "^(herdr:[A-Za-z0-9_-]{1,64}|tty:/dev/tty[A-Za-z0-9]{1,16})$"))
 	}
 	for _, e := range value.Channels {
 		if !(e == "notification" || e == "banner" || e == "flash" || e == "sound" || e == "speech") {
@@ -537,6 +549,9 @@ func validateNotificationOriginal(value *Notification) (err error) {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("value.branch", *value.Branch, utf8.RuneCountInString(*value.Branch), 200, false))
 		}
 	}
+	if value.Terminal != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("value.terminal", *value.Terminal, "^(herdr:[A-Za-z0-9_-]{1,64}|tty:/dev/tty[A-Za-z0-9]{1,16})$"))
+	}
 	for _, e := range value.Channels {
 		if !(e == "notification" || e == "banner" || e == "flash" || e == "sound" || e == "speech") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.channels[*]", e, []any{"notification", "banner", "flash", "sound", "speech"}))
@@ -619,6 +634,7 @@ func EncodeNotification(in *Notification) ([]byte, error) {
 			Source:         in.Source,
 			App:            in.App,
 			Branch:         in.Branch,
+			Terminal:       in.Terminal,
 			Muted:          &in.Muted,
 			QuietUntil:     in.QuietUntil,
 			Status:         &in.Status,
@@ -671,6 +687,7 @@ func ValidateNotificationValue(in *Notification) error {
 			Source:         in.Source,
 			App:            in.App,
 			Branch:         in.Branch,
+			Terminal:       in.Terminal,
 			Muted:          &in.Muted,
 			QuietUntil:     in.QuietUntil,
 			Status:         &in.Status,
@@ -728,6 +745,7 @@ func DecodeNotification(data []byte) (out *Notification, err error) {
 			Source:         body.Source,
 			App:            body.App,
 			Branch:         body.Branch,
+			Terminal:       body.Terminal,
 			Muted:          *body.Muted,
 			QuietUntil:     body.QuietUntil,
 			Status:         *body.Status,
@@ -1030,6 +1048,7 @@ func decodeNotificationTransportToNotification(v *jsonNotificationTransport) *No
 		Source:         v.Source,
 		App:            v.App,
 		Branch:         v.Branch,
+		Terminal:       v.Terminal,
 		Muted:          *v.Muted,
 		QuietUntil:     v.QuietUntil,
 		Status:         *v.Status,
@@ -1056,6 +1075,7 @@ func encodeNotificationToNotificationTransport(v *Notification) *jsonNotificatio
 		Source:         v.Source,
 		App:            v.App,
 		Branch:         v.Branch,
+		Terminal:       v.Terminal,
 		Muted:          &v.Muted,
 		QuietUntil:     v.QuietUntil,
 		Status:         &v.Status,
@@ -1200,6 +1220,13 @@ func validateNotificationJSONValue(path string, value any, description string) e
 			); err != nil {
 				return err
 			}
+		case "terminal":
+			if err := validateNotificationJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Where the session runs in its terminal app, to go back to it on a click",
+			); err != nil {
+				return err
+			}
 		case "title":
 			if err := validateNotificationJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -1231,6 +1258,7 @@ func validateNotificationJSONValue(path string, value any, description string) e
 				"snoozed_until",
 				"source",
 				"status",
+				"terminal",
 				"title",
 				"todo",
 			})
@@ -1688,6 +1716,11 @@ func checkNotificationNotificationValue(in *Notification, field string, active m
 		if in.Branch != nil {
 			if !utf8.ValidString(string(*in.Branch)) {
 				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "branch", false))
+			}
+		}
+		if in.Terminal != nil {
+			if !utf8.ValidString(string(*in.Terminal)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "terminal", false))
 			}
 		}
 		for index1, item1 := range in.Channels {
