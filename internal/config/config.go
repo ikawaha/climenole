@@ -1,8 +1,15 @@
-// Package config reads ~/.climenole/config.yaml, which the user writes by
+// Package config reads the config of climenole, which the user writes by
 // hand: how each level is told, and how long a banner stays. The app and
 // `climenole serve` read the same file, and take a change of it without a
-// restart (Watch). What the app changes itself, such as mute, is kept apart
-// in its settings.
+// restart (Watch).
+//
+// The files follow the XDG Base Directory Specification on macOS as on
+// Linux, as those of ebira:
+//
+//   - the config: $XDG_CONFIG_HOME/climenole/config.yaml (~/.config), or the
+//     file named by $CLIMENOLE_CONFIG.
+//   - the state the app keeps itself, such as mute: $XDG_STATE_HOME/climenole/state.json
+//     (~/.local/state), or the file named by $CLIMENOLE_SETTINGS.
 package config
 
 import (
@@ -56,17 +63,44 @@ type Banner struct {
 	Seconds int `yaml:"seconds"`
 }
 
-// Path is the path of config.yaml: CLIMENOLE_CONFIG, or
-// ~/.climenole/config.yaml.
+// Path is the path of the config: $CLIMENOLE_CONFIG, or
+// $XDG_CONFIG_HOME/climenole/config.yaml (~/.config/climenole/config.yaml).
 func Path() (string, error) {
 	if p := os.Getenv("CLIMENOLE_CONFIG"); p != "" {
 		return p, nil
+	}
+	d, err := base("XDG_CONFIG_HOME", ".config")
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(d, "climenole", "config.yaml"), nil
+}
+
+// StatePath is the path of the state the app keeps itself, such as mute:
+// $CLIMENOLE_SETTINGS, or $XDG_STATE_HOME/climenole/state.json
+// (~/.local/state/climenole/state.json).
+func StatePath() (string, error) {
+	if p := os.Getenv("CLIMENOLE_SETTINGS"); p != "" {
+		return p, nil
+	}
+	d, err := base("XDG_STATE_HOME", ".local/state")
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(d, "climenole", "state.json"), nil
+}
+
+// base is the directory of the variable env of XDG, or def under the home
+// directory when it is not set or not absolute, as the specification says.
+func base(env, def string) (string, error) {
+	if d := os.Getenv(env); filepath.IsAbs(d) {
+		return d, nil
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(home, ".climenole", "config.yaml"), nil
+	return filepath.Join(home, def), nil
 }
 
 // Load reads the file at path. A file that does not exist is an empty
@@ -198,7 +232,7 @@ func Watch(ctx context.Context, path string, interval time.Duration, apply func(
 }
 
 // Example is a config.yaml with every field, for the user to start from.
-const Example = `# ~/.climenole/config.yaml: how climenole tells each level.
+const Example = `# ~/.config/climenole/config.yaml: how climenole tells each level.
 # Every field is optional; what is left out is the default.
 # Changes are taken without a restart.
 

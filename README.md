@@ -70,7 +70,7 @@ Pass `channels` (`notification`, `banner`, `flash`, `sound`, `speech`) and `soun
 
 ## Configuration
 
-Change how each level is told in `~/.climenole/config.yaml` (or where `CLIMENOLE_CONFIG` says). What you leave out is the default. The app and `climenole serve` take a change without a restart.
+Change how each level is told in `~/.config/climenole/config.yaml` (`$XDG_CONFIG_HOME/climenole/config.yaml`, or where `CLIMENOLE_CONFIG` says). What you leave out is the default. The app and `climenole serve` take a change without a restart.
 
 ```yaml
 levels:
@@ -162,7 +162,7 @@ design/            Goa + goa-ai design (the notify service, MCP tools notify · 
 gen/               generated code (do not edit)
 internal/service   history, defaults of the levels, mute, deduplication
 internal/server    REST (/api/notifications) and MCP (/mcp)
-internal/config    ~/.climenole/config.yaml (how each level is told, banner seconds), watched for changes
+internal/config    where the config (~/.config/climenole/config.yaml) and the state (~/.local/state/climenole/state.json) are; the config, read and watched
 internal/present   osascript · afplay · say (without the app)
 cmd/climenole      CLI
 app/               Wails v3 menu bar app (banners, glow, notification center)

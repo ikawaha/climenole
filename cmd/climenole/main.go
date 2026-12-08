@@ -6,7 +6,7 @@
 //	climenole send MESSAGE     send a notification
 //	climenole hook             send the notification of a hook of Claude Code (stdin)
 //	climenole mcp [-add]       print (or run) the command that registers climenole with Claude Code
-//	climenole config [-init]   check ~/.climenole/config.yaml and print how each level is told
+//	climenole config [-init]   check the config (~/.config/climenole/config.yaml) and print how each level is told
 package main
 
 import (
@@ -44,7 +44,7 @@ Usage:
   climenole config [-init]               check the config and print how each level is told; -init writes an example
 
 The address is 127.0.0.1:7320, or CLIMENOLE_ADDR.
-The config is ~/.climenole/config.yaml, or CLIMENOLE_CONFIG.
+The config is $XDG_CONFIG_HOME/climenole/config.yaml (~/.config), or CLIMENOLE_CONFIG.
 `
 
 func main() {

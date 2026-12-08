@@ -71,7 +71,7 @@ flowchart LR
 
 ## 設定
 
-知らせ方は `~/.climenole/config.yaml` で変えられます（`CLIMENOLE_CONFIG` で別の場所も）。書かなかった項目は既定のままです。書き換えれば、アプリも `climenole serve` も再起動なしで反映します。
+知らせ方は `~/.config/climenole/config.yaml` で変えられます（`$XDG_CONFIG_HOME/climenole/config.yaml`。`CLIMENOLE_CONFIG` で別の場所も）。書かなかった項目は既定のままです。書き換えれば、アプリも `climenole serve` も再起動なしで反映します。
 
 ```yaml
 levels:
@@ -163,7 +163,7 @@ design/            Goa + goa-ai の設計（notify サービス、MCP の道具 
 gen/               生成コード（手で編集しない）
 internal/service   履歴、level ごとの既定、ミュート、重複の抑止
 internal/server    REST（/api/notifications）と MCP（/mcp）
-internal/config    ~/.climenole/config.yaml（level ごとの知らせ方、バナーの秒数）と変更の監視
+internal/config    設定（~/.config/climenole/config.yaml）と状態（~/.local/state/climenole/state.json）の場所、設定の読み込みと監視
 internal/present   osascript · afplay · say による提示（アプリなしのとき）
 cmd/climenole      CLI
 app/               Wails v3 のメニューバーアプリ（バナー、画面の光、通知センター）

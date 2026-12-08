@@ -5,10 +5,12 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+
+	"github.com/ikawaha/climenole/internal/config"
 )
 
-// settings are what the app keeps between its runs, in
-// ~/Library/Application Support/climenole/settings.json.
+// settings are what the app keeps between its runs, in its state file:
+// ~/.local/state/climenole/state.json (config.StatePath).
 type settings struct {
 	Muted bool `json:"muted"`
 
@@ -17,11 +19,12 @@ type settings struct {
 
 func loadSettings() *settings {
 	s := &settings{}
-	dir, err := os.UserConfigDir()
+	path, err := config.StatePath()
 	if err != nil {
+		log.Printf("settings: %v", err)
 		return s
 	}
-	s.path = filepath.Join(dir, "climenole", "settings.json")
+	s.path = path
 	if b, err := os.ReadFile(s.path); err == nil {
 		if err := json.Unmarshal(b, s); err != nil {
 			log.Printf("settings: %v", err)
