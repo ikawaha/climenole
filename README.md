@@ -17,6 +17,7 @@
   <img src="https://img.shields.io/badge/go-%E2%89%A51.27-00ADD8" alt="Go ≥ 1.27">
   <img src="https://img.shields.io/badge/platform-macOS%2013%2B-lightgrey?logo=apple" alt="macOS 13+">
   <img src="https://img.shields.io/badge/MCP-notify-3478f6" alt="MCP: notify">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-AGPL--3.0-blue.svg" alt="License: AGPL-3.0"></a>
   <a href="https://goa.design"><img src="assets/badges/built-with-goa.svg" alt="Built with Goa"></a>
   <a href="https://goa.design/docs/2-goa-ai/"><img src="assets/badges/built-with-goa-ai.svg" alt="Built with Goa-AI"></a>
 </p>
@@ -153,17 +154,11 @@ go test ./...
 
 The app is built with the `private_mac_apis` tag, so that the webviews of the banners and the glow draw no background (`app/build.sh` gives it). `CLIMENOLE_DEBUG=1` turns on the debug log of Wails.
 
-## The name
-
-<p align="center">
-  <img src="assets/illustrations/flapper.png" width="520" alt="Grandville's engraving: a master lost in thought has walked his face into a post, and his flapper behind him strikes his ear with the bladder on a stick; in the distance, a boy flapper follows a man gazing at the sky">
-</p>
-
-> This flapper is likewise employed diligently to attend his master in his walks, and upon occasion to give him a soft flap on his eyes; because he is always so wrapped up in cogitation, that he is in manifest danger of falling down every precipice, and bouncing his head against every post; and in the streets, of justling others, or being justled himself into the kennel.
-
-Grandville drew exactly that post.
-
 ## Credits
 
-- Illustration: J.-J. Grandville (1803–1847), *Voyages de Gulliver dans des contrées lointaines*, vol. 2, Furne et Cie, Paris, 1838, p. 17, cropped from the scan at the [Internet Archive](https://archive.org/details/voyagesdegullive02swif), with the paper and the show-through cleaned. Public domain
+- Logo: from an engraving by J.-J. Grandville (1803–1847), *Voyages de Gulliver dans des contrées lointaines*, vol. 2, Furne et Cie, Paris, 1838, p. 17, cropped from the scan at the [Internet Archive](https://archive.org/details/voyagesdegullive02swif), with the paper and the show-through cleaned. Public domain
 - Quotations: Jonathan Swift, *Gulliver's Travels* (1726), from [Project Gutenberg](https://www.gutenberg.org/ebooks/829)
+
+## License
+
+[AGPL-3.0-only](LICENSE) (not any later version)

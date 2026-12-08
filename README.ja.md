@@ -18,6 +18,7 @@
   <img src="https://img.shields.io/badge/go-%E2%89%A51.27-00ADD8" alt="Go ≥ 1.27">
   <img src="https://img.shields.io/badge/platform-macOS%2013%2B-lightgrey?logo=apple" alt="macOS 13+">
   <img src="https://img.shields.io/badge/MCP-notify-3478f6" alt="MCP: notify">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-AGPL--3.0-blue.svg" alt="License: AGPL-3.0"></a>
   <a href="https://goa.design"><img src="assets/badges/built-with-goa.svg" alt="Built with Goa"></a>
   <a href="https://goa.design/docs/2-goa-ai/"><img src="assets/badges/built-with-goa-ai.svg" alt="Built with Goa-AI"></a>
 </p>
@@ -154,15 +155,11 @@ go test ./...
 
 アプリは `private_mac_apis` タグでビルドします（バナーと光の WebView の背景を透明にするため。`app/build.sh` が付けます）。`CLIMENOLE_DEBUG=1` で Wails のデバッグログを出します。
 
-## 名前の由来
-
-<p align="center">
-  <img src="assets/illustrations/flapper.png" width="520" alt="グランヴィルの挿絵: 考えごとに夢中で柱に顔をぶつけた主人の耳元を、後ろの叩き役が袋のついた棒で叩いている。遠くでも、空を見上げる男を少年の叩き役が追っている">
-</p>
-
-ラピュータの人々は考えごとに夢中で、叩き役（flapper、ラピュータの言葉で *climenole*）が袋で口や耳を叩かなければ、話すことも聞くこともできません。スウィフトの原文によれば、叩き役は主人の散歩にもついて行き、主人が崖から落ちたり、柱という柱に頭をぶつけたりしないよう、ときどき目元を軽く叩きます。上の挿絵は、まさにその場面です。
-
 ## クレジット
 
-- 挿絵: J.-J. グランヴィル（1803–1847）画、*Voyages de Gulliver dans des contrées lointaines*, t. 2, Furne et Cie, Paris, 1838, p. 17。[Internet Archive](https://archive.org/details/voyagesdegullive02swif) の画像から切り出し、紙の色と裏写りを整えました。パブリックドメイン
+- ロゴ: J.-J. グランヴィル（1803–1847）画の挿絵から、*Voyages de Gulliver dans des contrées lointaines*, t. 2, Furne et Cie, Paris, 1838, p. 17。[Internet Archive](https://archive.org/details/voyagesdegullive02swif) の画像から切り出し、紙の色と裏写りを整えました。パブリックドメイン
 - 引用: スウィフト『ガリバー旅行記』原民喜 訳（[青空文庫](https://www.aozora.gr.jp/cards/000912/card4673.html)、底本：講談社文芸文庫）
+
+## ライセンス
+
+[AGPL-3.0-only](LICENSE)（それ以降の版は含みません）
