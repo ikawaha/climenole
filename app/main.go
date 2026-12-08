@@ -24,6 +24,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/services/notifications"
 
 	notify "github.com/ikawaha/climenole/gen/notify"
+	"github.com/ikawaha/climenole/internal/config"
 	"github.com/ikawaha/climenole/internal/server"
 	"github.com/ikawaha/climenole/internal/service"
 )
@@ -47,9 +48,10 @@ type app struct {
 	flash  *flashWindow
 	tray   *application.SystemTray
 
-	mu      sync.Mutex
-	notify  bool   // the notification center allows the notifications of the app
-	serving string // why the server does not serve, "" when it does
+	mu        sync.Mutex
+	notify    bool   // the notification center allows the notifications of the app
+	serving   string // why the server does not serve, "" when it does
+	configErr string // why the config was not applied, "" when it was
 }
 
 func main() {
@@ -60,6 +62,10 @@ func main() {
 	a := &app{notes: notifications.New(), set: loadSettings(), texts: textsFor(systemLang()), addr: addr}
 	a.svc = service.New(&presenter{a: a})
 	a.svc.SetMuted(a.set.Muted)
+	a.svc.SetSummary(func(n int) service.Notice {
+		return service.Notice{Title: "climenole", Message: fmt.Sprintf(a.texts.quietSummary, n),
+			Level: service.Info, Channels: []string{service.Banner, service.Sound}, Sound: "Glass"}
+	})
 
 	sub, err := fs.Sub(assets, "assets")
 	if err != nil {
@@ -77,21 +83,72 @@ func main() {
 		RawMessageHandler: a.onMessage,
 		LogLevel:          logLevel(),
 	})
-	a.banner = newBannerWindow(a.wails)
+	a.banner = newBannerWindow(a.wails, a.texts)
 	a.flash = newFlashWindow(a.wails)
 	a.tray = a.wails.SystemTray.New()
 	a.tray.SetTemplateIcon(trayIcon())
 	a.tray.SetTooltip("climenole")
 	a.updateMenu()
-	a.svc.Watch(func(*notify.Notification) { a.updateMenu() })
+	a.svc.Watch(func(n *notify.Notification) {
+		// A notification acknowledged or snoozed (by a hook, by Claude, by
+		// the CLI) takes its banner away; one told again shows it again,
+		// by the presenter.
+		if n.Status == service.Acknowledged || n.SnoozedUntil != nil {
+			a.banner.remove(n.ID)
+		}
+		a.updateMenu()
+	})
+	a.svc.WatchQuiet(func(q *notify.Quiet) {
+		var until time.Time
+		if q.QuietUntil != nil {
+			until, _ = time.Parse(time.RFC3339, *q.QuietUntil)
+		}
+		a.set.setQuiet(until)
+		a.updateMenu()
+	})
+	// A quiet that was going on when the app quit goes on.
+	if until := a.set.QuietUntil; until.After(time.Now()) {
+		a.svc.Quiet(until)
+	}
 
 	a.wails.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
 		go a.allowNotifications()
+		a.watchConfig()
 		go a.serve()
 	})
 	if err := a.wails.Run(); err != nil {
 		log.Fatal(err)
 	}
+}
+
+// watchConfig applies the config of the user, now and each time it changes.
+// A config that cannot be used is shown in the menu, and the one before
+// stays.
+func (a *app) watchConfig() {
+	path, err := config.Path()
+	if err != nil {
+		log.Printf("config: %v", err)
+		return
+	}
+	setErr := func(msg string) {
+		a.mu.Lock()
+		changed := a.configErr != msg
+		a.configErr = msg
+		a.mu.Unlock()
+		if changed {
+			a.updateMenu()
+		}
+	}
+	config.Watch(context.Background(), path, config.WatchInterval,
+		func(c *config.Config) {
+			a.svc.SetStyles(c.Styles(service.DefaultStyles()))
+			a.banner.seconds.Store(int64(c.BannerSeconds()))
+			setErr("")
+		},
+		func(err error) {
+			log.Printf("config not applied; the one before stays: %v", err)
+			setErr(err.Error())
+		})
 }
 
 // serve serves the MCP tools and the REST API until the app quits.
@@ -146,10 +203,22 @@ func (a *app) onMessage(w application.Window, msg string, _ *application.OriginI
 	if os.Getenv("CLIMENOLE_DEBUG") != "" {
 		log.Printf("message from %s: %s", w.Name(), msg)
 	}
-	if h, ok := strings.CutPrefix(msg, "climenole:size:"); ok {
+	switch {
+	case strings.HasPrefix(msg, "climenole:size:"):
 		var height int
-		fmt.Sscan(h, &height)
+		fmt.Sscan(strings.TrimPrefix(msg, "climenole:size:"), &height)
 		a.banner.resize(height)
+	case strings.HasPrefix(msg, "climenole:ack:"):
+		var id int64
+		if _, err := fmt.Sscan(strings.TrimPrefix(msg, "climenole:ack:"), &id); err == nil {
+			go a.svc.Ack(context.Background(), &notify.AckPayload{ID: &id})
+		}
+	case strings.HasPrefix(msg, "climenole:snooze:"):
+		var id int64
+		var minutes int
+		if _, err := fmt.Sscanf(strings.TrimPrefix(msg, "climenole:snooze:"), "%d:%d", &id, &minutes); err == nil {
+			go a.svc.Snooze(context.Background(), &notify.SnoozePayload{ID: id, Minutes: minutes})
+		}
 	}
 }
 
@@ -167,6 +236,17 @@ func (a *app) updateMenu() {
 	} else {
 		m.Add(fmt.Sprintf(tx.serving, a.addr)).SetEnabled(false)
 	}
+	a.mu.Lock()
+	configErr := a.configErr
+	a.mu.Unlock()
+	if configErr != "" {
+		// The first line only: the whole of it is in the log.
+		line, _, _ := strings.Cut(configErr, "\n")
+		if r := []rune(line); len(r) > 80 {
+			line = string(r[:79]) + "…"
+		}
+		m.Add("⚠ " + tx.configError + ": " + line).SetEnabled(false)
+	}
 	m.AddSeparator()
 
 	list, _ := a.svc.List(context.Background(), &notify.ListPayload{Limit: recentItems})
@@ -182,14 +262,28 @@ func (a *app) updateMenu() {
 	}
 	m.AddSeparator()
 
+	if until := a.svc.QuietUntil(); !until.IsZero() {
+		m.Add(fmt.Sprintf(tx.quietNow, until.Local().Format("15:04"))).SetEnabled(false)
+	}
 	mute := m.AddCheckbox(tx.mute, a.svc.Muted())
 	mute.OnClick(func(*application.Context) {
 		on := mute.Checked()
 		a.svc.SetMuted(on)
-		a.set.Muted = on
-		a.set.save()
+		a.set.setMuted(on)
 		a.updateTray()
 	})
+	quiet := m.AddSubmenu(tx.quiet)
+	for _, q := range []struct {
+		label string
+		d     time.Duration
+	}{{tx.minutes30, 30 * time.Minute}, {tx.hour1, time.Hour}, {tx.hours2, 2 * time.Hour}} {
+		quiet.Add(q.label).OnClick(func(*application.Context) { a.svc.Quiet(time.Now().Add(q.d)) })
+	}
+	quiet.Add(tx.quietMorning).OnClick(func(*application.Context) { a.svc.Quiet(nextMorning(time.Now())) })
+	if !a.svc.QuietUntil().IsZero() {
+		quiet.AddSeparator()
+		quiet.Add(tx.quietEnd).OnClick(func(*application.Context) { a.svc.Quiet(time.Time{}) })
+	}
 	test := m.AddSubmenu(tx.test)
 	for _, level := range []string{service.Info, service.Success, service.Warning, service.Error, service.Attention} {
 		level := level
@@ -228,6 +322,11 @@ func (a *app) updateTray() {
 		a.tray.SetTooltip("climenole: " + a.texts.muted)
 		return
 	}
+	if until := a.svc.QuietUntil(); !until.IsZero() {
+		a.tray.SetLabel("z")
+		a.tray.SetTooltip("climenole: " + fmt.Sprintf(a.texts.quietNow, until.Local().Format("15:04")))
+		return
+	}
 	a.tray.SetLabel("")
 	a.tray.SetTooltip("climenole")
 }
@@ -248,7 +347,25 @@ func menuLabel(n *notify.Notification) string {
 	if n.Muted {
 		text += " (muted)"
 	}
-	return at + "  " + text
+	mark := "●" // open
+	switch {
+	case n.Status == service.Acknowledged:
+		mark = "✓"
+	case n.SnoozedUntil != nil:
+		mark = "z"
+	case n.RepeatUntil != nil:
+		mark = "↻"
+	}
+	return mark + " " + at + "  " + text
+}
+
+// nextMorning is the next 9:00 after t, in its location.
+func nextMorning(t time.Time) time.Time {
+	m := time.Date(t.Year(), t.Month(), t.Day(), 9, 0, 0, 0, t.Location())
+	if !m.After(t) {
+		m = m.AddDate(0, 0, 1)
+	}
+	return m
 }
 
 // logLevel is debug with CLIMENOLE_DEBUG, for the log of Wails.

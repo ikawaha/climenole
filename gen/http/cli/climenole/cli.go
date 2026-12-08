@@ -23,13 +23,13 @@ import (
 //	command (subcommand1|subcommand2|...)
 func UsageCommands() []string {
 	return []string{
-		"notify (send|list)",
+		"notify (send|ack|snooze|set-quiet|get-quiet|list)",
 	}
 }
 
 // UsageExamples produces an example of a valid invocation of the CLI tool.
 func UsageExamples() string {
-	return os.Args[0] + " " + "notify send --body '{\n      \"channels\": [\n         \"banner\",\n         \"sound\"\n      ],\n      \"level\": \"error\",\n      \"message\": \"The tests passed. Ready to commit?\",\n      \"sound\": \"Purr\",\n      \"source\": \"climenole\",\n      \"title\": \"Tests finished\"\n   }'" + "\n" +
+	return os.Args[0] + " " + "notify send --body '{\n      \"channels\": [\n         \"banner\",\n         \"sound\"\n      ],\n      \"level\": \"error\",\n      \"message\": \"The tests passed. Ready to commit?\",\n      \"repeat\": {\n         \"every_minutes\": 10,\n         \"for_minutes\": 60\n      },\n      \"sound\": \"Purr\",\n      \"source\": \"climenole\",\n      \"title\": \"Tests finished\"\n   }'" + "\n" +
 		""
 }
 
@@ -67,13 +67,33 @@ func ParseEndpoint(
 		notifySendFlags    = flag.NewFlagSet("send", flag.ExitOnError)
 		notifySendBodyFlag = new(cliStringFlag)
 
+		notifyAckFlags    = flag.NewFlagSet("ack", flag.ExitOnError)
+		notifyAckBodyFlag = new(cliStringFlag)
+
+		notifySnoozeFlags    = flag.NewFlagSet("snooze", flag.ExitOnError)
+		notifySnoozeBodyFlag = new(cliStringFlag)
+		notifySnoozeIDFlag   = new(cliStringFlag)
+
+		notifySetQuietFlags    = flag.NewFlagSet("set-quiet", flag.ExitOnError)
+		notifySetQuietBodyFlag = new(cliStringFlag)
+
+		notifyGetQuietFlags = flag.NewFlagSet("get-quiet", flag.ExitOnError)
+
 		notifyListFlags     = flag.NewFlagSet("list", flag.ExitOnError)
 		notifyListLimitFlag = notifyListFlags.String("limit", "20", "")
 	)
 	notifySendFlags.Var(notifySendBodyFlag, "body", "")
+	notifyAckFlags.Var(notifyAckBodyFlag, "body", "")
+	notifySnoozeFlags.Var(notifySnoozeBodyFlag, "body", "")
+	notifySnoozeFlags.Var(notifySnoozeIDFlag, "id", "ID of the notification")
+	notifySetQuietFlags.Var(notifySetQuietBodyFlag, "body", "")
 
 	notifyFlags.Usage = notifyUsage
 	notifySendFlags.Usage = notifySendUsage
+	notifyAckFlags.Usage = notifyAckUsage
+	notifySnoozeFlags.Usage = notifySnoozeUsage
+	notifySetQuietFlags.Usage = notifySetQuietUsage
+	notifyGetQuietFlags.Usage = notifyGetQuietUsage
 	notifyListFlags.Usage = notifyListUsage
 
 	if err := flag.CommandLine.Parse(os.Args[1:]); err != nil {
@@ -113,6 +133,18 @@ func ParseEndpoint(
 			case "send":
 				epf = notifySendFlags
 
+			case "ack":
+				epf = notifyAckFlags
+
+			case "snooze":
+				epf = notifySnoozeFlags
+
+			case "set-quiet":
+				epf = notifySetQuietFlags
+
+			case "get-quiet":
+				epf = notifyGetQuietFlags
+
 			case "list":
 				epf = notifyListFlags
 
@@ -144,6 +176,17 @@ func ParseEndpoint(
 			case "send":
 				endpoint = c.Send()
 				data, err = notifyc.BuildSendPayload(notifySendBodyFlag.value)
+			case "ack":
+				endpoint = c.Ack()
+				data, err = notifyc.BuildAckPayload(notifyAckBodyFlag.value)
+			case "snooze":
+				endpoint = c.Snooze()
+				data, err = notifyc.BuildSnoozePayload(notifySnoozeBodyFlag.value, notifySnoozeIDFlag.value)
+			case "set-quiet":
+				endpoint = c.SetQuiet()
+				data, err = notifyc.BuildSetQuietPayload(notifySetQuietBodyFlag.value)
+			case "get-quiet":
+				endpoint = c.GetQuiet()
 			case "list":
 				endpoint = c.List()
 				data, err = notifyc.BuildListPayload(*notifyListLimitFlag)
@@ -163,6 +206,10 @@ func notifyUsage() {
 	fmt.Fprintf(os.Stderr, "Usage:\n    %s [globalflags] notify COMMAND [flags]\n\n", os.Args[0])
 	fmt.Fprintln(os.Stderr, "COMMAND:")
 	fmt.Fprintln(os.Stderr, `    send: Tell the user something: a notification, a banner, a flash, a sound or a voice, as the level and the settings of the user say.`)
+	fmt.Fprintln(os.Stderr, `    ack: Acknowledge notifications: the one of id, or all the open ones of source. An acknowledged notification is not told again, and its banner goes.`)
+	fmt.Fprintln(os.Stderr, `    snooze: Tell a notification again after minutes, as the user asked.`)
+	fmt.Fprintln(os.Stderr, `    set-quiet: Make the notifications quiet for minutes: they are kept but not told, the repeats and the snoozes too; when it is over, the ones still open are summed up in one. 0 ends it now.`)
+	fmt.Fprintln(os.Stderr, `    get-quiet: Tell whether the notifications are muted or quiet now.`)
 	fmt.Fprintln(os.Stderr, `    list: List the notifications sent, the newest first.`)
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Additional help:")
@@ -183,7 +230,79 @@ func notifySendUsage() {
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "notify send --body '{\n      \"channels\": [\n         \"banner\",\n         \"sound\"\n      ],\n      \"level\": \"error\",\n      \"message\": \"The tests passed. Ready to commit?\",\n      \"sound\": \"Purr\",\n      \"source\": \"climenole\",\n      \"title\": \"Tests finished\"\n   }'")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "notify send --body '{\n      \"channels\": [\n         \"banner\",\n         \"sound\"\n      ],\n      \"level\": \"error\",\n      \"message\": \"The tests passed. Ready to commit?\",\n      \"repeat\": {\n         \"every_minutes\": 10,\n         \"for_minutes\": 60\n      },\n      \"sound\": \"Purr\",\n      \"source\": \"climenole\",\n      \"title\": \"Tests finished\"\n   }'")
+}
+
+func notifyAckUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] notify ack", os.Args[0])
+	fmt.Fprint(os.Stderr, " -body JSON")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Acknowledge notifications: the one of id, or all the open ones of source. An acknowledged notification is not told again, and its banner goes.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -body JSON: `)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "notify ack --body '{\n      \"id\": 8041198868594122729,\n      \"source\": \"a6q\"\n   }'")
+}
+
+func notifySnoozeUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] notify snooze", os.Args[0])
+	fmt.Fprint(os.Stderr, " -body JSON")
+	fmt.Fprint(os.Stderr, " -id INT64")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Tell a notification again after minutes, as the user asked.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -body JSON: `)
+	fmt.Fprintln(os.Stderr, `    -id INT64: ID of the notification`)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "notify snooze --body '{\n      \"minutes\": 1002\n   }' --id 5488324254361169307")
+}
+
+func notifySetQuietUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] notify set-quiet", os.Args[0])
+	fmt.Fprint(os.Stderr, " -body JSON")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Make the notifications quiet for minutes: they are kept but not told, the repeats and the snoozes too; when it is over, the ones still open are summed up in one. 0 ends it now.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -body JSON: `)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "notify set-quiet --body '{\n      \"minutes\": 1809\n   }'")
+}
+
+func notifyGetQuietUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] notify get-quiet", os.Args[0])
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Tell whether the notifications are muted or quiet now.`)
+
+	// Flags list
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "notify get-quiet")
 }
 
 func notifyListUsage() {

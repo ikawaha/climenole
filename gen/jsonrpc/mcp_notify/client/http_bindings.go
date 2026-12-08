@@ -14,7 +14,8 @@ import mcpruntime "goa.design/goa-ai/runtime/mcp"
 func mcpHTTPBindings() mcpruntime.HTTPBindings {
 	return mcpruntime.HTTPBindings{
 		Tools: map[string]mcpruntime.ToolBinding{
-			"list_notifications": {ReadOnly: true},
+			"acknowledge_notification": {Idempotent: true},
+			"list_notifications":       {ReadOnly: true},
 		},
 	}
 }

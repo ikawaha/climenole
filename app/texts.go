@@ -10,21 +10,64 @@ import (
 type texts struct {
 	serving, notServing, noNotifications, clearBanners string
 	mute, muted, test, testMessage, copyMCP, atLogin   string
-	quit                                               string
+	quit, configError                                  string
+	snooze5, snooze15, ack                             string
+	quiet, quietMorning, quietEnd, quietNow            string
+	quietSummary, minutes30, hour1, hours2             string
 }
 
 func textsFor(lang string) texts {
 	if lang == "ja" {
 		return texts{
-			serving: "MCP: http://%s/mcp", notServing: "待ち受けできません", noNotifications: "通知はまだありません", clearBanners: "バナーをすべて閉じる",
-			mute: "通知を止める", muted: "通知を止めています", test: "試しに通知", testMessage: "climenole の通知の試しです",
-			copyMCP: "claude mcp add のコマンドをコピー", atLogin: "ログイン時に起動", quit: "climenole を終了",
+			serving:         "MCP: http://%s/mcp",
+			notServing:      "待ち受けできません",
+			noNotifications: "通知はまだありません",
+			clearBanners:    "バナーをすべて閉じる",
+			mute:            "ミュート（解除するまで）",
+			muted:           "ミュートしています",
+			test:            "試しに通知",
+			testMessage:     "climenole の通知の試しです",
+			copyMCP:         "claude mcp add のコマンドをコピー",
+			atLogin:         "ログイン時に起動",
+			quit:            "climenole を終了",
+			configError:     "設定を使えません（前の設定のまま）",
+			snooze5:         "5 分後",
+			snooze15:        "15 分後",
+			ack:             "確認した",
+			quiet:           "しばらく静かに",
+			quietMorning:    "朝 9 時まで",
+			quietEnd:        "静かにするのをやめる",
+			quietNow:        "%s まで静かにしています",
+			quietSummary:    "静かにしている間に %d 件の知らせがありました",
+			minutes30:       "30 分",
+			hour1:           "1 時間",
+			hours2:          "2 時間",
 		}
 	}
 	return texts{
-		serving: "MCP: http://%s/mcp", notServing: "Cannot listen", noNotifications: "No notifications yet", clearBanners: "Close all banners",
-		mute: "Mute", muted: "muted", test: "Send a test", testMessage: "A test of climenole",
-		copyMCP: "Copy the claude mcp add command", atLogin: "Start at login", quit: "Quit climenole",
+		serving:         "MCP: http://%s/mcp",
+		notServing:      "Cannot listen",
+		noNotifications: "No notifications yet",
+		clearBanners:    "Close all banners",
+		mute:            "Mute (until unmuted)",
+		muted:           "muted",
+		test:            "Send a test",
+		testMessage:     "A test of climenole",
+		copyMCP:         "Copy the claude mcp add command",
+		atLogin:         "Start at login",
+		quit:            "Quit climenole",
+		configError:     "Config not used (the one before stays)",
+		snooze5:         "In 5 min",
+		snooze15:        "In 15 min",
+		ack:             "Seen",
+		quiet:           "Quiet for a while",
+		quietMorning:    "Until 9 in the morning",
+		quietEnd:        "Stop being quiet",
+		quietNow:        "Quiet until %s",
+		quietSummary:    "%d notifications came while it was quiet",
+		minutes30:       "30 minutes",
+		hour1:           "1 hour",
+		hours2:          "2 hours",
 	}
 }
 

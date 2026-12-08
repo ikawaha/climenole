@@ -22,6 +22,10 @@
   .time { margin-left: auto; color: color-mix(in srgb, CanvasText 45%, transparent); font-size: 11px; font-variant-numeric: tabular-nums; }
   .msg { margin-top: 2px; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
   .close { position: absolute; top: 6px; right: 8px; color: color-mix(in srgb, CanvasText 45%, transparent); font-size: 14px; }
+  .actions { display: flex; gap: 6px; margin-top: 6px; }
+  .actions button { font: inherit; font-size: 11px; padding: 2px 8px; border-radius: 6px; cursor: default;
+    border: .5px solid color-mix(in srgb, CanvasText 25%, transparent); background: color-mix(in srgb, CanvasText 6%, transparent); color: CanvasText; }
+  .actions button:hover { background: color-mix(in srgb, CanvasText 14%, transparent); }
   .sticky .bar { animation: pulse 1.2s ease-in-out infinite; }
   .info { --c: #6b7f99; } .success { --c: #2e9e5b; } .warning { --c: #d99a00; } .error { --c: #d64541; } .attention { --c: #3478f6; }
   @keyframes in { from { opacity: 0; transform: translateX(24px); } }
@@ -46,20 +50,45 @@
   };
   const el = (tag, cls, text) => { const e = document.createElement(tag); e.className = cls; e.textContent = text ?? ""; return e; };
   window.climenole = {
-    // push shows n at the top: a sticky one stays until clicked, the others go after seconds.
+    // push shows n at the top, in place of a banner of the same id: a
+    // sticky one stays until clicked, the others go after seconds. A click
+    // acknowledges it; its buttons snooze it.
     push(n) {
+      stack.querySelector(`[data-id="${n.id}"]`)?.remove();
       const card = el("div", "card " + n.level + (n.sticky ? " sticky" : ""));
+      card.dataset.id = n.id;
       const body = el("div", "body"), head = el("div", "head");
       head.append(el("span", "title", n.title));
       if (n.source) head.append(el("span", "source", n.source));
       head.append(el("span", "time", n.time));
       body.append(head, el("div", "msg", n.message));
-      card.append(el("div", "bar"), body, el("span", "close", "×"));
-      card.addEventListener("click", () => remove(card));
+      const actions = el("div", "actions");
+      for (const s of n.snooze ?? []) {
+        const b = el("button", "", s.label);
+        b.addEventListener("click", e => {
+          e.stopPropagation();
+          post(`climenole:snooze:${n.id}:${s.minutes}`);
+          remove(card);
+        });
+        actions.append(b);
+      }
+      body.append(actions);
+      const close = el("span", "close", "×");
+      close.title = n.ackLabel;
+      card.append(el("div", "bar"), body, close);
+      card.addEventListener("click", () => {
+        if (n.id) post(`climenole:ack:${n.id}`);
+        remove(card);
+      });
       stack.prepend(card);
       while (stack.children.length > max) stack.lastElementChild.remove();
       if (!n.sticky) setTimeout(() => remove(card), n.seconds * 1000);
       report();
+    },
+    // remove takes the banner of id away, as when it was acknowledged elsewhere.
+    remove(id) {
+      const card = stack.querySelector(`[data-id="${id}"]`);
+      if (card) remove(card);
     },
     clear() { stack.replaceChildren(); report(); },
   };

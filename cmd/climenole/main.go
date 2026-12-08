@@ -4,8 +4,12 @@
 //
 //	climenole serve            serve without the app (notification center, sound, voice)
 //	climenole send MESSAGE     send a notification
-//	climenole hook             send the notification of a hook of Claude Code (stdin)
+//	climenole hook             tell the event of a hook of Claude Code (stdin): send, or acknowledge
+//	climenole ack ID|-source S acknowledge notifications
+//	climenole snooze ID MIN    tell a notification again after minutes
+//	climenole quiet [DUR|off]  make the notifications quiet for a while, end it, or tell
 //	climenole mcp [-add]       print (or run) the command that registers climenole with Claude Code
+//	climenole config [-init]   check the config (~/.config/climenole/config.yaml) and print how each level is told
 package main
 
 import (
@@ -22,10 +26,13 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
 
+	"github.com/ikawaha/climenole/internal/config"
 	"github.com/ikawaha/climenole/internal/present"
 	"github.com/ikawaha/climenole/internal/server"
 	"github.com/ikawaha/climenole/internal/service"
@@ -35,11 +42,16 @@ const usage = `climenole: the flapper of Claude
 
 Usage:
   climenole serve [-addr ADDR]           serve without the app: notification center, sound, voice
-  climenole send [flags] MESSAGE         send a notification
-  climenole hook [flags]                 send the notification of a hook of Claude Code, read from stdin
+  climenole send [flags] MESSAGE         send a notification (-repeat-every MIN -repeat-for MIN: until acknowledged)
+  climenole hook [flags]                 tell the event of a hook of Claude Code, read from stdin
+  climenole ack ID | -source SOURCE      acknowledge a notification, or all the open ones of a source
+  climenole snooze ID MINUTES            tell a notification again after minutes
+  climenole quiet [DURATION | off]       make the notifications quiet for a while (90, 1h30m), end it (off), or tell whether they are
   climenole mcp [-add] [-scope SCOPE]    print (or run) the command that registers climenole with Claude Code
+  climenole config [-init]               check the config and print how each level is told; -init writes an example
 
 The address is 127.0.0.1:7320, or CLIMENOLE_ADDR.
+The config is $XDG_CONFIG_HOME/climenole/config.yaml (~/.config), or CLIMENOLE_CONFIG.
 `
 
 func main() {
@@ -55,8 +67,16 @@ func main() {
 		err = cmdSend(args)
 	case "hook":
 		cmdHook(args, os.Stdin)
+	case "ack":
+		err = cmdAck(args)
+	case "snooze":
+		err = cmdSnooze(args)
+	case "quiet":
+		err = cmdQuiet(args, os.Stdout)
 	case "mcp":
 		err = cmdMCP(args)
+	case "config":
+		err = cmdConfig(args, os.Stdout)
 	case "help", "-h", "--help":
 		fmt.Print(usage)
 	default:
@@ -89,6 +109,16 @@ func cmdServe(args []string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	svc := service.New(&present.Headless{})
+	path, err := config.Path()
+	if err != nil {
+		return err
+	}
+	config.Watch(ctx, path, config.WatchInterval,
+		func(c *config.Config) {
+			svc.SetStyles(c.Styles(service.DefaultStyles()))
+			slog.Info("config applied", "path", path)
+		},
+		func(err error) { slog.Error("config not applied; the one before stays", "err", err) })
 	slog.Info("climenole serves", "mcp", "http://"+*a+"/mcp")
 	return server.Serve(ctx, l, server.New(svc, *a))
 }
@@ -114,6 +144,13 @@ type sendPayload struct {
 	Source   string   `json:"source,omitempty"`
 	Channels []string `json:"channels,omitempty"`
 	Sound    string   `json:"sound,omitempty"`
+	Repeat   *repeat  `json:"repeat,omitempty"`
+}
+
+// repeat is the repeat of a notification.
+type repeat struct {
+	EveryMinutes int `json:"every_minutes"`
+	ForMinutes   int `json:"for_minutes"`
 }
 
 func cmdSend(args []string) error {
@@ -125,8 +162,16 @@ func cmdSend(args []string) error {
 	fs.StringVar(&p.Source, "source", "", "what it is about, such as the name of the project")
 	fs.Var(&channels, "channel", "notification, banner, flash, sound or speech; may be repeated or comma separated")
 	fs.StringVar(&p.Sound, "sound", "", "a sound of the system (Glass, Ping, Basso, ...)")
+	every := fs.Int("repeat-every", 0, "tell it again every this many minutes until it is acknowledged (with -repeat-for)")
+	span := fs.Int("repeat-for", 0, "minutes after which it is no longer told again")
 	if err := fs.Parse(args); err != nil {
 		return err
+	}
+	if (*every == 0) != (*span == 0) {
+		return errors.New("send: give both -repeat-every and -repeat-for")
+	}
+	if *every > 0 {
+		p.Repeat = &repeat{EveryMinutes: *every, ForMinutes: *span}
 	}
 	p.Message = strings.Join(fs.Args(), " ")
 	if p.Message == "" {
@@ -138,19 +183,28 @@ func cmdSend(args []string) error {
 
 // post sends p to climenole.
 func post(p sendPayload, timeout time.Duration) error {
-	b, err := json.Marshal(p)
+	return postJSON("/api/notifications", p, timeout, nil)
+}
+
+// postJSON posts in as JSON to the path of climenole, and decodes the
+// response into out unless it is nil.
+func postJSON(path string, in any, timeout time.Duration, out any) error {
+	b, err := json.Marshal(in)
 	if err != nil {
 		return err
 	}
 	c := &http.Client{Timeout: timeout}
-	res, err := c.Post("http://"+addr()+"/api/notifications", "application/json", bytes.NewReader(b))
+	res, err := c.Post("http://"+addr()+path, "application/json", bytes.NewReader(b))
 	if err != nil {
 		return fmt.Errorf("climenole does not answer at %s (is the app or `climenole serve` running?): %w", addr(), err)
 	}
 	defer res.Body.Close()
-	body, _ := io.ReadAll(io.LimitReader(res.Body, 4096))
+	body, _ := io.ReadAll(io.LimitReader(res.Body, 1<<20))
 	if res.StatusCode/100 != 2 {
 		return fmt.Errorf("%s: %s", res.Status, strings.TrimSpace(string(body)))
+	}
+	if out != nil {
+		return json.Unmarshal(body, out)
 	}
 	return nil
 }
@@ -165,10 +219,13 @@ type hookInput struct {
 	StopHookActive   bool   `json:"stop_hook_active"`
 }
 
-// cmdHook sends the notification of a hook of Claude Code: Notification
-// (Claude asks for a permission or waits for input) as attention, Stop and
-// SubagentStop (Claude finished its answer) as success. It never fails, so
-// that the hook never stops Claude: it only tells on stderr what went wrong.
+// cmdHook tells climenole the event of a hook of Claude Code. Notification
+// (Claude asks for a permission or waits for input) is sent as attention,
+// Stop (Claude finished its answer) as success, SubagentStop as info.
+// UserPromptSubmit (the user answered) and PostToolUse (a tool ran, as after
+// the user gave a permission) acknowledge the open notifications of the
+// session, by its source. It never fails, so that the hook never stops
+// Claude: it only tells on stderr what went wrong.
 func cmdHook(args []string, stdin io.Reader) {
 	fs := flag.NewFlagSet("hook", flag.ContinueOnError)
 	level := fs.String("level", "", "level, instead of the one of the event")
@@ -182,7 +239,14 @@ func cmdHook(args []string, stdin io.Reader) {
 	if err := json.NewDecoder(io.LimitReader(stdin, 1<<20)).Decode(&in); err != nil && !errors.Is(err, io.EOF) {
 		fmt.Fprintln(os.Stderr, "climenole hook: read the input:", err)
 	}
-	p := hookPayload(in)
+	a := hookAction(in)
+	if a.ack != "" {
+		if err := postJSON("/api/notifications/ack", map[string]string{"source": a.ack}, 2*time.Second, nil); err != nil {
+			fmt.Fprintln(os.Stderr, "climenole hook:", err)
+		}
+		return
+	}
+	p := a.send
 	if p.Message == "" && *message == "" {
 		return
 	}
@@ -198,14 +262,27 @@ func cmdHook(args []string, stdin io.Reader) {
 	}
 }
 
-// hookPayload is the notification of a hook event; no message for an
-// event climenole does not tell of.
-func hookPayload(in hookInput) sendPayload {
-	p := sendPayload{Source: filepath.Base(in.Cwd)}
-	if in.Cwd == "" {
-		p.Source = ""
+// action is what a hook event does: send a notification, or acknowledge
+// the open notifications of a source; neither for an event climenole does
+// not tell of.
+type action struct {
+	send sendPayload
+	ack  string
+}
+
+// hookAction is the action of a hook event.
+func hookAction(in hookInput) action {
+	source := ""
+	if in.Cwd != "" {
+		source = filepath.Base(in.Cwd)
 	}
+	p := sendPayload{Source: source}
 	switch in.HookEventName {
+	case "UserPromptSubmit", "PostToolUse":
+		if source == "" {
+			return action{}
+		}
+		return action{ack: source}
 	case "Notification":
 		p.Level = service.Attention
 		p.Message = in.Message
@@ -214,7 +291,7 @@ func hookPayload(in hookInput) sendPayload {
 		}
 	case "Stop":
 		if in.StopHookActive {
-			return sendPayload{}
+			return action{}
 		}
 		p.Level, p.Message = service.Success, "Claude finished"
 	case "SubagentStop":
@@ -222,7 +299,61 @@ func hookPayload(in hookInput) sendPayload {
 	default:
 		p.Level, p.Message = service.Info, in.Message
 	}
-	return p
+	return action{send: p}
+}
+
+// cmdAck acknowledges a notification by its ID, or the open ones of a
+// source.
+func cmdAck(args []string) error {
+	fs := flag.NewFlagSet("ack", flag.ContinueOnError)
+	source := fs.String("source", "", "acknowledge all the open notifications of this source")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	body := map[string]any{}
+	switch {
+	case *source != "" && fs.NArg() == 0:
+		body["source"] = *source
+	case *source == "" && fs.NArg() == 1:
+		id, err := strconv.ParseInt(fs.Arg(0), 10, 64)
+		if err != nil {
+			return fmt.Errorf("ack: %q is not an ID", fs.Arg(0))
+		}
+		body["id"] = id
+	default:
+		return errors.New("ack: give an ID, or -source")
+	}
+	var res struct {
+		Acknowledged []int64 `json:"acknowledged"`
+	}
+	if err := postJSON("/api/notifications/ack", body, 5*time.Second, &res); err != nil {
+		return err
+	}
+	fmt.Printf("acknowledged %d\n", len(res.Acknowledged))
+	return nil
+}
+
+// cmdSnooze tells a notification again after minutes.
+func cmdSnooze(args []string) error {
+	if len(args) != 2 {
+		return errors.New("snooze: give an ID and minutes")
+	}
+	id, err := strconv.ParseInt(args[0], 10, 64)
+	if err != nil {
+		return fmt.Errorf("snooze: %q is not an ID", args[0])
+	}
+	min, err := strconv.Atoi(args[1])
+	if err != nil {
+		return fmt.Errorf("snooze: %q is not minutes", args[1])
+	}
+	var res struct {
+		SnoozedUntil string `json:"snoozed_until"`
+	}
+	if err := postJSON(fmt.Sprintf("/api/notifications/%d/snooze", id), map[string]int{"minutes": min}, 5*time.Second, &res); err != nil {
+		return err
+	}
+	fmt.Println("told again at", res.SnoozedUntil)
+	return nil
 }
 
 func cmdMCP(args []string) error {
@@ -241,4 +372,112 @@ func cmdMCP(args []string) error {
 	cmd := exec.Command("claude", claudeArgs...)
 	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
 	return cmd.Run()
+}
+
+// cmdConfig checks config.yaml and prints how each level is told with it;
+// with -init, it writes an example where there is no config yet.
+func cmdConfig(args []string, out io.Writer) error {
+	fs := flag.NewFlagSet("config", flag.ContinueOnError)
+	initialize := fs.Bool("init", false, "write an example config where there is none")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	path, err := config.Path()
+	if err != nil {
+		return err
+	}
+	if *initialize {
+		if _, err := os.Stat(path); err == nil {
+			return fmt.Errorf("%s exists already", path)
+		}
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			return err
+		}
+		if err := os.WriteFile(path, []byte(config.Example), 0o600); err != nil {
+			return err
+		}
+		fmt.Fprintln(out, "wrote", path)
+	}
+	c, err := config.Load(path)
+	if err != nil {
+		return fmt.Errorf("%s: %w", path, err)
+	}
+	state := "ok"
+	if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
+		state = "none: the defaults; climenole config -init writes an example"
+	}
+	fmt.Fprintf(out, "config: %s (%s)\n\n", path, state)
+	styles := c.Styles(service.DefaultStyles())
+	for _, level := range config.Levels {
+		st := styles[level]
+		channels := strings.Join(st.Channels, ", ")
+		if channels == "" {
+			channels = "(none)"
+		}
+		sound := st.Sound
+		if sound == "" || !slices.Contains(st.Channels, service.Sound) {
+			sound = "-"
+		}
+		fmt.Fprintf(out, "%-10s %-16s %-36s %s\n", level, st.Title, channels, sound)
+	}
+	fmt.Fprintf(out, "\nbanner: %d seconds\n", c.BannerSeconds())
+	return nil
+}
+
+// quietState is the state of quiet, as /api/quiet tells it.
+type quietState struct {
+	Muted      bool   `json:"muted"`
+	QuietUntil string `json:"quiet_until"`
+}
+
+// cmdQuiet makes the notifications quiet for a while (minutes, or a
+// duration such as 1h30m), ends it (off), or tells whether they are.
+func cmdQuiet(args []string, out io.Writer) error {
+	var st quietState
+	switch len(args) {
+	case 0:
+		res, err := (&http.Client{Timeout: 5 * time.Second}).Get("http://" + addr() + "/api/quiet")
+		if err != nil {
+			return fmt.Errorf("climenole does not answer at %s: %w", addr(), err)
+		}
+		defer res.Body.Close()
+		if err := json.NewDecoder(res.Body).Decode(&st); err != nil {
+			return err
+		}
+	case 1:
+		minutes, err := quietMinutes(args[0])
+		if err != nil {
+			return err
+		}
+		if err := postJSON("/api/quiet", map[string]int{"minutes": minutes}, 5*time.Second, &st); err != nil {
+			return err
+		}
+	default:
+		return errors.New("quiet: give a duration (90, 1h30m) or off")
+	}
+	switch {
+	case st.QuietUntil != "":
+		fmt.Fprintln(out, "quiet until", st.QuietUntil)
+	case st.Muted:
+		fmt.Fprintln(out, "muted (until unmuted in the menu)")
+	default:
+		fmt.Fprintln(out, "not quiet")
+	}
+	return nil
+}
+
+// quietMinutes is the minutes of a duration as quiet takes it: off, a
+// number of minutes, or a duration of Go such as 1h30m.
+func quietMinutes(s string) (int, error) {
+	if s == "off" {
+		return 0, nil
+	}
+	if n, err := strconv.Atoi(s); err == nil && n > 0 {
+		return n, nil
+	}
+	d, err := time.ParseDuration(s)
+	if err != nil || d < time.Minute {
+		return 0, fmt.Errorf("quiet: %q is not a duration of a minute or more (90, 1h30m) nor off", s)
+	}
+	return int(d.Round(time.Minute) / time.Minute), nil
 }

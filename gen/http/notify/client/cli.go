@@ -28,7 +28,7 @@ func BuildSendPayload(notifySendBody *string) (*notify.SendPayload, error) {
 		}
 		err = json.Unmarshal([]byte(*notifySendBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"channels\": [\n         \"banner\",\n         \"sound\"\n      ],\n      \"level\": \"error\",\n      \"message\": \"The tests passed. Ready to commit?\",\n      \"sound\": \"Purr\",\n      \"source\": \"climenole\",\n      \"title\": \"Tests finished\"\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"channels\": [\n         \"banner\",\n         \"sound\"\n      ],\n      \"level\": \"error\",\n      \"message\": \"The tests passed. Ready to commit?\",\n      \"repeat\": {\n         \"every_minutes\": 10,\n         \"for_minutes\": 60\n      },\n      \"sound\": \"Purr\",\n      \"source\": \"climenole\",\n      \"title\": \"Tests finished\"\n   }'")
 		}
 		if utf8.RuneCountInString(body.Message) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.message", body.Message, utf8.RuneCountInString(body.Message), 1, true))
@@ -59,6 +59,11 @@ func BuildSendPayload(notifySendBody *string) (*notify.SendPayload, error) {
 				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.sound", *body.Sound, []any{"Basso", "Blow", "Bottle", "Frog", "Funk", "Glass", "Hero", "Morse", "Ping", "Pop", "Purr", "Sosumi", "Submarine", "Tink"}))
 			}
 		}
+		if body.Repeat != nil {
+			if err2 := validateRepeatRequestBody(body.Repeat, "body.repeat"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -81,6 +86,102 @@ func BuildSendPayload(notifySendBody *string) (*notify.SendPayload, error) {
 		for i, val := range body.Channels {
 			v.Channels[i] = val
 		}
+	}
+	if body.Repeat != nil {
+		v.Repeat = marshalRepeatRequestBodyToNotifyRepeat(body.Repeat)
+	}
+
+	return v, nil
+}
+
+// BuildAckPayload builds the payload for the notify ack endpoint from CLI
+// flags.
+func BuildAckPayload(notifyAckBody *string) (*notify.AckPayload, error) {
+	var err error
+	var body AckRequestBody
+	{
+		if notifyAckBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*notifyAckBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"id\": 8041198868594122729,\n      \"source\": \"a6q\"\n   }'")
+		}
+	}
+	v := &notify.AckPayload{
+		ID:     body.ID,
+		Source: body.Source,
+	}
+
+	return v, nil
+}
+
+// BuildSnoozePayload builds the payload for the notify snooze endpoint from
+// CLI flags.
+func BuildSnoozePayload(notifySnoozeBody *string, notifySnoozeID *string) (*notify.SnoozePayload, error) {
+	var err error
+	var body SnoozeRequestBody
+	{
+		if notifySnoozeBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*notifySnoozeBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"minutes\": 1002\n   }'")
+		}
+		if body.Minutes < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.minutes", body.Minutes, 1, true))
+		}
+		if body.Minutes > 1440 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.minutes", body.Minutes, 1440, false))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var id int64
+	{
+		if notifySnoozeID == nil {
+			return nil, fmt.Errorf("missing required flag --id")
+		}
+		id, err = strconv.ParseInt(*notifySnoozeID, 10, 64)
+		if err != nil {
+			return nil, fmt.Errorf("invalid value for id, must be INT64")
+		}
+	}
+	v := &notify.SnoozePayload{
+		Minutes: body.Minutes,
+	}
+	v.ID = id
+
+	return v, nil
+}
+
+// BuildSetQuietPayload builds the payload for the notify set_quiet endpoint
+// from CLI flags.
+func BuildSetQuietPayload(notifySetQuietBody *string) (*notify.SetQuietPayload, error) {
+	var err error
+	var body SetQuietRequestBody
+	{
+		if notifySetQuietBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*notifySetQuietBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"minutes\": 1809\n   }'")
+		}
+		if body.Minutes < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.minutes", body.Minutes, 0, true))
+		}
+		if body.Minutes > 2880 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.minutes", body.Minutes, 2880, false))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &notify.SetQuietPayload{
+		Minutes: body.Minutes,
 	}
 
 	return v, nil

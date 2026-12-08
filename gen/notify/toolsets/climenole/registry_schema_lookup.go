@@ -17,10 +17,12 @@ import (
 func ToolSchema(name tools.Ident) (*genregistry.ToolSchema, bool) {
 	declarations := registryDeclarations{}
 	switch name {
-	case "climenole.list_notifications":
+	case "climenole.acknowledge_notification":
 		return declarations.schema1(), true
+	case "climenole.list_notifications":
+		return declarations.schema14(), true
 	case "climenole.notify":
-		return declarations.schema21(), true
+		return declarations.schema39(), true
 	default:
 		return nil, false
 	}

@@ -6,6 +6,7 @@ require (
 	github.com/google/uuid v1.6.0
 	github.com/ikawaha/goaaiplugins v0.1.0
 	go.opentelemetry.io/otel v1.47.0
+	go.yaml.in/yaml/v3 v3.0.6
 	goa.design/goa-ai v0.90.0
 	goa.design/goa/v3 v3.36.0
 )
@@ -81,7 +82,6 @@ require (
 	go.temporal.io/api v1.64.0 // indirect
 	go.temporal.io/sdk v1.50.0 // indirect
 	go.uber.org/atomic v1.12.0 // indirect
-	go.yaml.in/yaml/v3 v3.0.6 // indirect
 	goa.design/clue v1.3.0 // indirect
 	goa.design/pulse v1.10.3-0.20261006173751-4182b80d7cd4 // indirect
 	golang.org/x/crypto v0.59.0 // indirect

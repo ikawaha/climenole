@@ -17,8 +17,10 @@ const (
 	levelDesc    = "How much it asks of the user, which chooses how it is told when channels is left out: info (a notification), success (a notification and a sound), warning (a banner and a sound), error and attention (a banner, a sound and a flash of the screen). attention is for when Claude waits for the user: a question, a permission, a choice"
 	channelsDesc = "How to tell it, instead of the ones of the level: notification (the notification center of macOS), banner (a banner at the top right of the screen that stays until clicked for error and attention), flash (the edges of the screen glow for a moment), sound (a sound of the system), speech (the message read aloud). Leave it out to let the user's settings decide"
 	soundDesc    = "A sound of the system to play instead of the one of the level: Basso, Blow, Bottle, Frog, Funk, Glass, Hero, Morse, Ping, Pop, Purr, Sosumi, Submarine or Tink"
-	sourceDesc   = "What the notification is about, shown with the title: the name of the project or the repository, so that the user knows which session it came from"
+	sourceDesc   = "What the notification is about, shown with the title: the name of the directory of the project (the last element of the working directory), so that the user knows which session it came from. When the user answers in that session, the hooks of Claude Code acknowledge the open notifications of the same source"
 )
+
+const repeatDesc = "Only when you cannot go on without the decision of the user and it is urgent (such as a production operation that waits for an approval): tell it again every every_minutes until the user acknowledges it (or answers in the session), for for_minutes at most. The second time adds a flash of the screen, the third a voice. At most 3 notifications repeat at a time. Leave it out otherwise"
 
 var levelDSL = func() {
 	Enum("info", "success", "warning", "error", "attention")
@@ -45,7 +47,44 @@ var NotificationType = Type("Notification", func() {
 	RequiredAttribute("level", String, levelDesc, levelDSL)
 	Attribute("source", String, sourceDesc, func() { Example("climenole") })
 	RequiredAttribute("channels", ArrayOf(String, channelDSL), "How it was told; empty when the user muted the notifications or none of the channels worked")
-	RequiredAttribute("muted", Boolean, "The user muted the notifications: it was kept in the history but not told")
+	RequiredAttribute("muted", Boolean, "The user muted the notifications, or made them quiet for a while (quiet_until): it was kept in the history but not told")
+	Attribute("quiet_until", String, "Until when the user made the notifications quiet, when it was not told for that; the open ones are summed up when it is over", func() {
+		Format(FormatDateTime)
+	})
+	RequiredAttribute("status", String, "open until the user (or Claude, or a hook when the user answered in the session) acknowledges it", func() {
+		Enum("open", "acknowledged")
+	})
+	Attribute("snoozed_until", String, "When it is told again, after the user snoozed it; left out when it is not snoozed", func() {
+		Format(FormatDateTime)
+	})
+	RequiredAttribute("reminded", Int, "How many times it was told again, after a snooze or by repeat")
+	Attribute("repeat_until", String, "Until when it is told again, every every_minutes of repeat, while it is open; left out when it does not repeat, or no longer", func() {
+		Format(FormatDateTime)
+	})
+})
+
+// Quiet is whether the notifications are told now.
+var Quiet = Type("Quiet", func() {
+	Description("Whether the notifications are told now")
+	RequiredAttribute("muted", Boolean, "The user muted the notifications until unmuted")
+	Attribute("quiet_until", String, "Until when the notifications are quiet; left out when they are not", func() {
+		Format(FormatDateTime)
+	})
+})
+
+// Repeat is how a notification is told again until it is acknowledged.
+var Repeat = Type("Repeat", func() {
+	Description("Tell the notification again every every_minutes, until it is acknowledged or for_minutes are over")
+	RequiredAttribute("every_minutes", Int, "Minutes between the times it is told", func() {
+		Minimum(1)
+		Maximum(60)
+		Example(10)
+	})
+	RequiredAttribute("for_minutes", Int, "Minutes after which it is no longer told again; at least every_minutes", func() {
+		Minimum(1)
+		Maximum(120)
+		Example(60)
+	})
 })
 
 var NotificationList = Type("NotificationList", func() {
@@ -55,7 +94,9 @@ var NotificationList = Type("NotificationList", func() {
 
 const mcpInstructions = `climenole is the flapper of the user: it taps the user on the shoulder on this Mac, with a notification, a banner, a flash of the screen, a sound or a voice, so that the user can do other things while you work.
 Call notify when the user would want to come back to this session: a long task (a build, tests, a migration, a long investigation) is finished or failed, or you wait for the user (a question, a choice, a permission, a review). Use level attention when you wait for the user, error when a task failed, success when it is done, and info for the rest.
-Do not notify for each step, nor when the user is clearly watching the conversation and answers at once: one notification at the end of a task, or when you start to wait, is enough. Keep the message short (one sentence that tells what happened and what is wanted), and give source (the name of the project) so that the user knows which session it came from.`
+Do not notify for each step, nor when the user is clearly watching the conversation and answers at once: one notification at the end of a task, or when you start to wait, is enough. Keep the message short (one sentence that tells what happened and what is wanted), and give source (the name of the directory of the project) so that the user knows which session it came from.
+Use repeat only when you cannot go on without the decision of the user and it is urgent; never for a finished task.
+When you no longer wait for what a notification asked (the user answered in another way, or the task went on without it), acknowledge it with acknowledge_notification and its id, so that it is not told again. When the user answers in the session, the hooks of Claude Code acknowledge it.`
 
 var _ = Service("notify", func() {
 	Description("Notifications from Claude to the user of this Mac.")
@@ -87,16 +128,89 @@ var _ = Service("notify", func() {
 			})
 			Attribute("channels", ArrayOf(String, channelDSL), channelsDesc)
 			Attribute("sound", String, soundDesc, soundDSL)
+			Attribute("repeat", Repeat, repeatDesc)
 		})
 		Result(NotificationType)
+		Error("bad_request", ErrorResult, "repeat is not valid: for_minutes shorter than every_minutes, or too many notifications repeat already")
 		HTTP(func() {
 			POST("/api/notifications")
+			Response("bad_request", StatusBadRequest)
 		})
 		Tool("notify", "Tap the user on the shoulder: tell the user that a long task finished or failed, or that you wait for an answer, with a notification, a banner, a flash of the screen, a sound or a voice. Use it once at the end of a task or when you start to wait, not for each step", func() {
 			ReadOnlyHint(false)
 			DestructiveHint(false)
 			IdempotentHint(false)
 			OpenWorldHint(false)
+		})
+	})
+
+	Method("ack", func() {
+		Description("Acknowledge notifications: the one of id, or all the open ones of source. An acknowledged notification is not told again, and its banner goes.")
+		Payload(func() {
+			Attribute("id", Int64, "ID of the notification to acknowledge")
+			Attribute("source", String, "Acknowledge all the open notifications of this source", func() {
+				MinLength(1)
+				MaxLength(100)
+			})
+		})
+		Result(func() {
+			RequiredAttribute("acknowledged", ArrayOf(Int64), "IDs of the notifications acknowledged now; empty when there were none open")
+		})
+		Error("not_found", ErrorResult, "No notification has the id")
+		Error("bad_request", ErrorResult, "Neither id nor source is given, or both are")
+		HTTP(func() {
+			POST("/api/notifications/ack")
+			Response("not_found", StatusNotFound)
+			Response("bad_request", StatusBadRequest)
+		})
+		Tool("acknowledge_notification", "Acknowledge a notification you sent with notify (by its id) when you no longer wait for what it asked, such as when the user answered in another way or the task went on without it, so that it is not told again and its banner goes", func() {
+			ReadOnlyHint(false)
+			DestructiveHint(false)
+			IdempotentHint(true)
+			OpenWorldHint(false)
+		})
+	})
+
+	// snooze is for the user (the banners, the CLI), not a tool: Claude does
+	// not decide when the user is told again.
+	Method("snooze", func() {
+		Description("Tell a notification again after minutes, as the user asked.")
+		Payload(func() {
+			RequiredAttribute("id", Int64, "ID of the notification")
+			RequiredAttribute("minutes", Int, "Tell it again after this many minutes", func() {
+				Minimum(1)
+				Maximum(1440)
+			})
+		})
+		Result(NotificationType)
+		Error("not_found", ErrorResult, "No notification has the id")
+		HTTP(func() {
+			POST("/api/notifications/{id}/snooze")
+			Response("not_found", StatusNotFound)
+		})
+	})
+
+	// set_quiet and get_quiet are for the user (the menu, the CLI), not
+	// tools: Claude does not make the user deaf to it.
+	Method("set_quiet", func() {
+		Description("Make the notifications quiet for minutes: they are kept but not told, the repeats and the snoozes too; when it is over, the ones still open are summed up in one. 0 ends it now.")
+		Payload(func() {
+			RequiredAttribute("minutes", Int, "How long, in minutes; 0 to end it now", func() {
+				Minimum(0)
+				Maximum(2880)
+			})
+		})
+		Result(Quiet)
+		HTTP(func() {
+			POST("/api/quiet")
+		})
+	})
+
+	Method("get_quiet", func() {
+		Description("Tell whether the notifications are muted or quiet now.")
+		Result(Quiet)
+		HTTP(func() {
+			GET("/api/quiet")
 		})
 	})
 

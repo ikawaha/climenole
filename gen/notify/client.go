@@ -15,19 +15,30 @@ import (
 
 // Client is the "notify" service client.
 type Client struct {
-	SendEndpoint goa.Endpoint
-	ListEndpoint goa.Endpoint
+	SendEndpoint     goa.Endpoint
+	AckEndpoint      goa.Endpoint
+	SnoozeEndpoint   goa.Endpoint
+	SetQuietEndpoint goa.Endpoint
+	GetQuietEndpoint goa.Endpoint
+	ListEndpoint     goa.Endpoint
 }
 
 // NewClient initializes a "notify" service client given the endpoints.
-func NewClient(send, list goa.Endpoint) *Client {
+func NewClient(send, ack, snooze, setQuiet, getQuiet, list goa.Endpoint) *Client {
 	return &Client{
-		SendEndpoint: send,
-		ListEndpoint: list,
+		SendEndpoint:     send,
+		AckEndpoint:      ack,
+		SnoozeEndpoint:   snooze,
+		SetQuietEndpoint: setQuiet,
+		GetQuietEndpoint: getQuiet,
+		ListEndpoint:     list,
 	}
 }
 
 // Send calls the "send" endpoint of the "notify" service.
+// Send may return the following errors:
+//   - "bad_request" (type *goa.ServiceError): repeat is not valid: for_minutes shorter than every_minutes, or too many notifications repeat already
+//   - error: internal error
 func (c *Client) Send(ctx context.Context, p *SendPayload) (res *Notification, err error) {
 	var ires any
 	ires, err = c.SendEndpoint(ctx, p)
@@ -35,6 +46,53 @@ func (c *Client) Send(ctx context.Context, p *SendPayload) (res *Notification, e
 		return
 	}
 	return ires.(*Notification), nil
+}
+
+// Ack calls the "ack" endpoint of the "notify" service.
+// Ack may return the following errors:
+//   - "not_found" (type *goa.ServiceError): No notification has the id
+//   - "bad_request" (type *goa.ServiceError): Neither id nor source is given, or both are
+//   - error: internal error
+func (c *Client) Ack(ctx context.Context, p *AckPayload) (res *AckResult, err error) {
+	var ires any
+	ires, err = c.AckEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*AckResult), nil
+}
+
+// Snooze calls the "snooze" endpoint of the "notify" service.
+// Snooze may return the following errors:
+//   - "not_found" (type *goa.ServiceError): No notification has the id
+//   - error: internal error
+func (c *Client) Snooze(ctx context.Context, p *SnoozePayload) (res *Notification, err error) {
+	var ires any
+	ires, err = c.SnoozeEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*Notification), nil
+}
+
+// SetQuiet calls the "set_quiet" endpoint of the "notify" service.
+func (c *Client) SetQuiet(ctx context.Context, p *SetQuietPayload) (res *Quiet, err error) {
+	var ires any
+	ires, err = c.SetQuietEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*Quiet), nil
+}
+
+// GetQuiet calls the "get_quiet" endpoint of the "notify" service.
+func (c *Client) GetQuiet(ctx context.Context) (res *Quiet, err error) {
+	var ires any
+	ires, err = c.GetQuietEndpoint(ctx, nil)
+	if err != nil {
+		return
+	}
+	return ires.(*Quiet), nil
 }
 
 // List calls the "list" endpoint of the "notify" service.

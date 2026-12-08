@@ -67,7 +67,42 @@ flowchart LR
 | 🟥 `error` | 失敗した | 残るバナー · 音 · 画面の光 | Basso |
 | 🟦 `attention` | 返事や許可を待っている | 残るバナー · 音 · 画面の光 | Ping |
 
-`channels`（`notification` / `banner` / `flash` / `sound` / `speech`）と `sound` を渡せば、知らせ方を変えられます。通知センターが許可されていないときは、通知の代わりにバナーで知らせます。
+バナーをクリックすると確認済みになり、「5 分後」「15 分後」のボタンでスヌーズすると、その時間のあとにもう一度知らせます。確認済みになった通知（フックや Claude が済みにしたものも）のバナーは消えます。
+
+**確認されるまで知らせ直す**: ユーザーの判断がないと先に進めず、しかも急ぐとき（本番の操作の承認待ちなど）は、Claude が `repeat` を付けて送ります。確認済みになるか期間が過ぎるまで、間隔ごとに知らせ直します。2 回目からは画面の光、3 回目からは読み上げが加わります。間隔は 1〜60 分、期間は最長 120 分で、同時に繰り返せるのは 3 件までです。
+
+```json
+{ "message": "本番のマイグレーションの承認を待っています", "level": "attention", "repeat": { "every_minutes": 10, "for_minutes": 60 } }
+```
+
+**しばらく静かに**: 会議中などは、メニューの「しばらく静かに」（30 分・1 時間・2 時間・朝 9 時まで）か `climenole quiet 1h` で、通知を止められます。その間の通知は履歴に残り、繰り返しやスヌーズも知らせません。明けたときに、まだ確認されていないものを「静かにしている間に N 件の知らせがありました」とまとめて 1 回知らせます。アプリを再起動しても続き、メニューバーの風船の横に `z` が付きます。Claude には notify の結果の `muted` と `quiet_until` で、届かなかったことが分かります。解除するまで止める「ミュート」もあります。
+
+`channels`（`notification` / `banner` / `flash` / `sound` / `speech`）と `sound` を渡せば、その通知だけ知らせ方を変えられます。level ごとの既定は[設定](#設定)で変えられます。通知センターが許可されていないときは、通知の代わりにバナーで知らせます。
+
+## 設定
+
+知らせ方は `~/.config/climenole/config.yaml` で変えられます（`$XDG_CONFIG_HOME/climenole/config.yaml`。`CLIMENOLE_CONFIG` で別の場所も）。書かなかった項目は既定のままです。書き換えれば、アプリも `climenole serve` も再起動なしで反映します。
+
+```yaml
+levels:
+  success:
+    channels: [sound]                          # 終わったら音だけ
+  attention:
+    channels: [banner, sound, flash, speech]   # 待っているときは読み上げも
+    sound: Hero
+  info:
+    channels: []                               # info は履歴に残すだけ
+
+banner:
+  seconds: 15                                  # 残らないバナーの表示秒数（既定は 8）
+```
+
+```sh
+climenole config -init   # 例を書き出す
+climenole config         # 設定を確かめ、level ごとの知らせ方を表示する
+```
+
+誤りのある設定（知らない項目、存在しないチャンネルや音）は使わず、前の設定のまま動きます。アプリはメニューに、`climenole serve` はログに理由を出します。
 
 ## はじめかた
 
@@ -104,7 +139,9 @@ Claude Code のイベントで確実に知らせたいときは、`~/.claude/set
 {
   "hooks": {
     "Notification": [{ "hooks": [{ "type": "command", "command": "climenole hook" }] }],
-    "Stop": [{ "hooks": [{ "type": "command", "command": "climenole hook" }] }]
+    "Stop": [{ "hooks": [{ "type": "command", "command": "climenole hook" }] }],
+    "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "climenole hook" }] }],
+    "PostToolUse": [{ "hooks": [{ "type": "command", "command": "climenole hook" }] }]
   }
 }
 ```
@@ -114,6 +151,10 @@ Claude Code のイベントで確実に知らせたいときは、`~/.claude/set
 | `Notification`（許可や入力を待っている） | `attention` | Claude Code のメッセージ |
 | `Stop`（応答を終えた） | `success` | Claude finished |
 | `SubagentStop` | `info` | A subagent finished |
+| `UserPromptSubmit`（返事をした） | — | そのセッションの未確認の通知を確認済みにする |
+| `PostToolUse`（ツールが動いた。権限を許可したあとなど） | — | 同上 |
+
+セッションは `source`（作業ディレクトリの名前）で見分けます。`UserPromptSubmit` と `PostToolUse` があれば、返事をしたのにバナーが残ったり、スヌーズした通知が鳴り直したりしません。権限の確認を許可しても `UserPromptSubmit` は動かないので、許可待ちの通知を消すには `PostToolUse` も要ります（ツールのたびに動くので、`climenole hook` が 1 回ずつ起動します）。
 
 `climenole hook` は、climenole が動いていなくても失敗せず（終了コード 0）、Claude を止めません。`-level`・`-message`・`-channel` で上書きできます。
 
@@ -122,8 +163,13 @@ Claude Code のイベントで確実に知らせたいときは、`~/.claude/set
 ```sh
 climenole serve                         # アプリなしで待ち受ける（osascript · afplay · say）
 climenole send [-level L] [-title T] [-source S] [-channel C,...] [-sound NAME] MESSAGE
-climenole hook                          # フックの入力（stdin）から知らせる
+climenole hook                          # フックの入力（stdin）から知らせる・確認済みにする
+climenole send -repeat-every 10 -repeat-for 60 -level attention MESSAGE   # 確認されるまで 10 分ごとに
+climenole ack ID | -source S            # 通知を確認済みにする（-source でそのセッションの全部）
+climenole snooze ID MINUTES             # 通知を何分後かにもう一度知らせる
+climenole quiet [1h30m | 90 | off]      # しばらく静かにする・やめる（引数なしで今の状態）
 climenole mcp [-add] [-scope user]      # Claude Code への登録コマンド
+climenole config [-init]                # 設定を確かめる（-init で例を書き出す）
 ```
 
 待ち受けるアドレスは `CLIMENOLE_ADDR` で変えられます（ループバックのみ）。
@@ -137,6 +183,7 @@ design/            Goa + goa-ai の設計（notify サービス、MCP の道具 
 gen/               生成コード（手で編集しない）
 internal/service   履歴、level ごとの既定、ミュート、重複の抑止
 internal/server    REST（/api/notifications）と MCP（/mcp）
+internal/config    設定（~/.config/climenole/config.yaml）と状態（~/.local/state/climenole/state.json）の場所、設定の読み込みと監視
 internal/present   osascript · afplay · say による提示（アプリなしのとき）
 cmd/climenole      CLI
 app/               Wails v3 のメニューバーアプリ（バナー、画面の光、通知センター）

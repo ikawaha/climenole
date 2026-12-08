@@ -7,21 +7,20 @@ import (
 	"slices"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/services/notifications"
 
 	notify "github.com/ikawaha/climenole/gen/notify"
+	"github.com/ikawaha/climenole/internal/config"
 	"github.com/ikawaha/climenole/internal/present"
 	"github.com/ikawaha/climenole/internal/service"
 )
 
 // bannerWidth is the width of the banners, with their margin.
 const bannerWidth = 380
-
-// bannerSeconds is how long a banner that is not sticky stays.
-const bannerSeconds = 8
 
 // flashFor is how long the flash window stays: the animation of flash.html
 // and a little more.
@@ -105,26 +104,54 @@ func wireOf(n service.Notice) *notify.Notification {
 // screen. It is as tall as its banners, and hidden when there are none.
 type bannerWindow struct {
 	win *application.WebviewWindow
+	// seconds is how long a banner that is not sticky stays (banner.seconds
+	// of the config).
+	seconds atomic.Int64
+	// snooze are the buttons that snooze a banner, and ackLabel the tooltip
+	// of the one that acknowledges it, in the language of the app.
+	snooze   []snoozeButton
+	ackLabel string
 }
 
-func newBannerWindow(w *application.App) *bannerWindow {
-	return &bannerWindow{win: w.Window.NewWithOptions(overlayOptions("banner", "/banner.html", bannerWidth, 10, false))}
+// snoozeButton is a button of a banner that snoozes it.
+type snoozeButton struct {
+	Label   string `json:"label"`
+	Minutes int    `json:"minutes"`
+}
+
+func newBannerWindow(w *application.App, tx texts) *bannerWindow {
+	b := &bannerWindow{
+		win:      w.Window.NewWithOptions(overlayOptions("banner", "/banner.html", bannerWidth, 10, false)),
+		snooze:   []snoozeButton{{tx.snooze5, 5}, {tx.snooze15, 15}},
+		ackLabel: tx.ack,
+	}
+	b.seconds.Store(config.DefaultBannerSeconds)
+	return b
 }
 
 // bannerData is what banner.html shows of a notification.
 type bannerData struct {
-	Title   string `json:"title"`
-	Message string `json:"message"`
-	Level   string `json:"level"`
-	Source  string `json:"source,omitempty"`
-	Time    string `json:"time"`
-	Sticky  bool   `json:"sticky"`
-	Seconds int    `json:"seconds"`
+	ID       int64          `json:"id"`
+	Snooze   []snoozeButton `json:"snooze"`
+	AckLabel string         `json:"ackLabel"`
+	Title    string         `json:"title"`
+	Message  string         `json:"message"`
+	Level    string         `json:"level"`
+	Source   string         `json:"source,omitempty"`
+	Time     string         `json:"time"`
+	Sticky   bool           `json:"sticky"`
+	Seconds  int            `json:"seconds"`
 }
 
 // push shows a banner of n, which stays until clicked when sticky.
 func (b *bannerWindow) push(n *notify.Notification, sticky bool) {
-	d := bannerData{Title: n.Title, Message: n.Message, Level: n.Level, Time: n.At, Sticky: sticky, Seconds: bannerSeconds}
+	// A banner of no notification (ID 0, such as the summary after a quiet)
+	// has nothing to snooze nor acknowledge.
+	snooze := b.snooze
+	if n.ID == 0 {
+		snooze = nil
+	}
+	d := bannerData{ID: n.ID, Snooze: snooze, AckLabel: b.ackLabel, Title: n.Title, Message: n.Message, Level: n.Level, Time: n.At, Sticky: sticky, Seconds: int(b.seconds.Load())}
 	if t, err := time.Parse(time.RFC3339, n.At); err == nil {
 		d.Time = t.Local().Format("15:04")
 	}
@@ -141,6 +168,11 @@ func (b *bannerWindow) push(n *notify.Notification, sticky bool) {
 }
 
 func (b *bannerWindow) clear() { b.win.ExecJS("window.climenole.clear()") }
+
+// remove takes the banner of id away.
+func (b *bannerWindow) remove(id int64) {
+	b.win.ExecJS("window.climenole.remove(" + strconv.FormatInt(id, 10) + ")")
+}
 
 // resize makes the panel as tall as its banners, at the top right of the
 // work area of the primary screen, and hides it with none.

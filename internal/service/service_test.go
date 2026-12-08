@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"testing"
 	"time"
@@ -93,5 +94,339 @@ func TestHistoryLimit(t *testing.T) {
 	l, _ := s.List(context.Background(), &notify.ListPayload{Limit: 1000})
 	if len(l.Notifications) != MaxHistory || l.Notifications[0].ID != MaxHistory+10 {
 		t.Fatalf("history: %d, newest %d", len(l.Notifications), l.Notifications[0].ID)
+	}
+}
+
+func TestSetStyles(t *testing.T) {
+	r := &recorder{}
+	s := New(r)
+	st := DefaultStyles()[Success]
+	st.Channels = []string{Speech}
+	s.SetStyles(map[string]Style{Success: st})
+	s.Send(context.Background(), &notify.SendPayload{Message: "m", Level: Success})
+	s.Send(context.Background(), &notify.SendPayload{Message: "m2", Level: Info})
+	if got := r.got[0].Channels; !slices.Equal(got, []string{Speech}) {
+		t.Errorf("success: %v", got)
+	}
+	if got := r.got[1].Channels; !slices.Equal(got, []string{Notification}) {
+		t.Errorf("info changed: %v", got)
+	}
+}
+
+// fakeTimers are timers that fire when the test says.
+type fakeTimers struct {
+	timers []*fakeTimer
+}
+
+type fakeTimer struct {
+	d       time.Duration
+	f       func()
+	stopped bool
+}
+
+func (t *fakeTimer) Stop() bool { t.stopped = true; return true }
+
+func (ft *fakeTimers) after(d time.Duration, f func()) Timer {
+	t := &fakeTimer{d: d, f: f}
+	ft.timers = append(ft.timers, t)
+	return t
+}
+
+// fire runs the last timer, unless it was stopped.
+func (ft *fakeTimers) fire() {
+	t := ft.timers[len(ft.timers)-1]
+	if !t.stopped {
+		t.f()
+	}
+}
+
+func newTestService() (*Service, *recorder, *fakeTimers, *[]*notify.Notification) {
+	r := &recorder{}
+	s := New(r)
+	ft := &fakeTimers{}
+	s.after = ft.after
+	var seen []*notify.Notification
+	s.Watch(func(n *notify.Notification) { seen = append(seen, n) })
+	return s, r, ft, &seen
+}
+
+func TestSnoozeAndRemind(t *testing.T) {
+	ctx := context.Background()
+	s, r, ft, seen := newTestService()
+	n, _ := s.Send(ctx, &notify.SendPayload{Message: "m", Level: Attention, Source: ptr("proj")})
+	if n.Status != Open || n.Reminded != 0 || n.SnoozedUntil != nil {
+		t.Fatalf("sent: %+v", n)
+	}
+
+	sn, err := s.Snooze(ctx, &notify.SnoozePayload{ID: n.ID, Minutes: 5})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sn.SnoozedUntil == nil || ft.timers[0].d != 5*time.Minute {
+		t.Fatalf("snoozed: %+v, timer %v", sn, ft.timers[0].d)
+	}
+	ft.fire()
+	if len(r.got) != 2 || r.got[1].ID != n.ID {
+		t.Fatalf("not told again: %d presented", len(r.got))
+	}
+	l, _ := s.List(ctx, &notify.ListPayload{Limit: 1})
+	if got := l.Notifications[0]; got.Reminded != 1 || got.SnoozedUntil != nil || got.Status != Open {
+		t.Fatalf("after the reminder: %+v", got)
+	}
+	// send, snooze, remind
+	if len(*seen) != 3 {
+		t.Errorf("watchers told %d times, want 3", len(*seen))
+	}
+
+	if _, err := s.Snooze(ctx, &notify.SnoozePayload{ID: 99, Minutes: 5}); err == nil {
+		t.Error("snoozed a notification that does not exist")
+	}
+}
+
+func TestAck(t *testing.T) {
+	ctx := context.Background()
+	s, r, ft, seen := newTestService()
+	a, _ := s.Send(ctx, &notify.SendPayload{Message: "a", Level: Attention, Source: ptr("proj")})
+	b, _ := s.Send(ctx, &notify.SendPayload{Message: "b", Level: Success, Source: ptr("proj")})
+	c, _ := s.Send(ctx, &notify.SendPayload{Message: "c", Level: Success, Source: ptr("other")})
+
+	// A snoozed notification acknowledged is not told again.
+	s.Snooze(ctx, &notify.SnoozePayload{ID: a.ID, Minutes: 5})
+	res, err := s.Ack(ctx, &notify.AckPayload{Source: ptr("proj")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(res.Acknowledged, []int64{a.ID, b.ID}) {
+		t.Fatalf("acknowledged %v", res.Acknowledged)
+	}
+	ft.fire()
+	if len(r.got) != 3 {
+		t.Fatalf("an acknowledged notification was told again")
+	}
+	last := (*seen)[len(*seen)-1]
+	if last.ID != b.ID || last.Status != Acknowledged {
+		t.Errorf("watchers were told %+v", last)
+	}
+
+	// Again: nothing open of proj; by id: idempotent.
+	res, _ = s.Ack(ctx, &notify.AckPayload{Source: ptr("proj")})
+	if len(res.Acknowledged) != 0 {
+		t.Errorf("acknowledged twice: %v", res.Acknowledged)
+	}
+	res, _ = s.Ack(ctx, &notify.AckPayload{ID: &c.ID})
+	if !slices.Equal(res.Acknowledged, []int64{c.ID}) {
+		t.Errorf("by id: %v", res.Acknowledged)
+	}
+	res, _ = s.Ack(ctx, &notify.AckPayload{ID: &c.ID})
+	if len(res.Acknowledged) != 0 {
+		t.Errorf("by id twice: %v", res.Acknowledged)
+	}
+
+	// Errors.
+	if _, err := s.Ack(ctx, &notify.AckPayload{}); err == nil {
+		t.Error("neither id nor source")
+	}
+	if _, err := s.Ack(ctx, &notify.AckPayload{ID: &c.ID, Source: ptr("x")}); err == nil {
+		t.Error("both id and source")
+	}
+	missing := int64(99)
+	if _, err := s.Ack(ctx, &notify.AckPayload{ID: &missing}); err == nil {
+		t.Error("an id that does not exist")
+	}
+
+	// A snooze opens an acknowledged notification again.
+	sn, _ := s.Snooze(ctx, &notify.SnoozePayload{ID: c.ID, Minutes: 1})
+	if sn.Status != Open {
+		t.Errorf("snoozed after ack: %+v", sn)
+	}
+}
+
+func TestRemindWhileMuted(t *testing.T) {
+	ctx := context.Background()
+	s, r, ft, _ := newTestService()
+	n, _ := s.Send(ctx, &notify.SendPayload{Message: "m", Level: Attention})
+	s.Snooze(ctx, &notify.SnoozePayload{ID: n.ID, Minutes: 5})
+	s.SetMuted(true)
+	ft.fire()
+	if len(r.got) != 1 {
+		t.Errorf("told while muted")
+	}
+}
+
+func TestRepeat(t *testing.T) {
+	ctx := context.Background()
+	s, r, ft, _ := newTestService()
+	now := time.Date(2026, 12, 8, 15, 0, 0, 0, time.UTC)
+	s.now = func() time.Time { return now }
+	// tick fires the last timer after its duration.
+	tick := func() {
+		t.Helper()
+		last := ft.timers[len(ft.timers)-1]
+		now = now.Add(last.d)
+		ft.fire()
+	}
+
+	n, err := s.Send(ctx, &notify.SendPayload{Message: "approve", Level: Warning, Source: ptr("proj"),
+		Repeat: &notify.Repeat{EveryMinutes: 10, ForMinutes: 30}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n.RepeatUntil == nil || *n.RepeatUntil != "2026-12-08T15:30:00Z" || ft.timers[0].d != 10*time.Minute {
+		t.Fatalf("sent: %+v", n)
+	}
+	if !slices.Equal(r.got[0].Channels, []string{Banner, Sound}) {
+		t.Fatalf("first time: %v", r.got[0].Channels)
+	}
+
+	tick() // 15:10
+	if !slices.Equal(r.got[1].Channels, []string{Banner, Sound, Flash}) {
+		t.Errorf("second time: %v", r.got[1].Channels)
+	}
+	tick() // 15:20
+	if !slices.Equal(r.got[2].Channels, []string{Banner, Sound, Flash, Speech}) {
+		t.Errorf("third time: %v", r.got[2].Channels)
+	}
+	tick() // 15:30: the last one, at until
+	if len(r.got) != 4 {
+		t.Fatalf("told %d times, want 4", len(r.got))
+	}
+	l, _ := s.List(ctx, &notify.ListPayload{Limit: 1})
+	if got := l.Notifications[0]; got.RepeatUntil != nil || got.Reminded != 3 || got.Status != Open {
+		t.Errorf("after the repeat: %+v", got)
+	}
+	timers := len(ft.timers)
+	tick() // the last timer again: nothing is set after until
+	if len(ft.timers) != timers || len(r.got) != 4 {
+		t.Errorf("told after until")
+	}
+}
+
+func TestRepeatStopsOnAck(t *testing.T) {
+	ctx := context.Background()
+	s, r, ft, _ := newTestService()
+	n, _ := s.Send(ctx, &notify.SendPayload{Message: "m", Level: Attention, Source: ptr("proj"),
+		Repeat: &notify.Repeat{EveryMinutes: 1, ForMinutes: 60}})
+	s.Ack(ctx, &notify.AckPayload{Source: ptr("proj")})
+	ft.fire()
+	if len(r.got) != 1 {
+		t.Errorf("told after it was acknowledged")
+	}
+	l, _ := s.List(ctx, &notify.ListPayload{Limit: 1})
+	if l.Notifications[0].RepeatUntil != nil || l.Notifications[0].ID != n.ID {
+		t.Errorf("repeat_until kept after ack: %+v", l.Notifications[0])
+	}
+}
+
+func TestRepeatLimits(t *testing.T) {
+	ctx := context.Background()
+	s, _, _, _ := newTestService()
+	if _, err := s.Send(ctx, &notify.SendPayload{Message: "m", Level: Attention,
+		Repeat: &notify.Repeat{EveryMinutes: 10, ForMinutes: 5}}); err == nil {
+		t.Error("for shorter than every")
+	}
+	for i := 0; i < MaxRepeats; i++ {
+		if _, err := s.Send(ctx, &notify.SendPayload{Message: string(rune('a' + i)), Level: Attention,
+			Repeat: &notify.Repeat{EveryMinutes: 1, ForMinutes: 10}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, err := s.Send(ctx, &notify.SendPayload{Message: "one too many", Level: Attention,
+		Repeat: &notify.Repeat{EveryMinutes: 1, ForMinutes: 10}})
+	if err == nil {
+		t.Fatal("more than MaxRepeats repeat")
+	}
+	// Without repeat, it is sent.
+	if _, err := s.Send(ctx, &notify.SendPayload{Message: "plain", Level: Info}); err != nil {
+		t.Error(err)
+	}
+	// One acknowledged makes room.
+	s.Ack(ctx, &notify.AckPayload{ID: ptr(int64(1))})
+	if _, err := s.Send(ctx, &notify.SendPayload{Message: "now", Level: Attention,
+		Repeat: &notify.Repeat{EveryMinutes: 1, ForMinutes: 10}}); err != nil {
+		t.Error(err)
+	}
+}
+
+func TestQuiet(t *testing.T) {
+	ctx := context.Background()
+	s, r, ft, _ := newTestService()
+	now := time.Date(2026, 12, 8, 15, 0, 0, 0, time.UTC)
+	s.now = func() time.Time { return now }
+	var states []*notify.Quiet
+	s.WatchQuiet(func(q *notify.Quiet) { states = append(states, q) })
+
+	q, _ := s.SetQuiet(ctx, &notify.SetQuietPayload{Minutes: 60})
+	if q.QuietUntil == nil || *q.QuietUntil != "2026-12-08T16:00:00Z" || q.Muted {
+		t.Fatalf("quiet: %+v", q)
+	}
+	quietTimer := ft.timers[len(ft.timers)-1]
+	if quietTimer.d != time.Hour {
+		t.Fatalf("quiet timer %v", quietTimer.d)
+	}
+
+	a, _ := s.Send(ctx, &notify.SendPayload{Message: "a", Level: Attention, Source: ptr("p")})
+	b, _ := s.Send(ctx, &notify.SendPayload{Message: "b", Level: Error, Source: ptr("p")})
+	s.Send(ctx, &notify.SendPayload{Message: "c", Level: Success, Source: ptr("q")})
+	if len(r.got) != 0 {
+		t.Fatalf("told while quiet: %d", len(r.got))
+	}
+	if !a.Muted || a.QuietUntil == nil || len(a.Channels) != 0 {
+		t.Errorf("sent while quiet: %+v", a)
+	}
+	s.Ack(ctx, &notify.AckPayload{ID: &b.ID}) // acknowledged meanwhile: not summed up
+
+	// A snooze that comes while quiet is not told.
+	s.Snooze(ctx, &notify.SnoozePayload{ID: a.ID, Minutes: 5})
+	now = now.Add(5 * time.Minute)
+	ft.timers[len(ft.timers)-1].f()
+	if len(r.got) != 0 {
+		t.Fatalf("a snooze was told while quiet")
+	}
+
+	// It ends: one summary of the open ones (a and c).
+	now = now.Add(time.Hour)
+	quietTimer.f()
+	if len(r.got) != 1 || r.got[0].Message != "2 notifications came while it was quiet" {
+		t.Fatalf("summary: %+v", r.got)
+	}
+	if got, _ := s.GetQuiet(ctx); got.QuietUntil != nil {
+		t.Errorf("still quiet: %+v", got)
+	}
+	if len(states) != 2 || states[0].QuietUntil == nil || states[1].QuietUntil != nil {
+		t.Errorf("watchers: %+v", states)
+	}
+
+	// After it: told again.
+	s.Send(ctx, &notify.SendPayload{Message: "d", Level: Info})
+	if len(r.got) != 2 {
+		t.Errorf("not told after quiet")
+	}
+}
+
+func TestQuietEndsEarlyAndNothingMissed(t *testing.T) {
+	ctx := context.Background()
+	s, r, _, _ := newTestService()
+	s.SetSummary(func(n int) Notice { return Notice{Message: fmt.Sprint(n), Channels: []string{Banner}} })
+	s.SetQuiet(ctx, &notify.SetQuietPayload{Minutes: 30})
+	s.Send(ctx, &notify.SendPayload{Message: "a", Level: Info})
+	q, _ := s.SetQuiet(ctx, &notify.SetQuietPayload{Minutes: 0})
+	if q.QuietUntil != nil {
+		t.Fatalf("not ended: %+v", q)
+	}
+	if len(r.got) != 1 || r.got[0].Message != "1" {
+		t.Fatalf("summary with SetSummary: %+v", r.got)
+	}
+	// Ending when it is not quiet does nothing.
+	s.SetQuiet(ctx, &notify.SetQuietPayload{Minutes: 0})
+	if len(r.got) != 1 {
+		t.Errorf("a summary without quiet")
+	}
+	// Muted (until unmuted) is not summed up.
+	s.SetMuted(true)
+	s.SetQuiet(ctx, &notify.SetQuietPayload{Minutes: 30})
+	s.Send(ctx, &notify.SendPayload{Message: "b", Level: Info})
+	s.SetQuiet(ctx, &notify.SetQuietPayload{Minutes: 0})
+	if len(r.got) != 1 {
+		t.Errorf("a summary while muted")
 	}
 }

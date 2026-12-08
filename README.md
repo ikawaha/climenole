@@ -66,7 +66,42 @@ flowchart LR
 | 🟥 `error` | a task failed | sticky banner · sound · glow | Basso |
 | 🟦 `attention` | waiting for an answer or a permission | sticky banner · sound · glow | Ping |
 
-Pass `channels` (`notification`, `banner`, `flash`, `sound`, `speech`) and `sound` to choose otherwise. When the notification center does not allow climenole, notifications are shown as banners.
+A click on a banner acknowledges it; its buttons "In 5 min" and "In 15 min" snooze it, to be told again then. The banner of a notification acknowledged elsewhere (by a hook, by Claude) goes.
+
+**Told again until acknowledged**: when Claude cannot go on without your decision and it is urgent (such as a production operation that waits for your approval), it sends with `repeat`. The notification is told again every interval until it is acknowledged or the time is over; the second time adds the glow of the screen, the third a voice. The interval is 1 to 60 minutes, the time at most 120 minutes, and at most 3 notifications repeat at a time.
+
+```json
+{ "message": "Waiting for your approval of the production migration", "level": "attention", "repeat": { "every_minutes": 10, "for_minutes": 60 } }
+```
+
+**Quiet for a while**: in a meeting, make the notifications quiet with "Quiet for a while" in the menu (30 minutes, 1 hour, 2 hours, until 9 in the morning) or `climenole quiet 1h`. Meanwhile, the notifications are kept in the history and nothing is told, repeats and snoozes neither; when it is over, the ones still open are summed up in one ("N notifications came while it was quiet"). It goes on after a restart of the app, with a `z` beside the balloon in the menu bar. Claude learns from `muted` and `quiet_until` in the result of notify that you were not told. "Mute" stops them until you unmute.
+
+Pass `channels` (`notification`, `banner`, `flash`, `sound`, `speech`) and `sound` to choose otherwise for one notification; change the defaults of the levels in the [configuration](#configuration). When the notification center does not allow climenole, notifications are shown as banners.
+
+## Configuration
+
+Change how each level is told in `~/.config/climenole/config.yaml` (`$XDG_CONFIG_HOME/climenole/config.yaml`, or where `CLIMENOLE_CONFIG` says). What you leave out is the default. The app and `climenole serve` take a change without a restart.
+
+```yaml
+levels:
+  success:
+    channels: [sound]                          # a sound only when a task is done
+  attention:
+    channels: [banner, sound, flash, speech]   # read it aloud too when Claude waits
+    sound: Hero
+  info:
+    channels: []                               # keep info in the history only
+
+banner:
+  seconds: 15                                  # how long a banner that is not sticky stays (8 by default)
+```
+
+```sh
+climenole config -init   # write an example
+climenole config         # check the config and print how each level is told
+```
+
+A config with a mistake (a field it does not know, a channel or a sound that does not exist) is not used: the one before stays, and the app tells why in its menu, `climenole serve` in its log.
 
 ## Getting started
 
@@ -103,7 +138,9 @@ To be told on the events of Claude Code as well, add hooks to `~/.claude/setting
 {
   "hooks": {
     "Notification": [{ "hooks": [{ "type": "command", "command": "climenole hook" }] }],
-    "Stop": [{ "hooks": [{ "type": "command", "command": "climenole hook" }] }]
+    "Stop": [{ "hooks": [{ "type": "command", "command": "climenole hook" }] }],
+    "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "climenole hook" }] }],
+    "PostToolUse": [{ "hooks": [{ "type": "command", "command": "climenole hook" }] }]
   }
 }
 ```
@@ -113,6 +150,10 @@ To be told on the events of Claude Code as well, add hooks to `~/.claude/setting
 | `Notification` (waiting for a permission or input) | `attention` | the message of Claude Code |
 | `Stop` (Claude finished its answer) | `success` | Claude finished |
 | `SubagentStop` | `info` | A subagent finished |
+| `UserPromptSubmit` (you answered) | — | acknowledges the open notifications of the session |
+| `PostToolUse` (a tool ran, as after you gave a permission) | — | the same |
+
+A session is told by its `source` (the name of the working directory). With `UserPromptSubmit` and `PostToolUse`, a banner does not stay after you answered, and a snoozed notification does not come back. Giving a permission does not run `UserPromptSubmit`, so `PostToolUse` is needed to take away the notification of a permission (it runs `climenole hook` once for each tool).
 
 `climenole hook` never fails (exit code 0), even when climenole is not running, so it never stops Claude. `-level`, `-message` and `-channel` override the event.
 
@@ -121,8 +162,13 @@ To be told on the events of Claude Code as well, add hooks to `~/.claude/setting
 ```sh
 climenole serve                         # serve without the app (osascript · afplay · say)
 climenole send [-level L] [-title T] [-source S] [-channel C,...] [-sound NAME] MESSAGE
-climenole hook                          # tell the event of a hook, read from stdin
+climenole hook                          # tell the event of a hook, read from stdin: send, or acknowledge
+climenole send -repeat-every 10 -repeat-for 60 -level attention MESSAGE   # every 10 minutes until acknowledged
+climenole ack ID | -source S            # acknowledge a notification (-source: all the open ones of a session)
+climenole snooze ID MINUTES             # tell a notification again after minutes
+climenole quiet [1h30m | 90 | off]      # be quiet for a while, or stop (no argument: tell whether it is)
 climenole mcp [-add] [-scope user]      # the command that registers climenole with Claude Code
+climenole config [-init]                # check the config (-init writes an example)
 ```
 
 `CLIMENOLE_ADDR` changes the address (loopback only).
@@ -136,6 +182,7 @@ design/            Goa + goa-ai design (the notify service, MCP tools notify · 
 gen/               generated code (do not edit)
 internal/service   history, defaults of the levels, mute, deduplication
 internal/server    REST (/api/notifications) and MCP (/mcp)
+internal/config    where the config (~/.config/climenole/config.yaml) and the state (~/.local/state/climenole/state.json) are; the config, read and watched
 internal/present   osascript · afplay · say (without the app)
 cmd/climenole      CLI
 app/               Wails v3 menu bar app (banners, glow, notification center)

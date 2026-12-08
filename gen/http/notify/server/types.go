@@ -28,7 +28,10 @@ type SendRequestBody struct {
 	// question, a permission, a choice
 	Level *string `form:"level,omitempty" json:"level,omitempty" xml:"level,omitempty"`
 	// What the notification is about, shown with the title: the name of the
-	// project or the repository, so that the user knows which session it came from
+	// directory of the project (the last element of the working directory), so
+	// that the user knows which session it came from. When the user answers in
+	// that session, the hooks of Claude Code acknowledge the open notifications of
+	// the same source
 	Source *string `form:"source,omitempty" json:"source,omitempty" xml:"source,omitempty"`
 	// How to tell it, instead of the ones of the level: notification (the
 	// notification center of macOS), banner (a banner at the top right of the
@@ -40,6 +43,36 @@ type SendRequestBody struct {
 	// Bottle, Frog, Funk, Glass, Hero, Morse, Ping, Pop, Purr, Sosumi, Submarine
 	// or Tink
 	Sound *string `form:"sound,omitempty" json:"sound,omitempty" xml:"sound,omitempty"`
+	// Only when you cannot go on without the decision of the user and it is urgent
+	// (such as a production operation that waits for an approval): tell it again
+	// every every_minutes until the user acknowledges it (or answers in the
+	// session), for for_minutes at most. The second time adds a flash of the
+	// screen, the third a voice. At most 3 notifications repeat at a time. Leave
+	// it out otherwise
+	Repeat *RepeatRequestBody `form:"repeat,omitempty" json:"repeat,omitempty" xml:"repeat,omitempty"`
+}
+
+// AckRequestBody is the type of the "notify" service "ack" endpoint HTTP
+// request body.
+type AckRequestBody struct {
+	// ID of the notification to acknowledge
+	ID *int64 `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Acknowledge all the open notifications of this source
+	Source *string `form:"source,omitempty" json:"source,omitempty" xml:"source,omitempty"`
+}
+
+// SnoozeRequestBody is the type of the "notify" service "snooze" endpoint HTTP
+// request body.
+type SnoozeRequestBody struct {
+	// Tell it again after this many minutes
+	Minutes *int `form:"minutes,omitempty" json:"minutes,omitempty" xml:"minutes,omitempty"`
+}
+
+// SetQuietRequestBody is the type of the "notify" service "set_quiet" endpoint
+// HTTP request body.
+type SetQuietRequestBody struct {
+	// How long, in minutes; 0 to end it now
+	Minutes *int `form:"minutes,omitempty" json:"minutes,omitempty" xml:"minutes,omitempty"`
 }
 
 // SendResponseBody is the type of the "notify" service "send" endpoint HTTP
@@ -60,19 +93,179 @@ type SendResponseBody struct {
 	// question, a permission, a choice
 	Level string `form:"level" json:"level" xml:"level"`
 	// What the notification is about, shown with the title: the name of the
-	// project or the repository, so that the user knows which session it came from
+	// directory of the project (the last element of the working directory), so
+	// that the user knows which session it came from. When the user answers in
+	// that session, the hooks of Claude Code acknowledge the open notifications of
+	// the same source
 	Source *string `form:"source,omitempty" json:"source,omitempty" xml:"source,omitempty"`
 	// How it was told; empty when the user muted the notifications or none of the
 	// channels worked
 	Channels []string `form:"channels" json:"channels" xml:"channels"`
-	// The user muted the notifications: it was kept in the history but not told
+	// The user muted the notifications, or made them quiet for a while
+	// (quiet_until): it was kept in the history but not told
 	Muted bool `form:"muted" json:"muted" xml:"muted"`
+	// Until when the user made the notifications quiet, when it was not told for
+	// that; the open ones are summed up when it is over
+	QuietUntil *string `form:"quiet_until,omitempty" json:"quiet_until,omitempty" xml:"quiet_until,omitempty"`
+	// open until the user (or Claude, or a hook when the user answered in the
+	// session) acknowledges it
+	Status string `form:"status" json:"status" xml:"status"`
+	// When it is told again, after the user snoozed it; left out when it is not
+	// snoozed
+	SnoozedUntil *string `form:"snoozed_until,omitempty" json:"snoozed_until,omitempty" xml:"snoozed_until,omitempty"`
+	// How many times it was told again, after a snooze or by repeat
+	Reminded int `form:"reminded" json:"reminded" xml:"reminded"`
+	// Until when it is told again, every every_minutes of repeat, while it is
+	// open; left out when it does not repeat, or no longer
+	RepeatUntil *string `form:"repeat_until,omitempty" json:"repeat_until,omitempty" xml:"repeat_until,omitempty"`
+}
+
+// AckResponseBody is the type of the "notify" service "ack" endpoint HTTP
+// response body.
+type AckResponseBody struct {
+	// IDs of the notifications acknowledged now; empty when there were none open
+	Acknowledged []int64 `form:"acknowledged" json:"acknowledged" xml:"acknowledged"`
+}
+
+// SnoozeResponseBody is the type of the "notify" service "snooze" endpoint
+// HTTP response body.
+type SnoozeResponseBody struct {
+	// ID of the notification
+	ID int64 `form:"id" json:"id" xml:"id"`
+	// When it was sent
+	At string `form:"at" json:"at" xml:"at"`
+	// Title
+	Title string `form:"title" json:"title" xml:"title"`
+	// Message
+	Message string `form:"message" json:"message" xml:"message"`
+	// How much it asks of the user, which chooses how it is told when channels is
+	// left out: info (a notification), success (a notification and a sound),
+	// warning (a banner and a sound), error and attention (a banner, a sound and a
+	// flash of the screen). attention is for when Claude waits for the user: a
+	// question, a permission, a choice
+	Level string `form:"level" json:"level" xml:"level"`
+	// What the notification is about, shown with the title: the name of the
+	// directory of the project (the last element of the working directory), so
+	// that the user knows which session it came from. When the user answers in
+	// that session, the hooks of Claude Code acknowledge the open notifications of
+	// the same source
+	Source *string `form:"source,omitempty" json:"source,omitempty" xml:"source,omitempty"`
+	// How it was told; empty when the user muted the notifications or none of the
+	// channels worked
+	Channels []string `form:"channels" json:"channels" xml:"channels"`
+	// The user muted the notifications, or made them quiet for a while
+	// (quiet_until): it was kept in the history but not told
+	Muted bool `form:"muted" json:"muted" xml:"muted"`
+	// Until when the user made the notifications quiet, when it was not told for
+	// that; the open ones are summed up when it is over
+	QuietUntil *string `form:"quiet_until,omitempty" json:"quiet_until,omitempty" xml:"quiet_until,omitempty"`
+	// open until the user (or Claude, or a hook when the user answered in the
+	// session) acknowledges it
+	Status string `form:"status" json:"status" xml:"status"`
+	// When it is told again, after the user snoozed it; left out when it is not
+	// snoozed
+	SnoozedUntil *string `form:"snoozed_until,omitempty" json:"snoozed_until,omitempty" xml:"snoozed_until,omitempty"`
+	// How many times it was told again, after a snooze or by repeat
+	Reminded int `form:"reminded" json:"reminded" xml:"reminded"`
+	// Until when it is told again, every every_minutes of repeat, while it is
+	// open; left out when it does not repeat, or no longer
+	RepeatUntil *string `form:"repeat_until,omitempty" json:"repeat_until,omitempty" xml:"repeat_until,omitempty"`
+}
+
+// SetQuietResponseBody is the type of the "notify" service "set_quiet"
+// endpoint HTTP response body.
+type SetQuietResponseBody struct {
+	// The user muted the notifications until unmuted
+	Muted bool `form:"muted" json:"muted" xml:"muted"`
+	// Until when the notifications are quiet; left out when they are not
+	QuietUntil *string `form:"quiet_until,omitempty" json:"quiet_until,omitempty" xml:"quiet_until,omitempty"`
+}
+
+// GetQuietResponseBody is the type of the "notify" service "get_quiet"
+// endpoint HTTP response body.
+type GetQuietResponseBody struct {
+	// The user muted the notifications until unmuted
+	Muted bool `form:"muted" json:"muted" xml:"muted"`
+	// Until when the notifications are quiet; left out when they are not
+	QuietUntil *string `form:"quiet_until,omitempty" json:"quiet_until,omitempty" xml:"quiet_until,omitempty"`
 }
 
 // ListResponseBody is the type of the "notify" service "list" endpoint HTTP
 // response body.
 type ListResponseBody struct {
 	Notifications []*NotificationResponseBody `form:"notifications" json:"notifications" xml:"notifications"`
+}
+
+// SendBadRequestResponseBody is the type of the "notify" service "send"
+// endpoint HTTP response body for the "bad_request" error.
+type SendBadRequestResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// AckNotFoundResponseBody is the type of the "notify" service "ack" endpoint
+// HTTP response body for the "not_found" error.
+type AckNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// AckBadRequestResponseBody is the type of the "notify" service "ack" endpoint
+// HTTP response body for the "bad_request" error.
+type AckBadRequestResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// SnoozeNotFoundResponseBody is the type of the "notify" service "snooze"
+// endpoint HTTP response body for the "not_found" error.
+type SnoozeNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
 }
 
 // NotificationResponseBody is used to define fields on response body types.
@@ -92,26 +285,57 @@ type NotificationResponseBody struct {
 	// question, a permission, a choice
 	Level string `form:"level" json:"level" xml:"level"`
 	// What the notification is about, shown with the title: the name of the
-	// project or the repository, so that the user knows which session it came from
+	// directory of the project (the last element of the working directory), so
+	// that the user knows which session it came from. When the user answers in
+	// that session, the hooks of Claude Code acknowledge the open notifications of
+	// the same source
 	Source *string `form:"source,omitempty" json:"source,omitempty" xml:"source,omitempty"`
 	// How it was told; empty when the user muted the notifications or none of the
 	// channels worked
 	Channels []string `form:"channels" json:"channels" xml:"channels"`
-	// The user muted the notifications: it was kept in the history but not told
+	// The user muted the notifications, or made them quiet for a while
+	// (quiet_until): it was kept in the history but not told
 	Muted bool `form:"muted" json:"muted" xml:"muted"`
+	// Until when the user made the notifications quiet, when it was not told for
+	// that; the open ones are summed up when it is over
+	QuietUntil *string `form:"quiet_until,omitempty" json:"quiet_until,omitempty" xml:"quiet_until,omitempty"`
+	// open until the user (or Claude, or a hook when the user answered in the
+	// session) acknowledges it
+	Status string `form:"status" json:"status" xml:"status"`
+	// When it is told again, after the user snoozed it; left out when it is not
+	// snoozed
+	SnoozedUntil *string `form:"snoozed_until,omitempty" json:"snoozed_until,omitempty" xml:"snoozed_until,omitempty"`
+	// How many times it was told again, after a snooze or by repeat
+	Reminded int `form:"reminded" json:"reminded" xml:"reminded"`
+	// Until when it is told again, every every_minutes of repeat, while it is
+	// open; left out when it does not repeat, or no longer
+	RepeatUntil *string `form:"repeat_until,omitempty" json:"repeat_until,omitempty" xml:"repeat_until,omitempty"`
+}
+
+// RepeatRequestBody is used to define fields on request body types.
+type RepeatRequestBody struct {
+	// Minutes between the times it is told
+	EveryMinutes *int `form:"every_minutes,omitempty" json:"every_minutes,omitempty" xml:"every_minutes,omitempty"`
+	// Minutes after which it is no longer told again; at least every_minutes
+	ForMinutes *int `form:"for_minutes,omitempty" json:"for_minutes,omitempty" xml:"for_minutes,omitempty"`
 }
 
 // NewSendResponseBody builds the HTTP response body from the result of the
 // "send" endpoint of the "notify" service.
 func NewSendResponseBody(res *notify.Notification) *SendResponseBody {
 	body := &SendResponseBody{
-		ID:      res.ID,
-		At:      res.At,
-		Title:   res.Title,
-		Message: res.Message,
-		Level:   res.Level,
-		Source:  res.Source,
-		Muted:   res.Muted,
+		ID:           res.ID,
+		At:           res.At,
+		Title:        res.Title,
+		Message:      res.Message,
+		Level:        res.Level,
+		Source:       res.Source,
+		Muted:        res.Muted,
+		QuietUntil:   res.QuietUntil,
+		Status:       res.Status,
+		SnoozedUntil: res.SnoozedUntil,
+		Reminded:     res.Reminded,
+		RepeatUntil:  res.RepeatUntil,
 	}
 	if res.Channels != nil {
 		body.Channels = make([]string, len(res.Channels))
@@ -120,6 +344,69 @@ func NewSendResponseBody(res *notify.Notification) *SendResponseBody {
 		}
 	} else {
 		body.Channels = []string{}
+	}
+	return body
+}
+
+// NewAckResponseBody builds the HTTP response body from the result of the
+// "ack" endpoint of the "notify" service.
+func NewAckResponseBody(res *notify.AckResult) *AckResponseBody {
+	body := &AckResponseBody{}
+	if res.Acknowledged != nil {
+		body.Acknowledged = make([]int64, len(res.Acknowledged))
+		for i, val := range res.Acknowledged {
+			body.Acknowledged[i] = val
+		}
+	} else {
+		body.Acknowledged = []int64{}
+	}
+	return body
+}
+
+// NewSnoozeResponseBody builds the HTTP response body from the result of the
+// "snooze" endpoint of the "notify" service.
+func NewSnoozeResponseBody(res *notify.Notification) *SnoozeResponseBody {
+	body := &SnoozeResponseBody{
+		ID:           res.ID,
+		At:           res.At,
+		Title:        res.Title,
+		Message:      res.Message,
+		Level:        res.Level,
+		Source:       res.Source,
+		Muted:        res.Muted,
+		QuietUntil:   res.QuietUntil,
+		Status:       res.Status,
+		SnoozedUntil: res.SnoozedUntil,
+		Reminded:     res.Reminded,
+		RepeatUntil:  res.RepeatUntil,
+	}
+	if res.Channels != nil {
+		body.Channels = make([]string, len(res.Channels))
+		for i, val := range res.Channels {
+			body.Channels[i] = val
+		}
+	} else {
+		body.Channels = []string{}
+	}
+	return body
+}
+
+// NewSetQuietResponseBody builds the HTTP response body from the result of the
+// "set_quiet" endpoint of the "notify" service.
+func NewSetQuietResponseBody(res *notify.Quiet) *SetQuietResponseBody {
+	body := &SetQuietResponseBody{
+		Muted:      res.Muted,
+		QuietUntil: res.QuietUntil,
+	}
+	return body
+}
+
+// NewGetQuietResponseBody builds the HTTP response body from the result of the
+// "get_quiet" endpoint of the "notify" service.
+func NewGetQuietResponseBody(res *notify.Quiet) *GetQuietResponseBody {
+	body := &GetQuietResponseBody{
+		Muted:      res.Muted,
+		QuietUntil: res.QuietUntil,
 	}
 	return body
 }
@@ -143,6 +430,62 @@ func NewListResponseBody(res *notify.NotificationList) *ListResponseBody {
 	return body
 }
 
+// NewSendBadRequestResponseBody builds the HTTP response body from the result
+// of the "send" endpoint of the "notify" service.
+func NewSendBadRequestResponseBody(res *goa.ServiceError) *SendBadRequestResponseBody {
+	body := &SendBadRequestResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewAckNotFoundResponseBody builds the HTTP response body from the result of
+// the "ack" endpoint of the "notify" service.
+func NewAckNotFoundResponseBody(res *goa.ServiceError) *AckNotFoundResponseBody {
+	body := &AckNotFoundResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewAckBadRequestResponseBody builds the HTTP response body from the result
+// of the "ack" endpoint of the "notify" service.
+func NewAckBadRequestResponseBody(res *goa.ServiceError) *AckBadRequestResponseBody {
+	body := &AckBadRequestResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewSnoozeNotFoundResponseBody builds the HTTP response body from the result
+// of the "snooze" endpoint of the "notify" service.
+func NewSnoozeNotFoundResponseBody(res *goa.ServiceError) *SnoozeNotFoundResponseBody {
+	body := &SnoozeNotFoundResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
 // NewSendPayload builds a notify service send endpoint payload.
 func NewSendPayload(body *SendRequestBody) *notify.SendPayload {
 	v := &notify.SendPayload{
@@ -162,6 +505,38 @@ func NewSendPayload(body *SendRequestBody) *notify.SendPayload {
 		for i, val := range body.Channels {
 			v.Channels[i] = val
 		}
+	}
+	if body.Repeat != nil {
+		v.Repeat = unmarshalRepeatRequestBodyToNotifyRepeat(body.Repeat)
+	}
+
+	return v
+}
+
+// NewAckPayload builds a notify service ack endpoint payload.
+func NewAckPayload(body *AckRequestBody) *notify.AckPayload {
+	v := &notify.AckPayload{
+		ID:     body.ID,
+		Source: body.Source,
+	}
+
+	return v
+}
+
+// NewSnoozePayload builds a notify service snooze endpoint payload.
+func NewSnoozePayload(body *SnoozeRequestBody, id int64) *notify.SnoozePayload {
+	v := &notify.SnoozePayload{
+		Minutes: *body.Minutes,
+	}
+	v.ID = id
+
+	return v
+}
+
+// NewSetQuietPayload builds a notify service set_quiet endpoint payload.
+func NewSetQuietPayload(body *SetQuietRequestBody) *notify.SetQuietPayload {
+	v := &notify.SetQuietPayload{
+		Minutes: *body.Minutes,
 	}
 
 	return v
@@ -211,6 +586,112 @@ func ValidateSendRequestBody(body *SendRequestBody) (err error) {
 	if body.Sound != nil {
 		if !(*body.Sound == "Basso" || *body.Sound == "Blow" || *body.Sound == "Bottle" || *body.Sound == "Frog" || *body.Sound == "Funk" || *body.Sound == "Glass" || *body.Sound == "Hero" || *body.Sound == "Morse" || *body.Sound == "Ping" || *body.Sound == "Pop" || *body.Sound == "Purr" || *body.Sound == "Sosumi" || *body.Sound == "Submarine" || *body.Sound == "Tink") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.sound", *body.Sound, []any{"Basso", "Blow", "Bottle", "Frog", "Funk", "Glass", "Hero", "Morse", "Ping", "Pop", "Purr", "Sosumi", "Submarine", "Tink"}))
+		}
+	}
+	if body.Repeat != nil {
+		if err2 := validateRepeatRequestBody(body.Repeat, "body.repeat"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateAckRequestBody runs the validations defined on AckRequestBody
+func ValidateAckRequestBody(body *AckRequestBody) (err error) {
+	if body.Source != nil {
+		if utf8.RuneCountInString(*body.Source) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.source", *body.Source, utf8.RuneCountInString(*body.Source), 1, true))
+		}
+		if utf8.RuneCountInString(*body.Source) > 100 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.source", *body.Source, utf8.RuneCountInString(*body.Source), 100, false))
+		}
+	}
+	return
+}
+
+// ValidateSnoozeRequestBody runs the validations defined on SnoozeRequestBody
+func ValidateSnoozeRequestBody(body *SnoozeRequestBody) (err error) {
+	if body.Minutes == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("minutes", "body"))
+	}
+	if body.Minutes != nil {
+		if *body.Minutes < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.minutes", *body.Minutes, 1, true))
+		}
+		if *body.Minutes > 1440 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.minutes", *body.Minutes, 1440, false))
+		}
+	}
+	return
+}
+
+// ValidateSetQuietRequestBody runs the validations defined on
+// SetQuietRequestBody
+func ValidateSetQuietRequestBody(body *SetQuietRequestBody) (err error) {
+	if body.Minutes == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("minutes", "body"))
+	}
+	if body.Minutes != nil {
+		if *body.Minutes < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.minutes", *body.Minutes, 0, true))
+		}
+		if *body.Minutes > 2880 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.minutes", *body.Minutes, 2880, false))
+		}
+	}
+	return
+}
+
+// ValidateRepeatRequestBody runs the validations defined on Repeat
+func ValidateRepeatRequestBody(body *RepeatRequestBody) (err error) {
+	if body.EveryMinutes == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("every_minutes", "body"))
+	}
+	if body.ForMinutes == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("for_minutes", "body"))
+	}
+	if body.EveryMinutes != nil {
+		if *body.EveryMinutes < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.every_minutes", *body.EveryMinutes, 1, true))
+		}
+		if *body.EveryMinutes > 60 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.every_minutes", *body.EveryMinutes, 60, false))
+		}
+	}
+	if body.ForMinutes != nil {
+		if *body.ForMinutes < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.for_minutes", *body.ForMinutes, 1, true))
+		}
+		if *body.ForMinutes > 120 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.for_minutes", *body.ForMinutes, 120, false))
+		}
+	}
+	return
+}
+
+// validateRepeatRequestBody checks Repeat and reports errors using the path
+// supplied by its caller
+func validateRepeatRequestBody(body *RepeatRequestBody, path string) (err error) {
+	if body.EveryMinutes == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("every_minutes", path))
+	}
+	if body.ForMinutes == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("for_minutes", path))
+	}
+	if body.EveryMinutes != nil {
+		if *body.EveryMinutes < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".every_minutes", *body.EveryMinutes, 1, true))
+		}
+		if *body.EveryMinutes > 60 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".every_minutes", *body.EveryMinutes, 60, false))
+		}
+	}
+	if body.ForMinutes != nil {
+		if *body.ForMinutes < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".for_minutes", *body.ForMinutes, 1, true))
+		}
+		if *body.ForMinutes > 120 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".for_minutes", *body.ForMinutes, 120, false))
 		}
 	}
 	return

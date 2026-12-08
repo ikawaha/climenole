@@ -1,0 +1,171 @@
+package config
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/ikawaha/climenole/internal/service"
+)
+
+func TestLoadMissingIsDefaults(t *testing.T) {
+	c, err := Load(filepath.Join(t.TempDir(), "none.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := c.Styles(service.DefaultStyles())
+	want := service.DefaultStyles()
+	for _, l := range Levels {
+		if got[l].Title != want[l].Title || !slices.Equal(got[l].Channels, want[l].Channels) || got[l].Sound != want[l].Sound {
+			t.Errorf("%s: %+v, want %+v", l, got[l], want[l])
+		}
+	}
+	if c.BannerSeconds() != DefaultBannerSeconds {
+		t.Errorf("banner seconds %d", c.BannerSeconds())
+	}
+}
+
+func TestStyles(t *testing.T) {
+	c, err := Parse([]byte(`
+levels:
+  success:
+    channels: [sound]
+  attention:
+    title: 出番です
+    channels: [banner, sound, flash, speech]
+    sound: Hero
+  info:
+    channels: []
+banner:
+  seconds: 15
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := c.Styles(service.DefaultStyles())
+	if !slices.Equal(s[service.Success].Channels, []string{service.Sound}) || s[service.Success].Sound != "Glass" || s[service.Success].Title != "Done" {
+		t.Errorf("success: %+v", s[service.Success])
+	}
+	if a := s[service.Attention]; a.Title != "出番です" || a.Sound != "Hero" || len(a.Channels) != 4 {
+		t.Errorf("attention: %+v", a)
+	}
+	if ch := s[service.Info].Channels; ch == nil || len(ch) != 0 {
+		t.Errorf("info: channels %#v, want empty", ch)
+	}
+	if s[service.Warning].Title != "Heads up" {
+		t.Errorf("warning changed: %+v", s[service.Warning])
+	}
+	if c.BannerSeconds() != 15 {
+		t.Errorf("banner seconds %d", c.BannerSeconds())
+	}
+	// The defaults are not changed.
+	if got := service.DefaultStyles()[service.Success].Channels; len(got) != 2 {
+		t.Errorf("defaults changed: %v", got)
+	}
+}
+
+func TestParseErrors(t *testing.T) {
+	tests := []struct{ name, yaml, want string }{
+		{"unknown field", "levels:\n  info:\n    chanels: [banner]\n", "chanels"},
+		{"unknown level", "levels:\n  urgent:\n    channels: [banner]\n", "no such level"},
+		{"unknown channel", "levels:\n  info:\n    channels: [popup]\n", `no such channel "popup"`},
+		{"unknown sound", "levels:\n  info:\n    sound: Beep\n", `no such sound "Beep"`},
+		{"empty title", "levels:\n  info:\n    title: \" \"\n", "title: empty"},
+		{"banner seconds", "banner:\n  seconds: -1\n", "banner.seconds"},
+		{"all at once", "levels:\n  info:\n    channels: [popup]\n    sound: Beep\n", "sound"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := Parse([]byte(tt.yaml))
+			if err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Errorf("err %v, want %q", err, tt.want)
+			}
+		})
+	}
+}
+
+func TestExampleIsValid(t *testing.T) {
+	if _, err := Parse([]byte(Example)); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestWatch(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	write := func(s string) {
+		if err := os.WriteFile(path, []byte(s), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("banner:\n  seconds: 3\n")
+
+	var mu sync.Mutex
+	var applied []int
+	var failed []error
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	Watch(ctx, path, 10*time.Millisecond,
+		func(c *Config) { mu.Lock(); applied = append(applied, c.BannerSeconds()); mu.Unlock() },
+		func(err error) { mu.Lock(); failed = append(failed, err); mu.Unlock() })
+	waitFor := func(what string, ok func() bool) {
+		t.Helper()
+		for i := 0; i < 200; i++ {
+			mu.Lock()
+			done := ok()
+			mu.Unlock()
+			if done {
+				return
+			}
+			time.Sleep(5 * time.Millisecond)
+		}
+		t.Fatalf("timed out waiting for %s: applied %v, failed %v", what, applied, failed)
+	}
+	waitFor("the first apply", func() bool { return len(applied) == 1 && applied[0] == 3 })
+
+	write("banner:\n  seconds: 40\n") // a different size, so seen even if the time is the same
+	waitFor("the change", func() bool { return len(applied) == 2 && applied[1] == 40 })
+
+	write("banner:\n  seconds: oops\n")
+	waitFor("the failure", func() bool { return len(failed) == 1 })
+	mu.Lock()
+	if len(applied) != 2 {
+		t.Errorf("a broken config was applied: %v", applied)
+	}
+	mu.Unlock()
+}
+
+func TestPaths(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	for _, k := range []string{"CLIMENOLE_CONFIG", "CLIMENOLE_SETTINGS", "XDG_CONFIG_HOME", "XDG_STATE_HOME"} {
+		t.Setenv(k, "")
+	}
+	check := func(name string, f func() (string, error), want string) {
+		t.Helper()
+		got, err := f()
+		if err != nil || got != want {
+			t.Errorf("%s: %q, %v; want %q", name, got, err, want)
+		}
+	}
+	check("config", Path, filepath.Join(home, ".config", "climenole", "config.yaml"))
+	check("state", StatePath, filepath.Join(home, ".local", "state", "climenole", "state.json"))
+
+	t.Setenv("XDG_CONFIG_HOME", "/x/config")
+	t.Setenv("XDG_STATE_HOME", "/x/state")
+	check("config with XDG", Path, "/x/config/climenole/config.yaml")
+	check("state with XDG", StatePath, "/x/state/climenole/state.json")
+
+	// A relative XDG directory is ignored, as the specification says.
+	t.Setenv("XDG_CONFIG_HOME", "relative")
+	check("config with a relative XDG", Path, filepath.Join(home, ".config", "climenole", "config.yaml"))
+
+	t.Setenv("CLIMENOLE_CONFIG", "/y/c.yaml")
+	t.Setenv("CLIMENOLE_SETTINGS", "/y/s.json")
+	check("config by CLIMENOLE_CONFIG", Path, "/y/c.yaml")
+	check("state by CLIMENOLE_SETTINGS", StatePath, "/y/s.json")
+}
