@@ -13,6 +13,27 @@ import (
 	goa "goa.design/goa/v3/pkg"
 )
 
+// ValidateAcknowledgeNotificationPayloadTransport runs the validations defined on AcknowledgeNotificationPayloadTransport.
+func ValidateAcknowledgeNotificationPayloadTransport(body *AcknowledgeNotificationPayloadTransport) (err error) {
+	if body.Source != nil {
+		if utf8.RuneCountInString(*body.Source) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.source", *body.Source, utf8.RuneCountInString(*body.Source), 1, true))
+		}
+		if utf8.RuneCountInString(*body.Source) > 100 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.source", *body.Source, utf8.RuneCountInString(*body.Source), 100, false))
+		}
+	}
+	return
+}
+
+// ValidateAcknowledgeNotificationResultTransport runs the validations defined on AcknowledgeNotificationResultTransport.
+func ValidateAcknowledgeNotificationResultTransport(body *AcknowledgeNotificationResultTransport) (err error) {
+	if body.Acknowledged == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("acknowledged", "body"))
+	}
+	return
+}
+
 // ValidateListNotificationsPayloadTransport runs the validations defined on ListNotificationsPayloadTransport.
 func ValidateListNotificationsPayloadTransport(body *ListNotificationsPayloadTransport) (err error) {
 	if body.Limit != nil {
@@ -105,6 +126,12 @@ func ValidateNotifyResultTransport(body *NotifyResultTransport) (err error) {
 	if body.Muted == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("muted", "body"))
 	}
+	if body.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
+	}
+	if body.Reminded == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reminded", "body"))
+	}
 	if body.At != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.at", *body.At, goa.FormatDateTime))
 	}
@@ -117,6 +144,14 @@ func ValidateNotifyResultTransport(body *NotifyResultTransport) (err error) {
 		if !(e == "notification" || e == "banner" || e == "flash" || e == "sound" || e == "speech") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.channels[*]", e, []any{"notification", "banner", "flash", "sound", "speech"}))
 		}
+	}
+	if body.Status != nil {
+		if !(*body.Status == "open" || *body.Status == "acknowledged") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *body.Status, []any{"open", "acknowledged"}))
+		}
+	}
+	if body.SnoozedUntil != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.snoozed_until", *body.SnoozedUntil, goa.FormatDateTime))
 	}
 	return
 }
@@ -144,6 +179,12 @@ func ValidateNotificationTransport(body *NotificationTransport) (err error) {
 	if body.Muted == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("muted", "body"))
 	}
+	if body.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
+	}
+	if body.Reminded == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reminded", "body"))
+	}
 	if body.At != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.at", *body.At, goa.FormatDateTime))
 	}
@@ -156,6 +197,14 @@ func ValidateNotificationTransport(body *NotificationTransport) (err error) {
 		if !(e == "notification" || e == "banner" || e == "flash" || e == "sound" || e == "speech") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.channels[*]", e, []any{"notification", "banner", "flash", "sound", "speech"}))
 		}
+	}
+	if body.Status != nil {
+		if !(*body.Status == "open" || *body.Status == "acknowledged") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *body.Status, []any{"open", "acknowledged"}))
+		}
+	}
+	if body.SnoozedUntil != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.snoozed_until", *body.SnoozedUntil, goa.FormatDateTime))
 	}
 	return
 }

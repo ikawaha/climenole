@@ -26,6 +26,11 @@ type Service interface {
 	// Tell the user something: a notification, a banner, a flash, a sound or a
 	// voice, as the level and the settings of the user say.
 	Send(context.Context, *SendPayload) (res *Notification, err error)
+	// Acknowledge notifications: the one of id, or all the open ones of source. An
+	// acknowledged notification is not told again, and its banner goes.
+	Ack(context.Context, *AckPayload) (res *AckResult, err error)
+	// Tell a notification again after minutes, as the user asked.
+	Snooze(context.Context, *SnoozePayload) (res *Notification, err error)
 	// List the notifications sent, the newest first.
 	List(context.Context, *ListPayload) (res *NotificationList, err error)
 }
@@ -44,7 +49,21 @@ const ServiceName = "notify"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [2]string{"send", "list"}
+var MethodNames = [4]string{"send", "ack", "snooze", "list"}
+
+// AckPayload is the payload type of the notify service ack method.
+type AckPayload struct {
+	// ID of the notification to acknowledge
+	ID *int64
+	// Acknowledge all the open notifications of this source
+	Source *string
+}
+
+// AckResult is the result type of the notify service ack method.
+type AckResult struct {
+	// IDs of the notifications acknowledged now; empty when there were none open
+	Acknowledged []int64
+}
 
 // ListPayload is the payload type of the notify service list method.
 type ListPayload struct {
@@ -69,13 +88,24 @@ type Notification struct {
 	// question, a permission, a choice
 	Level string
 	// What the notification is about, shown with the title: the name of the
-	// project or the repository, so that the user knows which session it came from
+	// directory of the project (the last element of the working directory), so
+	// that the user knows which session it came from. When the user answers in
+	// that session, the hooks of Claude Code acknowledge the open notifications of
+	// the same source
 	Source *string
 	// How it was told; empty when the user muted the notifications or none of the
 	// channels worked
 	Channels []string
 	// The user muted the notifications: it was kept in the history but not told
 	Muted bool
+	// open until the user (or Claude, or a hook when the user answered in the
+	// session) acknowledges it
+	Status string
+	// When it is told again, after the user snoozed it; left out when it is not
+	// snoozed
+	SnoozedUntil *string
+	// How many times it was told again, after a snooze
+	Reminded int
 }
 
 // NotificationList is the result type of the notify service list method.
@@ -96,7 +126,10 @@ type SendPayload struct {
 	// question, a permission, a choice
 	Level string
 	// What the notification is about, shown with the title: the name of the
-	// project or the repository, so that the user knows which session it came from
+	// directory of the project (the last element of the working directory), so
+	// that the user knows which session it came from. When the user answers in
+	// that session, the hooks of Claude Code acknowledge the open notifications of
+	// the same source
 	Source *string
 	// How to tell it, instead of the ones of the level: notification (the
 	// notification center of macOS), banner (a banner at the top right of the
@@ -108,6 +141,24 @@ type SendPayload struct {
 	// Bottle, Frog, Funk, Glass, Hero, Morse, Ping, Pop, Purr, Sosumi, Submarine
 	// or Tink
 	Sound *string
+}
+
+// SnoozePayload is the payload type of the notify service snooze method.
+type SnoozePayload struct {
+	// ID of the notification
+	ID int64
+	// Tell it again after this many minutes
+	Minutes int
+}
+
+// MakeNotFound builds a goa.ServiceError from an error.
+func MakeNotFound(err error) *goa.ServiceError {
+	return goa.NewServiceError(err, "not_found", false, false, false)
+}
+
+// MakeBadRequest builds a goa.ServiceError from an error.
+func MakeBadRequest(err error) *goa.ServiceError {
+	return goa.NewServiceError(err, "bad_request", false, false, false)
 }
 
 // jsonNotificationListTransport stores JSON fields until they have been validated.
@@ -150,13 +201,24 @@ type jsonNotificationTransport struct {
 	// question, a permission, a choice
 	Level *string `json:"level"`
 	// What the notification is about, shown with the title: the name of the
-	// project or the repository, so that the user knows which session it came from
+	// directory of the project (the last element of the working directory), so
+	// that the user knows which session it came from. When the user answers in
+	// that session, the hooks of Claude Code acknowledge the open notifications of
+	// the same source
 	Source *string `json:"source,omitempty"`
 	// How it was told; empty when the user muted the notifications or none of the
 	// channels worked
 	Channels []string `json:"channels"`
 	// The user muted the notifications: it was kept in the history but not told
 	Muted *bool `json:"muted"`
+	// open until the user (or Claude, or a hook when the user answered in the
+	// session) acknowledges it
+	Status *string `json:"status"`
+	// When it is told again, after the user snoozed it; left out when it is not
+	// snoozed
+	SnoozedUntil *string `json:"snoozed_until,omitempty"`
+	// How many times it was told again, after a snooze
+	Reminded *notificationIntTransport `json:"reminded"`
 }
 
 // validatejsonNotificationTransport checks decoded JSON before it becomes a service value.
@@ -185,6 +247,12 @@ func validatejsonNotificationTransport(value *jsonNotificationTransport) (err er
 	if value.Muted == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("muted", "body"))
 	}
+	if value.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
+	}
+	if value.Reminded == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reminded", "body"))
+	}
 	if value.At != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.at", *value.At, goa.FormatDateTime))
 	}
@@ -197,6 +265,14 @@ func validatejsonNotificationTransport(value *jsonNotificationTransport) (err er
 		if !(e == "notification" || e == "banner" || e == "flash" || e == "sound" || e == "speech") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.channels[*]", e, []any{"notification", "banner", "flash", "sound", "speech"}))
 		}
+	}
+	if value.Status != nil {
+		if !(*value.Status == "open" || *value.Status == "acknowledged") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *value.Status, []any{"open", "acknowledged"}))
+		}
+	}
+	if value.SnoozedUntil != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.snoozed_until", *value.SnoozedUntil, goa.FormatDateTime))
 	}
 	return err
 }
@@ -221,6 +297,26 @@ func ValidatenotificationInt64Transport(value notificationInt64Transport) (err e
 	return err
 }
 
+// notificationIntTransport stores JSON fields until they have been validated.
+type notificationIntTransport int
+
+// UnmarshalJSON reads an exact whole JSON number and stores it within this type's
+// declared range. Decimal and exponent spellings do not change its value.
+func (value *notificationIntTransport) UnmarshalJSON(data []byte) error {
+	number, err := rawjson.DecodeInteger[int](data)
+	if err != nil {
+		return fmt.Errorf("decode notificationIntTransport integer: %w", err)
+	}
+	*value = notificationIntTransport(number)
+	return nil
+}
+
+// ValidatenotificationIntTransport checks decoded JSON before it becomes a service value.
+func ValidatenotificationIntTransport(value notificationIntTransport) (err error) {
+
+	return err
+}
+
 // validateNotificationOriginal checks the original typed value before JSON conversion.
 func validateNotificationOriginal(value *Notification) (err error) {
 	if value.Channels == nil {
@@ -234,6 +330,12 @@ func validateNotificationOriginal(value *Notification) (err error) {
 		if !(e == "notification" || e == "banner" || e == "flash" || e == "sound" || e == "speech") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.channels[*]", e, []any{"notification", "banner", "flash", "sound", "speech"}))
 		}
+	}
+	if !(value.Status == "open" || value.Status == "acknowledged") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.status", value.Status, []any{"open", "acknowledged"}))
+	}
+	if value.SnoozedUntil != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("value.snoozed_until", *value.SnoozedUntil, goa.FormatDateTime))
 	}
 	return err
 }
@@ -264,15 +366,19 @@ func EncodeNotification(in *Notification) ([]byte, error) {
 	var body *jsonNotificationTransport
 	{
 		body = &jsonNotificationTransport{
-			At:      &in.At,
-			Title:   &in.Title,
-			Message: &in.Message,
-			Level:   &in.Level,
-			Source:  in.Source,
-			Muted:   &in.Muted,
+			At:           &in.At,
+			Title:        &in.Title,
+			Message:      &in.Message,
+			Level:        &in.Level,
+			Source:       in.Source,
+			Muted:        &in.Muted,
+			Status:       &in.Status,
+			SnoozedUntil: in.SnoozedUntil,
 		}
 		id := notificationInt64Transport(in.ID)
 		body.ID = &id
+		reminded := notificationIntTransport(in.Reminded)
+		body.Reminded = &reminded
 		body.Channels = make([]string, len(in.Channels))
 		for i, val := range in.Channels {
 			body.Channels[i] = val
@@ -306,15 +412,19 @@ func ValidateNotificationValue(in *Notification) error {
 	var body *jsonNotificationTransport
 	{
 		body = &jsonNotificationTransport{
-			At:      &in.At,
-			Title:   &in.Title,
-			Message: &in.Message,
-			Level:   &in.Level,
-			Source:  in.Source,
-			Muted:   &in.Muted,
+			At:           &in.At,
+			Title:        &in.Title,
+			Message:      &in.Message,
+			Level:        &in.Level,
+			Source:       in.Source,
+			Muted:        &in.Muted,
+			Status:       &in.Status,
+			SnoozedUntil: in.SnoozedUntil,
 		}
 		id := notificationInt64Transport(in.ID)
 		body.ID = &id
+		reminded := notificationIntTransport(in.Reminded)
+		body.Reminded = &reminded
 		body.Channels = make([]string, len(in.Channels))
 		for i, val := range in.Channels {
 			body.Channels[i] = val
@@ -352,13 +462,16 @@ func DecodeNotification(data []byte) (out *Notification, err error) {
 	}
 	{
 		out = &Notification{
-			ID:      int64(*body.ID),
-			At:      *body.At,
-			Title:   *body.Title,
-			Message: *body.Message,
-			Level:   *body.Level,
-			Source:  body.Source,
-			Muted:   *body.Muted,
+			ID:           int64(*body.ID),
+			At:           *body.At,
+			Title:        *body.Title,
+			Message:      *body.Message,
+			Level:        *body.Level,
+			Source:       body.Source,
+			Muted:        *body.Muted,
+			Status:       *body.Status,
+			SnoozedUntil: body.SnoozedUntil,
+			Reminded:     int(*body.Reminded),
 		}
 		out.Channels = make([]string, len(body.Channels))
 		for i, val := range body.Channels {
@@ -471,13 +584,16 @@ func DecodeNotificationList(data []byte) (out *NotificationList, err error) {
 
 func decodeNotificationTransportToNotification(v *jsonNotificationTransport) *Notification {
 	res := &Notification{
-		ID:      int64(*v.ID),
-		At:      *v.At,
-		Title:   *v.Title,
-		Message: *v.Message,
-		Level:   *v.Level,
-		Source:  v.Source,
-		Muted:   *v.Muted,
+		ID:           int64(*v.ID),
+		At:           *v.At,
+		Title:        *v.Title,
+		Message:      *v.Message,
+		Level:        *v.Level,
+		Source:       v.Source,
+		Muted:        *v.Muted,
+		Status:       *v.Status,
+		SnoozedUntil: v.SnoozedUntil,
+		Reminded:     int(*v.Reminded),
 	}
 	res.Channels = make([]string, len(v.Channels))
 	for i, val := range v.Channels {
@@ -489,15 +605,19 @@ func decodeNotificationTransportToNotification(v *jsonNotificationTransport) *No
 
 func encodeNotificationToNotificationTransport(v *Notification) *jsonNotificationTransport {
 	res := &jsonNotificationTransport{
-		At:      &v.At,
-		Title:   &v.Title,
-		Message: &v.Message,
-		Level:   &v.Level,
-		Source:  v.Source,
-		Muted:   &v.Muted,
+		At:           &v.At,
+		Title:        &v.Title,
+		Message:      &v.Message,
+		Level:        &v.Level,
+		Source:       v.Source,
+		Muted:        &v.Muted,
+		Status:       &v.Status,
+		SnoozedUntil: v.SnoozedUntil,
 	}
 	id := notificationInt64Transport(v.ID)
 	res.ID = &id
+	reminded := notificationIntTransport(v.Reminded)
+	res.Reminded = &reminded
 	res.Channels = make([]string, len(v.Channels))
 	for i, val := range v.Channels {
 		res.Channels[i] = val
@@ -568,10 +688,31 @@ func validateNotificationJSONValue(path string, value any, description string) e
 			); err != nil {
 				return err
 			}
+		case "reminded":
+			if err := validateNotificationJSONValue6(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "How many times it was told again, after a snooze",
+			); err != nil {
+				return err
+			}
+		case "snoozed_until":
+			if err := validateNotificationJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "When it is told again, after the user snoozed it; left out when it is not snoozed",
+			); err != nil {
+				return err
+			}
 		case "source":
 			if err := validateNotificationJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "What the notification is about, shown with the title: the name of the project or the repository, so that the user knows which session it came from",
+				typed[key], "What the notification is about, shown with the title: the name of the directory of the project (the last element of the working directory), so that the user knows which session it came from. When the user answers in that session, the hooks of Claude Code acknowledge the open notifications of the same source",
+			); err != nil {
+				return err
+			}
+		case "status":
+			if err := validateNotificationJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "open until the user (or Claude, or a hook when the user answered in the session) acknowledges it",
 			); err != nil {
 				return err
 			}
@@ -590,7 +731,10 @@ func validateNotificationJSONValue(path string, value any, description string) e
 				"level",
 				"message",
 				"muted",
+				"reminded",
+				"snoozed_until",
 				"source",
+				"status",
 				"title",
 			})
 		}
@@ -666,6 +810,22 @@ func validateNotificationJSONValue5(path string, value any, description string) 
 	_, ok := value.(bool)
 	if !ok {
 		return invalidGeneratedFieldTypeError(field, "boolean", decodedJSONType(value), description)
+	}
+	return nil
+}
+
+// validateNotificationJSONValue6 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateNotificationJSONValue6(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "integer", "null", description)
+	}
+	_, ok := value.(json.Number)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "integer", decodedJSONType(value), description)
 	}
 	return nil
 }
@@ -935,6 +1095,14 @@ func checkNotificationNotificationValue(in *Notification, field string, active m
 			_ = item1
 			if !utf8.ValidString(string(item1)) {
 				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(generatedJSONChildPath(field, "channels", false), strconv.Itoa(index1), true))
+			}
+		}
+		if !utf8.ValidString(string(in.Status)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "status", false))
+		}
+		if in.SnoozedUntil != nil {
+			if !utf8.ValidString(string(*in.SnoozedUntil)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "snoozed_until", false))
 			}
 		}
 	}

@@ -67,6 +67,8 @@ flowchart LR
 | 🟥 `error` | 失敗した | 残るバナー · 音 · 画面の光 | Basso |
 | 🟦 `attention` | 返事や許可を待っている | 残るバナー · 音 · 画面の光 | Ping |
 
+バナーをクリックすると確認済みになり、「5 分後」「15 分後」のボタンでスヌーズすると、その時間のあとにもう一度知らせます。確認済みになった通知（フックや Claude が済みにしたものも）のバナーは消えます。
+
 `channels`（`notification` / `banner` / `flash` / `sound` / `speech`）と `sound` を渡せば、その通知だけ知らせ方を変えられます。level ごとの既定は[設定](#設定)で変えられます。通知センターが許可されていないときは、通知の代わりにバナーで知らせます。
 
 ## 設定
@@ -129,7 +131,9 @@ Claude Code のイベントで確実に知らせたいときは、`~/.claude/set
 {
   "hooks": {
     "Notification": [{ "hooks": [{ "type": "command", "command": "climenole hook" }] }],
-    "Stop": [{ "hooks": [{ "type": "command", "command": "climenole hook" }] }]
+    "Stop": [{ "hooks": [{ "type": "command", "command": "climenole hook" }] }],
+    "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "climenole hook" }] }],
+    "PostToolUse": [{ "hooks": [{ "type": "command", "command": "climenole hook" }] }]
   }
 }
 ```
@@ -139,6 +143,10 @@ Claude Code のイベントで確実に知らせたいときは、`~/.claude/set
 | `Notification`（許可や入力を待っている） | `attention` | Claude Code のメッセージ |
 | `Stop`（応答を終えた） | `success` | Claude finished |
 | `SubagentStop` | `info` | A subagent finished |
+| `UserPromptSubmit`（返事をした） | — | そのセッションの未確認の通知を確認済みにする |
+| `PostToolUse`（ツールが動いた。権限を許可したあとなど） | — | 同上 |
+
+セッションは `source`（作業ディレクトリの名前）で見分けます。`UserPromptSubmit` と `PostToolUse` があれば、返事をしたのにバナーが残ったり、スヌーズした通知が鳴り直したりしません。権限の確認を許可しても `UserPromptSubmit` は動かないので、許可待ちの通知を消すには `PostToolUse` も要ります（ツールのたびに動くので、`climenole hook` が 1 回ずつ起動します）。
 
 `climenole hook` は、climenole が動いていなくても失敗せず（終了コード 0）、Claude を止めません。`-level`・`-message`・`-channel` で上書きできます。
 
@@ -147,7 +155,9 @@ Claude Code のイベントで確実に知らせたいときは、`~/.claude/set
 ```sh
 climenole serve                         # アプリなしで待ち受ける（osascript · afplay · say）
 climenole send [-level L] [-title T] [-source S] [-channel C,...] [-sound NAME] MESSAGE
-climenole hook                          # フックの入力（stdin）から知らせる
+climenole hook                          # フックの入力（stdin）から知らせる・確認済みにする
+climenole ack ID | -source S            # 通知を確認済みにする（-source でそのセッションの全部）
+climenole snooze ID MINUTES             # 通知を何分後かにもう一度知らせる
 climenole mcp [-add] [-scope user]      # Claude Code への登録コマンド
 climenole config [-init]                # 設定を確かめる（-init で例を書き出す）
 ```

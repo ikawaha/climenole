@@ -86,6 +86,69 @@ func BuildSendPayload(notifySendBody *string) (*notify.SendPayload, error) {
 	return v, nil
 }
 
+// BuildAckPayload builds the payload for the notify ack endpoint from CLI
+// flags.
+func BuildAckPayload(notifyAckBody *string) (*notify.AckPayload, error) {
+	var err error
+	var body AckRequestBody
+	{
+		if notifyAckBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*notifyAckBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"id\": 8041198868594122729,\n      \"source\": \"a6q\"\n   }'")
+		}
+	}
+	v := &notify.AckPayload{
+		ID:     body.ID,
+		Source: body.Source,
+	}
+
+	return v, nil
+}
+
+// BuildSnoozePayload builds the payload for the notify snooze endpoint from
+// CLI flags.
+func BuildSnoozePayload(notifySnoozeBody *string, notifySnoozeID *string) (*notify.SnoozePayload, error) {
+	var err error
+	var body SnoozeRequestBody
+	{
+		if notifySnoozeBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*notifySnoozeBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"minutes\": 1002\n   }'")
+		}
+		if body.Minutes < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.minutes", body.Minutes, 1, true))
+		}
+		if body.Minutes > 1440 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.minutes", body.Minutes, 1440, false))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var id int64
+	{
+		if notifySnoozeID == nil {
+			return nil, fmt.Errorf("missing required flag --id")
+		}
+		id, err = strconv.ParseInt(*notifySnoozeID, 10, 64)
+		if err != nil {
+			return nil, fmt.Errorf("invalid value for id, must be INT64")
+		}
+	}
+	v := &notify.SnoozePayload{
+		Minutes: body.Minutes,
+	}
+	v.ID = id
+
+	return v, nil
+}
+
 // BuildListPayload builds the payload for the notify list endpoint from CLI
 // flags.
 func BuildListPayload(notifyListLimit string) (*notify.ListPayload, error) {

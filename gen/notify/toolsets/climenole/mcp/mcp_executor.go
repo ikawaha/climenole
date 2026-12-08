@@ -23,6 +23,8 @@ import (
 func NewMCPExecutor(caller mcpruntime.Caller) runtime.ToolCallExecutor {
 	return runtime.ToolCallExecutorFunc(func(ctx context.Context, _ *runtime.ToolCallMeta, call *runtime.ToolCall) (*runtime.ToolExecutionResult, error) {
 		switch call.Name {
+		case genclimenole.AcknowledgeNotification:
+			return runtime.ExecuteMCPTool(ctx, caller, call, "acknowledge_notification", genclimenole.SpecAcknowledgeNotification())
 		case genclimenole.ListNotifications:
 			return runtime.ExecuteMCPTool(ctx, caller, call, "list_notifications", genclimenole.SpecListNotifications())
 		case genclimenole.Notify:

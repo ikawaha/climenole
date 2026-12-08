@@ -61,6 +61,178 @@ func DecodeSendRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.De
 	}
 }
 
+// EncodeAckResponse returns an encoder for responses returned by the notify
+// ack endpoint.
+func EncodeAckResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*notify.AckResult)
+		enc := encoder(ctx, w)
+		body := NewAckResponseBody(res)
+		w.WriteHeader(http.StatusOK)
+		return enc.Encode(body)
+	}
+}
+
+// DecodeAckRequest returns a decoder for requests sent to the notify ack
+// endpoint.
+func DecodeAckRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*notify.AckPayload, error) {
+	return func(r *http.Request) (*notify.AckPayload, error) {
+		var payload *notify.AckPayload
+		var (
+			body AckRequestBody
+			err  error
+		)
+		err = decoder(r).Decode(&body)
+		if err != nil {
+			if errors.Is(err, io.EOF) {
+				return payload, goa.MissingPayloadError()
+			}
+			var gerr *goa.ServiceError
+			if errors.As(err, &gerr) {
+				return payload, gerr
+			}
+			return payload, goa.DecodePayloadError(err.Error())
+		}
+		err = ValidateAckRequestBody(&body)
+		if err != nil {
+			return payload, err
+		}
+		payload = NewAckPayload(&body)
+
+		return payload, nil
+	}
+}
+
+// EncodeAckError returns an encoder for errors returned by the ack notify
+// endpoint.
+func EncodeAckError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "not_found":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewAckNotFoundResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusNotFound)
+			return enc.Encode(body)
+		case "bad_request":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewAckBadRequestResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusBadRequest)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
+// EncodeSnoozeResponse returns an encoder for responses returned by the notify
+// snooze endpoint.
+func EncodeSnoozeResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*notify.Notification)
+		enc := encoder(ctx, w)
+		body := NewSnoozeResponseBody(res)
+		w.WriteHeader(http.StatusOK)
+		return enc.Encode(body)
+	}
+}
+
+// DecodeSnoozeRequest returns a decoder for requests sent to the notify snooze
+// endpoint.
+func DecodeSnoozeRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*notify.SnoozePayload, error) {
+	return func(r *http.Request) (*notify.SnoozePayload, error) {
+		var payload *notify.SnoozePayload
+		var (
+			body SnoozeRequestBody
+			err  error
+		)
+		err = decoder(r).Decode(&body)
+		if err != nil {
+			if errors.Is(err, io.EOF) {
+				return payload, goa.MissingPayloadError()
+			}
+			var gerr *goa.ServiceError
+			if errors.As(err, &gerr) {
+				return payload, gerr
+			}
+			return payload, goa.DecodePayloadError(err.Error())
+		}
+		err = ValidateSnoozeRequestBody(&body)
+		if err != nil {
+			return payload, err
+		}
+
+		var (
+			id int64
+
+			params = mux.Vars(r)
+		)
+		{
+			idRaw := params["id"]
+			v, err2 := strconv.ParseInt(idRaw, 10, 64)
+			if err2 != nil {
+				err = goa.MergeErrors(err, goa.InvalidFieldTypeError("id", idRaw, "integer"))
+			}
+			id = v
+		}
+		if err != nil {
+			return payload, err
+		}
+		payload = NewSnoozePayload(&body, id)
+
+		return payload, nil
+	}
+}
+
+// EncodeSnoozeError returns an encoder for errors returned by the snooze
+// notify endpoint.
+func EncodeSnoozeError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "not_found":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewSnoozeNotFoundResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusNotFound)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
 // EncodeListResponse returns an encoder for responses returned by the notify
 // list endpoint.
 func EncodeListResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
@@ -113,13 +285,16 @@ func DecodeListRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.De
 // *NotificationResponseBody from a value of type *notify.Notification.
 func marshalNotifyNotificationToNotificationResponseBody(v *notify.Notification) *NotificationResponseBody {
 	res := &NotificationResponseBody{
-		ID:      v.ID,
-		At:      v.At,
-		Title:   v.Title,
-		Message: v.Message,
-		Level:   v.Level,
-		Source:  v.Source,
-		Muted:   v.Muted,
+		ID:           v.ID,
+		At:           v.At,
+		Title:        v.Title,
+		Message:      v.Message,
+		Level:        v.Level,
+		Source:       v.Source,
+		Muted:        v.Muted,
+		Status:       v.Status,
+		SnoozedUntil: v.SnoozedUntil,
+		Reminded:     v.Reminded,
 	}
 	if v.Channels != nil {
 		res.Channels = make([]string, len(v.Channels))

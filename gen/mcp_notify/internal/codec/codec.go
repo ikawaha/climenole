@@ -19,6 +19,67 @@ import (
 	goa "goa.design/goa/v3/pkg"
 )
 
+// AckPayloadInt64Transport stores JSON fields until they have been validated.
+type AckPayloadInt64Transport int64
+
+// UnmarshalJSON reads an exact whole JSON number and stores it within this type's
+// declared range. Decimal and exponent spellings do not change its value.
+func (value *AckPayloadInt64Transport) UnmarshalJSON(data []byte) error {
+	number, err := rawjson.DecodeInteger[int64](data)
+	if err != nil {
+		return fmt.Errorf("decode AckPayloadInt64Transport integer: %w", err)
+	}
+	*value = AckPayloadInt64Transport(number)
+	return nil
+}
+
+// ValidateAckPayloadInt64Transport checks decoded JSON before it becomes a service value.
+func ValidateAckPayloadInt64Transport(value AckPayloadInt64Transport) (err error) {
+
+	return err
+}
+
+// AckPayloadTransport stores JSON fields until they have been validated.
+type AckPayloadTransport struct {
+	// ID of the notification to acknowledge
+	ID *AckPayloadInt64Transport `json:"id,omitempty"`
+	// Acknowledge all the open notifications of this source
+	Source *string `json:"source,omitempty"`
+}
+
+// ValidateAckPayloadTransport checks decoded JSON before it becomes a service value.
+func ValidateAckPayloadTransport(value *AckPayloadTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Source != nil {
+		if utf8.RuneCountInString(*value.Source) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.source", *value.Source, utf8.RuneCountInString(*value.Source), 1, true))
+		}
+		if utf8.RuneCountInString(*value.Source) > 100 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.source", *value.Source, utf8.RuneCountInString(*value.Source), 100, false))
+		}
+	}
+	return err
+}
+
+// AckResultTransport stores JSON fields until they have been validated.
+type AckResultTransport struct {
+	// IDs of the notifications acknowledged now; empty when there were none open
+	Acknowledged []int64 `json:"acknowledged"`
+}
+
+// ValidateAckResultTransport checks decoded JSON before it becomes a service value.
+func ValidateAckResultTransport(value *AckResultTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Acknowledged == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("acknowledged", "body"))
+	}
+	return err
+}
+
 // ListPayloadIntTransport stores JSON fields until they have been validated.
 type ListPayloadIntTransport int
 
@@ -78,13 +139,24 @@ type ListResultNotificationTransport struct {
 	// question, a permission, a choice
 	Level *string `json:"level"`
 	// What the notification is about, shown with the title: the name of the
-	// project or the repository, so that the user knows which session it came from
+	// directory of the project (the last element of the working directory), so
+	// that the user knows which session it came from. When the user answers in
+	// that session, the hooks of Claude Code acknowledge the open notifications of
+	// the same source
 	Source *string `json:"source,omitempty"`
 	// How it was told; empty when the user muted the notifications or none of the
 	// channels worked
 	Channels []string `json:"channels"`
 	// The user muted the notifications: it was kept in the history but not told
 	Muted *bool `json:"muted"`
+	// open until the user (or Claude, or a hook when the user answered in the
+	// session) acknowledges it
+	Status *string `json:"status"`
+	// When it is told again, after the user snoozed it; left out when it is not
+	// snoozed
+	SnoozedUntil *string `json:"snoozed_until,omitempty"`
+	// How many times it was told again, after a snooze
+	Reminded *int `json:"reminded"`
 }
 
 // ValidateListResultNotificationTransport checks decoded JSON before it becomes a service value.
@@ -113,6 +185,12 @@ func ValidateListResultNotificationTransport(value *ListResultNotificationTransp
 	if value.Muted == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("muted", "body"))
 	}
+	if value.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
+	}
+	if value.Reminded == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reminded", "body"))
+	}
 	if value.At != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.at", *value.At, goa.FormatDateTime))
 	}
@@ -125,6 +203,14 @@ func ValidateListResultNotificationTransport(value *ListResultNotificationTransp
 		if !(e == "notification" || e == "banner" || e == "flash" || e == "sound" || e == "speech") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.channels[*]", e, []any{"notification", "banner", "flash", "sound", "speech"}))
 		}
+	}
+	if value.Status != nil {
+		if !(*value.Status == "open" || *value.Status == "acknowledged") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *value.Status, []any{"open", "acknowledged"}))
+		}
+	}
+	if value.SnoozedUntil != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.snoozed_until", *value.SnoozedUntil, goa.FormatDateTime))
 	}
 	return err
 }
@@ -165,7 +251,10 @@ type SendPayloadTransport struct {
 	// question, a permission, a choice
 	Level *string `json:"level,omitempty"`
 	// What the notification is about, shown with the title: the name of the
-	// project or the repository, so that the user knows which session it came from
+	// directory of the project (the last element of the working directory), so
+	// that the user knows which session it came from. When the user answers in
+	// that session, the hooks of Claude Code acknowledge the open notifications of
+	// the same source
 	Source *string `json:"source,omitempty"`
 	// How to tell it, instead of the ones of the level: notification (the
 	// notification center of macOS), banner (a banner at the top right of the
@@ -240,13 +329,24 @@ type SendResultTransport struct {
 	// question, a permission, a choice
 	Level *string `json:"level"`
 	// What the notification is about, shown with the title: the name of the
-	// project or the repository, so that the user knows which session it came from
+	// directory of the project (the last element of the working directory), so
+	// that the user knows which session it came from. When the user answers in
+	// that session, the hooks of Claude Code acknowledge the open notifications of
+	// the same source
 	Source *string `json:"source,omitempty"`
 	// How it was told; empty when the user muted the notifications or none of the
 	// channels worked
 	Channels []string `json:"channels"`
 	// The user muted the notifications: it was kept in the history but not told
 	Muted *bool `json:"muted"`
+	// open until the user (or Claude, or a hook when the user answered in the
+	// session) acknowledges it
+	Status *string `json:"status"`
+	// When it is told again, after the user snoozed it; left out when it is not
+	// snoozed
+	SnoozedUntil *string `json:"snoozed_until,omitempty"`
+	// How many times it was told again, after a snooze
+	Reminded *int `json:"reminded"`
 }
 
 // ValidateSendResultTransport checks decoded JSON before it becomes a service value.
@@ -275,6 +375,12 @@ func ValidateSendResultTransport(value *SendResultTransport) (err error) {
 	if value.Muted == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("muted", "body"))
 	}
+	if value.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
+	}
+	if value.Reminded == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reminded", "body"))
+	}
 	if value.At != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.at", *value.At, goa.FormatDateTime))
 	}
@@ -288,7 +394,64 @@ func ValidateSendResultTransport(value *SendResultTransport) (err error) {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.channels[*]", e, []any{"notification", "banner", "flash", "sound", "speech"}))
 		}
 	}
+	if value.Status != nil {
+		if !(*value.Status == "open" || *value.Status == "acknowledged") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *value.Status, []any{"open", "acknowledged"}))
+		}
+	}
+	if value.SnoozedUntil != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.snoozed_until", *value.SnoozedUntil, goa.FormatDateTime))
+	}
 	return err
+}
+
+// DecodeAckPayload checks JSON field names from the Goa design and returns a service value.
+func DecodeAckPayload(data []byte) (out *notify.AckPayload, err error) {
+	var body *AckPayloadTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode AckPayload JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode AckPayload JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode AckPayload JSON after first value: %w", err)
+	}
+	if err := ValidateAckPayloadTransport(body); err != nil {
+		return out, fmt.Errorf("validate AckPayload JSON: %w", err)
+	}
+	{
+		out = &notify.AckPayload{
+			Source: body.Source,
+		}
+		if body.ID != nil {
+			id := int64(*body.ID)
+			out.ID = &id
+		}
+	}
+	return out, nil
+}
+
+// EncodeAckResult turns a service value into JSON using the field names in the Goa design.
+func EncodeAckResult(in *notify.AckResult) ([]byte, error) {
+	var body *AckResultTransport
+	{
+		body = &AckResultTransport{}
+		body.Acknowledged = make([]int64, len(in.Acknowledged))
+		for i, val := range in.Acknowledged {
+			body.Acknowledged[i] = val
+		}
+	}
+	if err := ValidateAckResultTransport(body); err != nil {
+		return nil, fmt.Errorf("validate AckResult JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode AckResult JSON: %w", err)
+	}
+	return data, nil
 }
 
 // DecodeListPayload checks JSON field names from the Goa design and returns a service value.
@@ -389,13 +552,16 @@ func EncodeSendResult(in *notify.Notification) ([]byte, error) {
 	var body *SendResultTransport
 	{
 		body = &SendResultTransport{
-			ID:      &in.ID,
-			At:      &in.At,
-			Title:   &in.Title,
-			Message: &in.Message,
-			Level:   &in.Level,
-			Source:  in.Source,
-			Muted:   &in.Muted,
+			ID:           &in.ID,
+			At:           &in.At,
+			Title:        &in.Title,
+			Message:      &in.Message,
+			Level:        &in.Level,
+			Source:       in.Source,
+			Muted:        &in.Muted,
+			Status:       &in.Status,
+			SnoozedUntil: in.SnoozedUntil,
+			Reminded:     &in.Reminded,
 		}
 		body.Channels = make([]string, len(in.Channels))
 		for i, val := range in.Channels {
@@ -414,13 +580,16 @@ func EncodeSendResult(in *notify.Notification) ([]byte, error) {
 
 func encodeNotificationToListResultNotificationTransport(v *notify.Notification) *ListResultNotificationTransport {
 	res := &ListResultNotificationTransport{
-		ID:      &v.ID,
-		At:      &v.At,
-		Title:   &v.Title,
-		Message: &v.Message,
-		Level:   &v.Level,
-		Source:  v.Source,
-		Muted:   &v.Muted,
+		ID:           &v.ID,
+		At:           &v.At,
+		Title:        &v.Title,
+		Message:      &v.Message,
+		Level:        &v.Level,
+		Source:       v.Source,
+		Muted:        &v.Muted,
+		Status:       &v.Status,
+		SnoozedUntil: v.SnoozedUntil,
+		Reminded:     &v.Reminded,
 	}
 	res.Channels = make([]string, len(v.Channels))
 	for i, val := range v.Channels {

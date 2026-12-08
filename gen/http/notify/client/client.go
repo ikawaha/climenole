@@ -20,6 +20,12 @@ type Client struct {
 	// Send Doer is the HTTP client used to make requests to the send endpoint.
 	SendDoer goahttp.Doer
 
+	// Ack Doer is the HTTP client used to make requests to the ack endpoint.
+	AckDoer goahttp.Doer
+
+	// Snooze Doer is the HTTP client used to make requests to the snooze endpoint.
+	SnoozeDoer goahttp.Doer
+
 	// List Doer is the HTTP client used to make requests to the list endpoint.
 	ListDoer goahttp.Doer
 
@@ -44,6 +50,8 @@ func NewClient(
 ) *Client {
 	return &Client{
 		SendDoer:            doer,
+		AckDoer:             doer,
+		SnoozeDoer:          doer,
 		ListDoer:            doer,
 		RestoreResponseBody: restoreBody,
 		scheme:              scheme,
@@ -72,6 +80,54 @@ func (c *Client) Send() goa.Endpoint {
 		resp, err := c.SendDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("notify", "send", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// Ack returns an endpoint that makes HTTP requests to the notify service ack
+// server.
+func (c *Client) Ack() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeAckRequest(c.encoder)
+		decodeResponse = DecodeAckResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildAckRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.AckDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("notify", "ack", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// Snooze returns an endpoint that makes HTTP requests to the notify service
+// snooze server.
+func (c *Client) Snooze() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeSnoozeRequest(c.encoder)
+		decodeResponse = DecodeSnoozeResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildSnoozeRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.SnoozeDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("notify", "snooze", err)
 		}
 		return decodeResponse(resp)
 	}

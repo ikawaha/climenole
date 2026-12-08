@@ -26,7 +26,10 @@ type SendRequestBody struct {
 	// question, a permission, a choice
 	Level string `form:"level" json:"level" xml:"level"`
 	// What the notification is about, shown with the title: the name of the
-	// project or the repository, so that the user knows which session it came from
+	// directory of the project (the last element of the working directory), so
+	// that the user knows which session it came from. When the user answers in
+	// that session, the hooks of Claude Code acknowledge the open notifications of
+	// the same source
 	Source *string `form:"source,omitempty" json:"source,omitempty" xml:"source,omitempty"`
 	// How to tell it, instead of the ones of the level: notification (the
 	// notification center of macOS), banner (a banner at the top right of the
@@ -38,6 +41,22 @@ type SendRequestBody struct {
 	// Bottle, Frog, Funk, Glass, Hero, Morse, Ping, Pop, Purr, Sosumi, Submarine
 	// or Tink
 	Sound *string `form:"sound,omitempty" json:"sound,omitempty" xml:"sound,omitempty"`
+}
+
+// AckRequestBody is the type of the "notify" service "ack" endpoint HTTP
+// request body.
+type AckRequestBody struct {
+	// ID of the notification to acknowledge
+	ID *int64 `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Acknowledge all the open notifications of this source
+	Source *string `form:"source,omitempty" json:"source,omitempty" xml:"source,omitempty"`
+}
+
+// SnoozeRequestBody is the type of the "notify" service "snooze" endpoint HTTP
+// request body.
+type SnoozeRequestBody struct {
+	// Tell it again after this many minutes
+	Minutes int `form:"minutes" json:"minutes" xml:"minutes"`
 }
 
 // SendResponseBody is the type of the "notify" service "send" endpoint HTTP
@@ -58,19 +77,129 @@ type SendResponseBody struct {
 	// question, a permission, a choice
 	Level *string `form:"level,omitempty" json:"level,omitempty" xml:"level,omitempty"`
 	// What the notification is about, shown with the title: the name of the
-	// project or the repository, so that the user knows which session it came from
+	// directory of the project (the last element of the working directory), so
+	// that the user knows which session it came from. When the user answers in
+	// that session, the hooks of Claude Code acknowledge the open notifications of
+	// the same source
 	Source *string `form:"source,omitempty" json:"source,omitempty" xml:"source,omitempty"`
 	// How it was told; empty when the user muted the notifications or none of the
 	// channels worked
 	Channels []string `form:"channels,omitempty" json:"channels,omitempty" xml:"channels,omitempty"`
 	// The user muted the notifications: it was kept in the history but not told
 	Muted *bool `form:"muted,omitempty" json:"muted,omitempty" xml:"muted,omitempty"`
+	// open until the user (or Claude, or a hook when the user answered in the
+	// session) acknowledges it
+	Status *string `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
+	// When it is told again, after the user snoozed it; left out when it is not
+	// snoozed
+	SnoozedUntil *string `form:"snoozed_until,omitempty" json:"snoozed_until,omitempty" xml:"snoozed_until,omitempty"`
+	// How many times it was told again, after a snooze
+	Reminded *int `form:"reminded,omitempty" json:"reminded,omitempty" xml:"reminded,omitempty"`
+}
+
+// AckResponseBody is the type of the "notify" service "ack" endpoint HTTP
+// response body.
+type AckResponseBody struct {
+	// IDs of the notifications acknowledged now; empty when there were none open
+	Acknowledged []int64 `form:"acknowledged,omitempty" json:"acknowledged,omitempty" xml:"acknowledged,omitempty"`
+}
+
+// SnoozeResponseBody is the type of the "notify" service "snooze" endpoint
+// HTTP response body.
+type SnoozeResponseBody struct {
+	// ID of the notification
+	ID *int64 `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// When it was sent
+	At *string `form:"at,omitempty" json:"at,omitempty" xml:"at,omitempty"`
+	// Title
+	Title *string `form:"title,omitempty" json:"title,omitempty" xml:"title,omitempty"`
+	// Message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// How much it asks of the user, which chooses how it is told when channels is
+	// left out: info (a notification), success (a notification and a sound),
+	// warning (a banner and a sound), error and attention (a banner, a sound and a
+	// flash of the screen). attention is for when Claude waits for the user: a
+	// question, a permission, a choice
+	Level *string `form:"level,omitempty" json:"level,omitempty" xml:"level,omitempty"`
+	// What the notification is about, shown with the title: the name of the
+	// directory of the project (the last element of the working directory), so
+	// that the user knows which session it came from. When the user answers in
+	// that session, the hooks of Claude Code acknowledge the open notifications of
+	// the same source
+	Source *string `form:"source,omitempty" json:"source,omitempty" xml:"source,omitempty"`
+	// How it was told; empty when the user muted the notifications or none of the
+	// channels worked
+	Channels []string `form:"channels,omitempty" json:"channels,omitempty" xml:"channels,omitempty"`
+	// The user muted the notifications: it was kept in the history but not told
+	Muted *bool `form:"muted,omitempty" json:"muted,omitempty" xml:"muted,omitempty"`
+	// open until the user (or Claude, or a hook when the user answered in the
+	// session) acknowledges it
+	Status *string `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
+	// When it is told again, after the user snoozed it; left out when it is not
+	// snoozed
+	SnoozedUntil *string `form:"snoozed_until,omitempty" json:"snoozed_until,omitempty" xml:"snoozed_until,omitempty"`
+	// How many times it was told again, after a snooze
+	Reminded *int `form:"reminded,omitempty" json:"reminded,omitempty" xml:"reminded,omitempty"`
 }
 
 // ListResponseBody is the type of the "notify" service "list" endpoint HTTP
 // response body.
 type ListResponseBody struct {
 	Notifications []*NotificationResponseBody `form:"notifications,omitempty" json:"notifications,omitempty" xml:"notifications,omitempty"`
+}
+
+// AckNotFoundResponseBody is the type of the "notify" service "ack" endpoint
+// HTTP response body for the "not_found" error.
+type AckNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// AckBadRequestResponseBody is the type of the "notify" service "ack" endpoint
+// HTTP response body for the "bad_request" error.
+type AckBadRequestResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// SnoozeNotFoundResponseBody is the type of the "notify" service "snooze"
+// endpoint HTTP response body for the "not_found" error.
+type SnoozeNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
 }
 
 // NotificationResponseBody is used to define fields on response body types.
@@ -90,13 +219,24 @@ type NotificationResponseBody struct {
 	// question, a permission, a choice
 	Level *string `form:"level,omitempty" json:"level,omitempty" xml:"level,omitempty"`
 	// What the notification is about, shown with the title: the name of the
-	// project or the repository, so that the user knows which session it came from
+	// directory of the project (the last element of the working directory), so
+	// that the user knows which session it came from. When the user answers in
+	// that session, the hooks of Claude Code acknowledge the open notifications of
+	// the same source
 	Source *string `form:"source,omitempty" json:"source,omitempty" xml:"source,omitempty"`
 	// How it was told; empty when the user muted the notifications or none of the
 	// channels worked
 	Channels []string `form:"channels,omitempty" json:"channels,omitempty" xml:"channels,omitempty"`
 	// The user muted the notifications: it was kept in the history but not told
 	Muted *bool `form:"muted,omitempty" json:"muted,omitempty" xml:"muted,omitempty"`
+	// open until the user (or Claude, or a hook when the user answered in the
+	// session) acknowledges it
+	Status *string `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
+	// When it is told again, after the user snoozed it; left out when it is not
+	// snoozed
+	SnoozedUntil *string `form:"snoozed_until,omitempty" json:"snoozed_until,omitempty" xml:"snoozed_until,omitempty"`
+	// How many times it was told again, after a snooze
+	Reminded *int `form:"reminded,omitempty" json:"reminded,omitempty" xml:"reminded,omitempty"`
 }
 
 // NewSendRequestBody builds the HTTP request body from the payload of the
@@ -124,21 +264,120 @@ func NewSendRequestBody(p *notify.SendPayload) *SendRequestBody {
 	return body
 }
 
+// NewAckRequestBody builds the HTTP request body from the payload of the "ack"
+// endpoint of the "notify" service.
+func NewAckRequestBody(p *notify.AckPayload) *AckRequestBody {
+	body := &AckRequestBody{
+		ID:     p.ID,
+		Source: p.Source,
+	}
+	return body
+}
+
+// NewSnoozeRequestBody builds the HTTP request body from the payload of the
+// "snooze" endpoint of the "notify" service.
+func NewSnoozeRequestBody(p *notify.SnoozePayload) *SnoozeRequestBody {
+	body := &SnoozeRequestBody{
+		Minutes: p.Minutes,
+	}
+	return body
+}
+
 // NewSendNotificationOK builds a "notify" service "send" endpoint result from
 // a HTTP "OK" response.
 func NewSendNotificationOK(body *SendResponseBody) *notify.Notification {
 	v := &notify.Notification{
-		ID:      *body.ID,
-		At:      *body.At,
-		Title:   *body.Title,
-		Message: *body.Message,
-		Level:   *body.Level,
-		Source:  body.Source,
-		Muted:   *body.Muted,
+		ID:           *body.ID,
+		At:           *body.At,
+		Title:        *body.Title,
+		Message:      *body.Message,
+		Level:        *body.Level,
+		Source:       body.Source,
+		Muted:        *body.Muted,
+		Status:       *body.Status,
+		SnoozedUntil: body.SnoozedUntil,
+		Reminded:     *body.Reminded,
 	}
 	v.Channels = make([]string, len(body.Channels))
 	for i, val := range body.Channels {
 		v.Channels[i] = val
+	}
+
+	return v
+}
+
+// NewAckResultOK builds a "notify" service "ack" endpoint result from a HTTP
+// "OK" response.
+func NewAckResultOK(body *AckResponseBody) *notify.AckResult {
+	v := &notify.AckResult{}
+	v.Acknowledged = make([]int64, len(body.Acknowledged))
+	for i, val := range body.Acknowledged {
+		v.Acknowledged[i] = val
+	}
+
+	return v
+}
+
+// NewAckNotFound builds a notify service ack endpoint not_found error.
+func NewAckNotFound(body *AckNotFoundResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewAckBadRequest builds a notify service ack endpoint bad_request error.
+func NewAckBadRequest(body *AckBadRequestResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewSnoozeNotificationOK builds a "notify" service "snooze" endpoint result
+// from a HTTP "OK" response.
+func NewSnoozeNotificationOK(body *SnoozeResponseBody) *notify.Notification {
+	v := &notify.Notification{
+		ID:           *body.ID,
+		At:           *body.At,
+		Title:        *body.Title,
+		Message:      *body.Message,
+		Level:        *body.Level,
+		Source:       body.Source,
+		Muted:        *body.Muted,
+		Status:       *body.Status,
+		SnoozedUntil: body.SnoozedUntil,
+		Reminded:     *body.Reminded,
+	}
+	v.Channels = make([]string, len(body.Channels))
+	for i, val := range body.Channels {
+		v.Channels[i] = val
+	}
+
+	return v
+}
+
+// NewSnoozeNotFound builds a notify service snooze endpoint not_found error.
+func NewSnoozeNotFound(body *SnoozeNotFoundResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
 	}
 
 	return v
@@ -183,6 +422,12 @@ func ValidateSendResponseBody(body *SendResponseBody) (err error) {
 	if body.Muted == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("muted", "body"))
 	}
+	if body.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
+	}
+	if body.Reminded == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reminded", "body"))
+	}
 	if body.At != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.at", *body.At, goa.FormatDateTime))
 	}
@@ -195,6 +440,75 @@ func ValidateSendResponseBody(body *SendResponseBody) (err error) {
 		if !(e == "notification" || e == "banner" || e == "flash" || e == "sound" || e == "speech") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.channels[*]", e, []any{"notification", "banner", "flash", "sound", "speech"}))
 		}
+	}
+	if body.Status != nil {
+		if !(*body.Status == "open" || *body.Status == "acknowledged") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *body.Status, []any{"open", "acknowledged"}))
+		}
+	}
+	if body.SnoozedUntil != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.snoozed_until", *body.SnoozedUntil, goa.FormatDateTime))
+	}
+	return
+}
+
+// ValidateAckResponseBody runs the validations defined on AckResponseBody
+func ValidateAckResponseBody(body *AckResponseBody) (err error) {
+	if body.Acknowledged == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("acknowledged", "body"))
+	}
+	return
+}
+
+// ValidateSnoozeResponseBody runs the validations defined on SnoozeResponseBody
+func ValidateSnoozeResponseBody(body *SnoozeResponseBody) (err error) {
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.At == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("at", "body"))
+	}
+	if body.Title == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("title", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Level == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("level", "body"))
+	}
+	if body.Channels == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("channels", "body"))
+	}
+	if body.Muted == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("muted", "body"))
+	}
+	if body.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
+	}
+	if body.Reminded == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reminded", "body"))
+	}
+	if body.At != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.at", *body.At, goa.FormatDateTime))
+	}
+	if body.Level != nil {
+		if !(*body.Level == "info" || *body.Level == "success" || *body.Level == "warning" || *body.Level == "error" || *body.Level == "attention") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.level", *body.Level, []any{"info", "success", "warning", "error", "attention"}))
+		}
+	}
+	for _, e := range body.Channels {
+		if !(e == "notification" || e == "banner" || e == "flash" || e == "sound" || e == "speech") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.channels[*]", e, []any{"notification", "banner", "flash", "sound", "speech"}))
+		}
+	}
+	if body.Status != nil {
+		if !(*body.Status == "open" || *body.Status == "acknowledged") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *body.Status, []any{"open", "acknowledged"}))
+		}
+	}
+	if body.SnoozedUntil != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.snoozed_until", *body.SnoozedUntil, goa.FormatDateTime))
 	}
 	return
 }
@@ -210,6 +524,78 @@ func ValidateListResponseBody(body *ListResponseBody) (err error) {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
+	}
+	return
+}
+
+// ValidateAckNotFoundResponseBody runs the validations defined on
+// AckNotFoundResponseBody
+func ValidateAckNotFoundResponseBody(body *AckNotFoundResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateAckBadRequestResponseBody runs the validations defined on
+// AckBadRequestResponseBody
+func ValidateAckBadRequestResponseBody(body *AckBadRequestResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateSnoozeNotFoundResponseBody runs the validations defined on
+// SnoozeNotFoundResponseBody
+func ValidateSnoozeNotFoundResponseBody(body *SnoozeNotFoundResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
 	}
 	return
 }
@@ -237,6 +623,12 @@ func ValidateNotificationResponseBody(body *NotificationResponseBody) (err error
 	if body.Muted == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("muted", "body"))
 	}
+	if body.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
+	}
+	if body.Reminded == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reminded", "body"))
+	}
 	if body.At != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.at", *body.At, goa.FormatDateTime))
 	}
@@ -249,6 +641,14 @@ func ValidateNotificationResponseBody(body *NotificationResponseBody) (err error
 		if !(e == "notification" || e == "banner" || e == "flash" || e == "sound" || e == "speech") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.channels[*]", e, []any{"notification", "banner", "flash", "sound", "speech"}))
 		}
+	}
+	if body.Status != nil {
+		if !(*body.Status == "open" || *body.Status == "acknowledged") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *body.Status, []any{"open", "acknowledged"}))
+		}
+	}
+	if body.SnoozedUntil != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.snoozed_until", *body.SnoozedUntil, goa.FormatDateTime))
 	}
 	return
 }
@@ -277,6 +677,12 @@ func validateNotificationResponseBody(body *NotificationResponseBody, path strin
 	if body.Muted == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("muted", path))
 	}
+	if body.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", path))
+	}
+	if body.Reminded == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reminded", path))
+	}
 	if body.At != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat(path+".at", *body.At, goa.FormatDateTime))
 	}
@@ -289,6 +695,14 @@ func validateNotificationResponseBody(body *NotificationResponseBody, path strin
 		if !(e == "notification" || e == "banner" || e == "flash" || e == "sound" || e == "speech") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".channels[*]", e, []any{"notification", "banner", "flash", "sound", "speech"}))
 		}
+	}
+	if body.Status != nil {
+		if !(*body.Status == "open" || *body.Status == "acknowledged") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".status", *body.Status, []any{"open", "acknowledged"}))
+		}
+	}
+	if body.SnoozedUntil != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat(path+".snoozed_until", *body.SnoozedUntil, goa.FormatDateTime))
 	}
 	return
 }

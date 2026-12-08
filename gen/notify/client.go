@@ -15,15 +15,19 @@ import (
 
 // Client is the "notify" service client.
 type Client struct {
-	SendEndpoint goa.Endpoint
-	ListEndpoint goa.Endpoint
+	SendEndpoint   goa.Endpoint
+	AckEndpoint    goa.Endpoint
+	SnoozeEndpoint goa.Endpoint
+	ListEndpoint   goa.Endpoint
 }
 
 // NewClient initializes a "notify" service client given the endpoints.
-func NewClient(send, list goa.Endpoint) *Client {
+func NewClient(send, ack, snooze, list goa.Endpoint) *Client {
 	return &Client{
-		SendEndpoint: send,
-		ListEndpoint: list,
+		SendEndpoint:   send,
+		AckEndpoint:    ack,
+		SnoozeEndpoint: snooze,
+		ListEndpoint:   list,
 	}
 }
 
@@ -31,6 +35,33 @@ func NewClient(send, list goa.Endpoint) *Client {
 func (c *Client) Send(ctx context.Context, p *SendPayload) (res *Notification, err error) {
 	var ires any
 	ires, err = c.SendEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*Notification), nil
+}
+
+// Ack calls the "ack" endpoint of the "notify" service.
+// Ack may return the following errors:
+//   - "not_found" (type *goa.ServiceError): No notification has the id
+//   - "bad_request" (type *goa.ServiceError): Neither id nor source is given, or both are
+//   - error: internal error
+func (c *Client) Ack(ctx context.Context, p *AckPayload) (res *AckResult, err error) {
+	var ires any
+	ires, err = c.AckEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*AckResult), nil
+}
+
+// Snooze calls the "snooze" endpoint of the "notify" service.
+// Snooze may return the following errors:
+//   - "not_found" (type *goa.ServiceError): No notification has the id
+//   - error: internal error
+func (c *Client) Snooze(ctx context.Context, p *SnoozePayload) (res *Notification, err error) {
+	var ires any
+	ires, err = c.SnoozeEndpoint(ctx, p)
 	if err != nil {
 		return
 	}

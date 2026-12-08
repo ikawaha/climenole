@@ -15,21 +15,27 @@ import (
 
 // Endpoints wraps the "notify" service endpoints.
 type Endpoints struct {
-	Send goa.Endpoint
-	List goa.Endpoint
+	Send   goa.Endpoint
+	Ack    goa.Endpoint
+	Snooze goa.Endpoint
+	List   goa.Endpoint
 }
 
 // NewEndpoints wraps the methods of the "notify" service with endpoints.
 func NewEndpoints(s Service) *Endpoints {
 	return &Endpoints{
-		Send: NewSendEndpoint(s),
-		List: NewListEndpoint(s),
+		Send:   NewSendEndpoint(s),
+		Ack:    NewAckEndpoint(s),
+		Snooze: NewSnoozeEndpoint(s),
+		List:   NewListEndpoint(s),
 	}
 }
 
 // Use applies the given middleware to all the "notify" service endpoints.
 func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.Send = m(e.Send)
+	e.Ack = m(e.Ack)
+	e.Snooze = m(e.Snooze)
 	e.List = m(e.List)
 }
 
@@ -39,6 +45,24 @@ func NewSendEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
 		p := req.(*SendPayload)
 		return s.Send(ctx, p)
+	}
+}
+
+// NewAckEndpoint returns an endpoint function that calls the method "ack" of
+// service "notify".
+func NewAckEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*AckPayload)
+		return s.Ack(ctx, p)
+	}
+}
+
+// NewSnoozeEndpoint returns an endpoint function that calls the method
+// "snooze" of service "notify".
+func NewSnoozeEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*SnoozePayload)
+		return s.Snooze(ctx, p)
 	}
 }
 

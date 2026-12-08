@@ -8,6 +8,18 @@
 package climenole
 
 type (
+	// AcknowledgeNotificationPayload defines the JSON payload for the climenole.acknowledge_notification tool.
+	AcknowledgeNotificationPayload = struct {
+		// ID of the notification to acknowledge
+		ID *int64
+		// Acknowledge all the open notifications of this source
+		Source *string
+	}
+	// AcknowledgeNotificationResult defines the JSON result for the climenole.acknowledge_notification tool.
+	AcknowledgeNotificationResult = struct {
+		// IDs of the notifications acknowledged now; empty when there were none open
+		Acknowledged []int64
+	}
 	// ListNotificationsPayload defines the JSON payload for the climenole.list_notifications tool.
 	ListNotificationsPayload = struct {
 		// Maximum number of notifications
@@ -30,7 +42,10 @@ type (
 		// question, a permission, a choice
 		Level string
 		// What the notification is about, shown with the title: the name of the
-		// project or the repository, so that the user knows which session it came from
+		// directory of the project (the last element of the working directory), so
+		// that the user knows which session it came from. When the user answers in
+		// that session, the hooks of Claude Code acknowledge the open notifications of
+		// the same source
 		Source *string
 		// How to tell it, instead of the ones of the level: notification (the
 		// notification center of macOS), banner (a banner at the top right of the
@@ -60,13 +75,24 @@ type (
 		// question, a permission, a choice
 		Level string
 		// What the notification is about, shown with the title: the name of the
-		// project or the repository, so that the user knows which session it came from
+		// directory of the project (the last element of the working directory), so
+		// that the user knows which session it came from. When the user answers in
+		// that session, the hooks of Claude Code acknowledge the open notifications of
+		// the same source
 		Source *string
 		// How it was told; empty when the user muted the notifications or none of the
 		// channels worked
 		Channels []string
 		// The user muted the notifications: it was kept in the history but not told
 		Muted bool
+		// open until the user (or Claude, or a hook when the user answered in the
+		// session) acknowledges it
+		Status string
+		// When it is told again, after the user snoozed it; left out when it is not
+		// snoozed
+		SnoozedUntil *string
+		// How many times it was told again, after a snooze
+		Reminded int
 	}
 	// Notification is a nested type used by the generated JSON contract.
 	Notification = struct {
@@ -85,12 +111,23 @@ type (
 		// question, a permission, a choice
 		Level string
 		// What the notification is about, shown with the title: the name of the
-		// project or the repository, so that the user knows which session it came from
+		// directory of the project (the last element of the working directory), so
+		// that the user knows which session it came from. When the user answers in
+		// that session, the hooks of Claude Code acknowledge the open notifications of
+		// the same source
 		Source *string
 		// How it was told; empty when the user muted the notifications or none of the
 		// channels worked
 		Channels []string
 		// The user muted the notifications: it was kept in the history but not told
 		Muted bool
+		// open until the user (or Claude, or a hook when the user answered in the
+		// session) acknowledges it
+		Status string
+		// When it is told again, after the user snoozed it; left out when it is not
+		// snoozed
+		SnoozedUntil *string
+		// How many times it was told again, after a snooze
+		Reminded int
 	}
 )

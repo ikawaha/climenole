@@ -11,6 +11,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/url"
@@ -100,6 +101,227 @@ func DecodeSendResponse(decoder func(*http.Response) goahttp.Decoder, restoreBod
 	}
 }
 
+// BuildAckRequest instantiates a HTTP request object with method and path set
+// to call the "notify" service "ack" endpoint
+func (c *Client) BuildAckRequest(ctx context.Context, v any) (*http.Request, error) {
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: AckNotifyPath()}
+	req, err := http.NewRequest("POST", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("notify", "ack", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeAckRequest returns an encoder for requests sent to the notify ack
+// server.
+func EncodeAckRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*notify.AckPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("notify", "ack", "*notify.AckPayload", v)
+		}
+		body := NewAckRequestBody(p)
+		if err := encoder(req).Encode(&body); err != nil {
+			return goahttp.ErrEncodingError("notify", "ack", err)
+		}
+		return nil
+	}
+}
+
+// DecodeAckResponse returns a decoder for responses returned by the notify ack
+// endpoint. restoreBody controls whether the response body should be restored
+// after having been read.
+// DecodeAckResponse may return the following errors:
+//   - "not_found" (type *goa.ServiceError): http.StatusNotFound
+//   - "bad_request" (type *goa.ServiceError): http.StatusBadRequest
+//   - error: internal error
+func DecodeAckResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("notify", "ack", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("notify", "ack", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body AckResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("notify", "ack", err)
+			}
+			err = ValidateAckResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("notify", "ack", err)
+			}
+			res := NewAckResultOK(&body)
+			return res, nil
+		case http.StatusNotFound:
+			var (
+				body AckNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("notify", "ack", err)
+			}
+			err = ValidateAckNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("notify", "ack", err)
+			}
+			return nil, NewAckNotFound(&body)
+		case http.StatusBadRequest:
+			var (
+				body AckBadRequestResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("notify", "ack", err)
+			}
+			err = ValidateAckBadRequestResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("notify", "ack", err)
+			}
+			return nil, NewAckBadRequest(&body)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("notify", "ack", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("notify", "ack", resp.StatusCode, string(body))
+		}
+	}
+}
+
+// BuildSnoozeRequest instantiates a HTTP request object with method and path
+// set to call the "notify" service "snooze" endpoint
+func (c *Client) BuildSnoozeRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		id int64
+	)
+	{
+		p, ok := v.(*notify.SnoozePayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("notify", "snooze", "*notify.SnoozePayload", v)
+		}
+		id = p.ID
+	}
+
+	rawPath := fmt.Sprintf("/api/notifications/%v/snooze", url.PathEscape(fmt.Sprint(id)))
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: SnoozeNotifyPath(id), RawPath: rawPath}
+	req, err := http.NewRequest("POST", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("notify", "snooze", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeSnoozeRequest returns an encoder for requests sent to the notify
+// snooze server.
+func EncodeSnoozeRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*notify.SnoozePayload)
+		if !ok {
+			return goahttp.ErrInvalidType("notify", "snooze", "*notify.SnoozePayload", v)
+		}
+		body := NewSnoozeRequestBody(p)
+		if err := encoder(req).Encode(&body); err != nil {
+			return goahttp.ErrEncodingError("notify", "snooze", err)
+		}
+		return nil
+	}
+}
+
+// DecodeSnoozeResponse returns a decoder for responses returned by the notify
+// snooze endpoint. restoreBody controls whether the response body should be
+// restored after having been read.
+// DecodeSnoozeResponse may return the following errors:
+//   - "not_found" (type *goa.ServiceError): http.StatusNotFound
+//   - error: internal error
+func DecodeSnoozeResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("notify", "snooze", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("notify", "snooze", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body SnoozeResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("notify", "snooze", err)
+			}
+			err = ValidateSnoozeResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("notify", "snooze", err)
+			}
+			res := NewSnoozeNotificationOK(&body)
+			return res, nil
+		case http.StatusNotFound:
+			var (
+				body SnoozeNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("notify", "snooze", err)
+			}
+			err = ValidateSnoozeNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("notify", "snooze", err)
+			}
+			return nil, NewSnoozeNotFound(&body)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("notify", "snooze", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("notify", "snooze", resp.StatusCode, string(body))
+		}
+	}
+}
+
 // BuildListRequest instantiates a HTTP request object with method and path set
 // to call the "notify" service "list" endpoint
 func (c *Client) BuildListRequest(ctx context.Context, v any) (*http.Request, error) {
@@ -183,13 +405,16 @@ func DecodeListResponse(decoder func(*http.Response) goahttp.Decoder, restoreBod
 // *notify.Notification from a value of type *NotificationResponseBody.
 func unmarshalNotificationResponseBodyToNotifyNotification(v *NotificationResponseBody) *notify.Notification {
 	res := &notify.Notification{
-		ID:      *v.ID,
-		At:      *v.At,
-		Title:   *v.Title,
-		Message: *v.Message,
-		Level:   *v.Level,
-		Source:  v.Source,
-		Muted:   *v.Muted,
+		ID:           *v.ID,
+		At:           *v.At,
+		Title:        *v.Title,
+		Message:      *v.Message,
+		Level:        *v.Level,
+		Source:       v.Source,
+		Muted:        *v.Muted,
+		Status:       *v.Status,
+		SnoozedUntil: v.SnoozedUntil,
+		Reminded:     *v.Reminded,
 	}
 	res.Channels = make([]string, len(v.Channels))
 	for i, val := range v.Channels {

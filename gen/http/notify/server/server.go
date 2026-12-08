@@ -20,6 +20,8 @@ import (
 type Server struct {
 	Mounts []*MountPoint
 	Send   http.Handler
+	Ack    http.Handler
+	Snooze http.Handler
 	List   http.Handler
 }
 
@@ -51,10 +53,14 @@ func New(
 	return &Server{
 		Mounts: []*MountPoint{
 			{"Send", "POST", "/api/notifications"},
+			{"Ack", "POST", "/api/notifications/ack"},
+			{"Snooze", "POST", "/api/notifications/{id}/snooze"},
 			{"List", "GET", "/api/notifications"},
 		},
-		Send: NewSendHandler(e.Send, mux, decoder, encoder, errhandler, formatter),
-		List: NewListHandler(e.List, mux, decoder, encoder, errhandler, formatter),
+		Send:   NewSendHandler(e.Send, mux, decoder, encoder, errhandler, formatter),
+		Ack:    NewAckHandler(e.Ack, mux, decoder, encoder, errhandler, formatter),
+		Snooze: NewSnoozeHandler(e.Snooze, mux, decoder, encoder, errhandler, formatter),
+		List:   NewListHandler(e.List, mux, decoder, encoder, errhandler, formatter),
 	}
 }
 
@@ -64,6 +70,8 @@ func (s *Server) Service() string { return "notify" }
 // Use wraps the server handlers with the given middleware.
 func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.Send = m(s.Send)
+	s.Ack = m(s.Ack)
+	s.Snooze = m(s.Snooze)
 	s.List = m(s.List)
 }
 
@@ -73,6 +81,8 @@ func (s *Server) MethodNames() []string { return notify.MethodNames[:] }
 // Mount configures the mux to serve the notify endpoints.
 func Mount(mux goahttp.Muxer, h *Server) {
 	MountSendHandler(mux, h.Send)
+	MountAckHandler(mux, h.Ack)
+	MountSnoozeHandler(mux, h.Snooze)
 	MountListHandler(mux, h.List)
 }
 
@@ -111,6 +121,112 @@ func NewSendHandler(
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
 		ctx = context.WithValue(ctx, goa.MethodKey, "send")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "notify")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountAckHandler configures the mux to serve the "notify" service "ack"
+// endpoint.
+func MountAckHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/api/notifications/ack", f)
+}
+
+// NewAckHandler creates a HTTP handler which loads the HTTP request and calls
+// the "notify" service "ack" endpoint.
+func NewAckHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeAckRequest(mux, decoder)
+		encodeResponse = EncodeAckResponse(encoder)
+		encodeError    = EncodeAckError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "ack")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "notify")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountSnoozeHandler configures the mux to serve the "notify" service "snooze"
+// endpoint.
+func MountSnoozeHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/api/notifications/{id}/snooze", f)
+}
+
+// NewSnoozeHandler creates a HTTP handler which loads the HTTP request and
+// calls the "notify" service "snooze" endpoint.
+func NewSnoozeHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeSnoozeRequest(mux, decoder)
+		encodeResponse = EncodeSnoozeResponse(encoder)
+		encodeError    = EncodeSnoozeError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "snooze")
 		ctx = context.WithValue(ctx, goa.ServiceKey, "notify")
 		payload, err := decodeRequest(r)
 		if err != nil {

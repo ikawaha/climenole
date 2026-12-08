@@ -79,13 +79,21 @@ func main() {
 		RawMessageHandler: a.onMessage,
 		LogLevel:          logLevel(),
 	})
-	a.banner = newBannerWindow(a.wails)
+	a.banner = newBannerWindow(a.wails, a.texts)
 	a.flash = newFlashWindow(a.wails)
 	a.tray = a.wails.SystemTray.New()
 	a.tray.SetTemplateIcon(trayIcon())
 	a.tray.SetTooltip("climenole")
 	a.updateMenu()
-	a.svc.Watch(func(*notify.Notification) { a.updateMenu() })
+	a.svc.Watch(func(n *notify.Notification) {
+		// A notification acknowledged or snoozed (by a hook, by Claude, by
+		// the CLI) takes its banner away; one told again shows it again,
+		// by the presenter.
+		if n.Status == service.Acknowledged || n.SnoozedUntil != nil {
+			a.banner.remove(n.ID)
+		}
+		a.updateMenu()
+	})
 
 	a.wails.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
 		go a.allowNotifications()
@@ -179,10 +187,22 @@ func (a *app) onMessage(w application.Window, msg string, _ *application.OriginI
 	if os.Getenv("CLIMENOLE_DEBUG") != "" {
 		log.Printf("message from %s: %s", w.Name(), msg)
 	}
-	if h, ok := strings.CutPrefix(msg, "climenole:size:"); ok {
+	switch {
+	case strings.HasPrefix(msg, "climenole:size:"):
 		var height int
-		fmt.Sscan(h, &height)
+		fmt.Sscan(strings.TrimPrefix(msg, "climenole:size:"), &height)
 		a.banner.resize(height)
+	case strings.HasPrefix(msg, "climenole:ack:"):
+		var id int64
+		if _, err := fmt.Sscan(strings.TrimPrefix(msg, "climenole:ack:"), &id); err == nil {
+			go a.svc.Ack(context.Background(), &notify.AckPayload{ID: &id})
+		}
+	case strings.HasPrefix(msg, "climenole:snooze:"):
+		var id int64
+		var minutes int
+		if _, err := fmt.Sscanf(strings.TrimPrefix(msg, "climenole:snooze:"), "%d:%d", &id, &minutes); err == nil {
+			go a.svc.Snooze(context.Background(), &notify.SnoozePayload{ID: id, Minutes: minutes})
+		}
 	}
 }
 
@@ -292,7 +312,14 @@ func menuLabel(n *notify.Notification) string {
 	if n.Muted {
 		text += " (muted)"
 	}
-	return at + "  " + text
+	mark := "●" // open
+	switch {
+	case n.Status == service.Acknowledged:
+		mark = "✓"
+	case n.SnoozedUntil != nil:
+		mark = "z"
+	}
+	return mark + " " + at + "  " + text
 }
 
 // logLevel is debug with CLIMENOLE_DEBUG, for the log of Wails.

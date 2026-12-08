@@ -22,6 +22,22 @@ import (
 	goa "goa.design/goa/v3/pkg"
 )
 
+// AcknowledgeNotificationPayloadCodec returns a fresh codec for *AcknowledgeNotificationPayload.
+func AcknowledgeNotificationPayloadCodec() tools.JSONCodec[*AcknowledgeNotificationPayload] {
+	return tools.JSONCodec[*AcknowledgeNotificationPayload]{
+		ToJSON:   MarshalAcknowledgeNotificationPayload,
+		FromJSON: UnmarshalAcknowledgeNotificationPayload,
+	}
+}
+
+// AcknowledgeNotificationResultCodec returns a fresh codec for *AcknowledgeNotificationResult.
+func AcknowledgeNotificationResultCodec() tools.JSONCodec[*AcknowledgeNotificationResult] {
+	return tools.JSONCodec[*AcknowledgeNotificationResult]{
+		ToJSON:   MarshalAcknowledgeNotificationResult,
+		FromJSON: UnmarshalAcknowledgeNotificationResult,
+	}
+}
+
 // ListNotificationsPayloadCodec returns a fresh codec for *ListNotificationsPayload.
 func ListNotificationsPayloadCodec() tools.JSONCodec[*ListNotificationsPayload] {
 	return tools.JSONCodec[*ListNotificationsPayload]{
@@ -55,6 +71,32 @@ func NotifyResultCodec() tools.JSONCodec[*NotifyResult] {
 }
 
 var (
+	// acknowledgeNotificationPayloadCodec provides an untyped codec for *AcknowledgeNotificationPayload.
+	acknowledgeNotificationPayloadCodec = tools.JSONCodec[any]{
+		ToJSON: func(v any) ([]byte, error) {
+			// Prefer typed marshal when the value matches the expected type.
+			if typed, ok := v.(*AcknowledgeNotificationPayload); ok {
+				return MarshalAcknowledgeNotificationPayload(typed)
+			}
+			return nil, fmt.Errorf("invalid value type for *AcknowledgeNotificationPayload: %T", v)
+		},
+		FromJSON: func(data []byte) (any, error) {
+			return UnmarshalAcknowledgeNotificationPayload(data)
+		},
+	}
+	// acknowledgeNotificationResultCodec provides an untyped codec for *AcknowledgeNotificationResult.
+	acknowledgeNotificationResultCodec = tools.JSONCodec[any]{
+		ToJSON: func(v any) ([]byte, error) {
+			// Prefer typed marshal when the value matches the expected type.
+			if typed, ok := v.(*AcknowledgeNotificationResult); ok {
+				return MarshalAcknowledgeNotificationResult(typed)
+			}
+			return nil, fmt.Errorf("invalid value type for *AcknowledgeNotificationResult: %T", v)
+		},
+		FromJSON: func(data []byte) (any, error) {
+			return UnmarshalAcknowledgeNotificationResult(data)
+		},
+	}
 	// listNotificationsPayloadCodec provides an untyped codec for *ListNotificationsPayload.
 	listNotificationsPayloadCodec = tools.JSONCodec[any]{
 		ToJSON: func(v any) ([]byte, error) {
@@ -108,6 +150,36 @@ var (
 		},
 	}
 )
+var acknowledgeNotificationPayloadFields = []tools.FieldMetadata{
+	{
+		JSONType: "object",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("id")},
+		JSONType:    "integer",
+		Description: "ID of the notification to acknowledge",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("source")},
+		JSONType:    "string",
+		Description: "Acknowledge all the open notifications of this source",
+	},
+}
+var acknowledgeNotificationResultFields = []tools.FieldMetadata{
+	{
+		JSONType: "object",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("acknowledged")},
+		JSONType:    "array",
+		Description: "IDs of the notifications acknowledged now; empty when there were none open",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("acknowledged"), tools.DynamicField{}},
+		JSONType:    "integer",
+		Description: "IDs of the notifications acknowledged now; empty when there were none open",
+	},
+}
 var listNotificationsPayloadFields = []tools.FieldMetadata{
 	{
 		JSONType: "object",
@@ -160,7 +232,7 @@ var listNotificationsResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("notifications"), tools.DynamicField{}, tools.FixedField("source")},
 		JSONType:    "string",
-		Description: "What the notification is about, shown with the title: the name of the project or the repository, so that the user knows which session it came from",
+		Description: "What the notification is about, shown with the title: the name of the directory of the project (the last element of the working directory), so that the user knows which session it came from. When the user answers in that session, the hooks of Claude Code acknowledge the open notifications of the same source",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("notifications"), tools.DynamicField{}, tools.FixedField("channels")},
@@ -176,6 +248,21 @@ var listNotificationsResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("notifications"), tools.DynamicField{}, tools.FixedField("muted")},
 		JSONType:    "boolean",
 		Description: "The user muted the notifications: it was kept in the history but not told",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("notifications"), tools.DynamicField{}, tools.FixedField("status")},
+		JSONType:    "string",
+		Description: "open until the user (or Claude, or a hook when the user answered in the session) acknowledges it",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("notifications"), tools.DynamicField{}, tools.FixedField("snoozed_until")},
+		JSONType:    "string",
+		Description: "When it is told again, after the user snoozed it; left out when it is not snoozed",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("notifications"), tools.DynamicField{}, tools.FixedField("reminded")},
+		JSONType:    "integer",
+		Description: "How many times it was told again, after a snooze",
 	},
 }
 var notifyPayloadFields = []tools.FieldMetadata{
@@ -200,7 +287,7 @@ var notifyPayloadFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("source")},
 		JSONType:    "string",
-		Description: "What the notification is about, shown with the title: the name of the project or the repository, so that the user knows which session it came from",
+		Description: "What the notification is about, shown with the title: the name of the directory of the project (the last element of the working directory), so that the user knows which session it came from. When the user answers in that session, the hooks of Claude Code acknowledge the open notifications of the same source",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("channels")},
@@ -251,7 +338,7 @@ var notifyResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("source")},
 		JSONType:    "string",
-		Description: "What the notification is about, shown with the title: the name of the project or the repository, so that the user knows which session it came from",
+		Description: "What the notification is about, shown with the title: the name of the directory of the project (the last element of the working directory), so that the user knows which session it came from. When the user answers in that session, the hooks of Claude Code acknowledge the open notifications of the same source",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("channels")},
@@ -267,6 +354,21 @@ var notifyResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("muted")},
 		JSONType:    "boolean",
 		Description: "The user muted the notifications: it was kept in the history but not told",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("status")},
+		JSONType:    "string",
+		Description: "open until the user (or Claude, or a hook when the user answered in the session) acknowledges it",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("snoozed_until")},
+		JSONType:    "string",
+		Description: "When it is told again, after the user snoozed it; left out when it is not snoozed",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("reminded")},
+		JSONType:    "integer",
+		Description: "How many times it was told again, after a snooze",
 	},
 }
 
@@ -300,6 +402,40 @@ func newValidationError(err error) error {
 		return err
 	}
 	return tools.NewValidationError(err.Error(), issues, nil)
+}
+func enrichAcknowledgeNotificationPayloadValidationError(err error) error {
+	var ve *tools.ValidationError
+	if !errors.As(err, &ve) {
+		return err
+	}
+	issues := ve.Issues()
+	if len(issues) == 0 {
+		return err
+	}
+	m := make(map[string]string)
+	for _, is := range issues {
+		if field, ok := tools.LookupFieldMetadata(acknowledgeNotificationPayloadFields, is.Field); ok && field.Description != "" {
+			m[is.Field] = field.Description
+		}
+	}
+	return tools.NewValidationError(ve.Error(), issues, m)
+}
+func enrichAcknowledgeNotificationResultValidationError(err error) error {
+	var ve *tools.ValidationError
+	if !errors.As(err, &ve) {
+		return err
+	}
+	issues := ve.Issues()
+	if len(issues) == 0 {
+		return err
+	}
+	m := make(map[string]string)
+	for _, is := range issues {
+		if field, ok := tools.LookupFieldMetadata(acknowledgeNotificationResultFields, is.Field); ok && field.Description != "" {
+			m[is.Field] = field.Description
+		}
+	}
+	return tools.NewValidationError(ve.Error(), issues, m)
 }
 func enrichListNotificationsPayloadValidationError(err error) error {
 	var ve *tools.ValidationError
@@ -368,6 +504,68 @@ func enrichNotifyResultValidationError(err error) error {
 		}
 	}
 	return tools.NewValidationError(ve.Error(), issues, m)
+}
+func invalidAcknowledgeNotificationPayloadFieldTypeError(err error) error {
+	var typeErr *json.UnmarshalTypeError
+	if !errors.As(err, &typeErr) {
+		return err
+	}
+	field := typeErr.Field
+	field = strings.TrimPrefix(field, "AcknowledgeNotificationPayloadTransport.")
+	if field == "" {
+		field = "$payload"
+	}
+	metadata, ok := tools.LookupFieldMetadata(acknowledgeNotificationPayloadFields, field)
+	if !ok || metadata.JSONType == "" {
+		return err
+	}
+	actual := generatedUnmarshalJSONType(typeErr.Value)
+	if actual == "" {
+		return err
+	}
+	return tools.NewValidationError(
+		err.Error(),
+		[]*tools.FieldIssue{
+			{
+				Field:            field,
+				Constraint:       "invalid_field_type",
+				ExpectedJSONType: metadata.JSONType,
+				ActualJSONType:   actual,
+			},
+		},
+		nil,
+	)
+}
+func invalidAcknowledgeNotificationResultFieldTypeError(err error) error {
+	var typeErr *json.UnmarshalTypeError
+	if !errors.As(err, &typeErr) {
+		return err
+	}
+	field := typeErr.Field
+	field = strings.TrimPrefix(field, "AcknowledgeNotificationResultTransport.")
+	if field == "" {
+		field = "$payload"
+	}
+	metadata, ok := tools.LookupFieldMetadata(acknowledgeNotificationResultFields, field)
+	if !ok || metadata.JSONType == "" {
+		return err
+	}
+	actual := generatedUnmarshalJSONType(typeErr.Value)
+	if actual == "" {
+		return err
+	}
+	return tools.NewValidationError(
+		err.Error(),
+		[]*tools.FieldIssue{
+			{
+				Field:            field,
+				Constraint:       "invalid_field_type",
+				ExpectedJSONType: metadata.JSONType,
+				ActualJSONType:   actual,
+			},
+		},
+		nil,
+	)
 }
 func invalidListNotificationsPayloadFieldTypeError(err error) error {
 	var typeErr *json.UnmarshalTypeError
@@ -492,6 +690,92 @@ func invalidNotifyResultFieldTypeError(err error) error {
 		},
 		nil,
 	)
+}
+
+// MarshalAcknowledgeNotificationPayload serializes *AcknowledgeNotificationPayload into JSON.
+func MarshalAcknowledgeNotificationPayload(v *AcknowledgeNotificationPayload) ([]byte, error) {
+	if v == nil {
+		return nil, fmt.Errorf("acknowledgeNotificationPayload is nil")
+	}
+	in := v
+	_ = in
+	var out *toolhttp.AcknowledgeNotificationPayloadTransport
+	out = &toolhttp.AcknowledgeNotificationPayloadTransport{
+		ID:     in.ID,
+		Source: in.Source,
+	}
+	return json.Marshal(out)
+}
+
+// UnmarshalAcknowledgeNotificationPayload deserializes JSON into *AcknowledgeNotificationPayload.
+func UnmarshalAcknowledgeNotificationPayload(data []byte) (*AcknowledgeNotificationPayload, error) {
+	if len(data) == 0 {
+		return nil, fmt.Errorf("acknowledgeNotificationPayload JSON is empty")
+	}
+	var tv toolhttp.AcknowledgeNotificationPayloadTransport
+	if err := validateAcknowledgeNotificationPayloadJSON(data); err != nil {
+		return nil, invalidAcknowledgeNotificationPayloadFieldTypeError(err)
+	}
+	if err := json.Unmarshal(data, &tv); err != nil {
+		return nil, invalidAcknowledgeNotificationPayloadFieldTypeError(err)
+	}
+	if err := toolhttp.ValidateAcknowledgeNotificationPayloadTransport(&tv); err != nil {
+		err = newValidationError(err)
+		err = enrichAcknowledgeNotificationPayloadValidationError(err)
+		return nil, err
+	}
+	in := &tv
+	_ = in
+	var out *AcknowledgeNotificationPayload
+	out = &AcknowledgeNotificationPayload{
+		ID:     in.ID,
+		Source: in.Source,
+	}
+	return out, nil
+}
+
+// MarshalAcknowledgeNotificationResult serializes *AcknowledgeNotificationResult into JSON.
+func MarshalAcknowledgeNotificationResult(v *AcknowledgeNotificationResult) ([]byte, error) {
+	if v == nil {
+		return nil, fmt.Errorf("acknowledgeNotificationResult is nil")
+	}
+	in := v
+	_ = in
+	var out *toolhttp.AcknowledgeNotificationResultTransport
+	out = &toolhttp.AcknowledgeNotificationResultTransport{}
+	out.Acknowledged = make([]int64, len(in.Acknowledged))
+	for i, val := range in.Acknowledged {
+		out.Acknowledged[i] = val
+	}
+	return json.Marshal(out)
+}
+
+// UnmarshalAcknowledgeNotificationResult deserializes JSON into *AcknowledgeNotificationResult.
+func UnmarshalAcknowledgeNotificationResult(data []byte) (*AcknowledgeNotificationResult, error) {
+	if len(data) == 0 {
+		return nil, fmt.Errorf("acknowledgeNotificationResult JSON is empty")
+	}
+	var tv toolhttp.AcknowledgeNotificationResultTransport
+	if err := validateAcknowledgeNotificationResultJSON(data); err != nil {
+		return nil, invalidAcknowledgeNotificationResultFieldTypeError(err)
+	}
+	if err := json.Unmarshal(data, &tv); err != nil {
+		return nil, invalidAcknowledgeNotificationResultFieldTypeError(err)
+	}
+	if err := toolhttp.ValidateAcknowledgeNotificationResultTransport(&tv); err != nil {
+		err = newValidationError(err)
+		err = enrichAcknowledgeNotificationResultValidationError(err)
+		return nil, err
+	}
+	in := &tv
+	_ = in
+	var out *AcknowledgeNotificationResult
+	out = &AcknowledgeNotificationResult{}
+	out.Acknowledged = make([]int64, len(in.Acknowledged))
+	for i, val := range in.Acknowledged {
+		out.Acknowledged[i] = val
+	}
+	return out, nil
 }
 
 // MarshalListNotificationsPayload serializes *ListNotificationsPayload into JSON.
@@ -664,13 +948,16 @@ func MarshalNotifyResult(v *NotifyResult) ([]byte, error) {
 	_ = in
 	var out *toolhttp.NotifyResultTransport
 	out = &toolhttp.NotifyResultTransport{
-		ID:      &in.ID,
-		At:      &in.At,
-		Title:   &in.Title,
-		Message: &in.Message,
-		Level:   &in.Level,
-		Source:  in.Source,
-		Muted:   &in.Muted,
+		ID:           &in.ID,
+		At:           &in.At,
+		Title:        &in.Title,
+		Message:      &in.Message,
+		Level:        &in.Level,
+		Source:       in.Source,
+		Muted:        &in.Muted,
+		Status:       &in.Status,
+		SnoozedUntil: in.SnoozedUntil,
+		Reminded:     &in.Reminded,
 	}
 	out.Channels = make([]string, len(in.Channels))
 	for i, val := range in.Channels {
@@ -700,13 +987,16 @@ func UnmarshalNotifyResult(data []byte) (*NotifyResult, error) {
 	_ = in
 	var out *NotifyResult
 	out = &NotifyResult{
-		ID:      *in.ID,
-		At:      *in.At,
-		Title:   *in.Title,
-		Message: *in.Message,
-		Level:   *in.Level,
-		Source:  in.Source,
-		Muted:   *in.Muted,
+		ID:           *in.ID,
+		At:           *in.At,
+		Title:        *in.Title,
+		Message:      *in.Message,
+		Level:        *in.Level,
+		Source:       in.Source,
+		Muted:        *in.Muted,
+		Status:       *in.Status,
+		SnoozedUntil: in.SnoozedUntil,
+		Reminded:     *in.Reminded,
 	}
 	out.Channels = make([]string, len(in.Channels))
 	for i, val := range in.Channels {
@@ -733,6 +1023,26 @@ func validateNotifyResultJSON(data []byte) error {
 		return err
 	}
 	return validateNotifyResultJSONValue("", root, "")
+}
+
+// validateAcknowledgeNotificationPayloadJSON parses one JSON document and checks the exact value
+// shapes known from this generated Goa type.
+func validateAcknowledgeNotificationPayloadJSON(data []byte) error {
+	root, err := readStrictToolJSON(data)
+	if err != nil {
+		return err
+	}
+	return validateAcknowledgeNotificationPayloadJSONValue("", root, "")
+}
+
+// validateAcknowledgeNotificationResultJSON parses one JSON document and checks the exact value
+// shapes known from this generated Goa type.
+func validateAcknowledgeNotificationResultJSON(data []byte) error {
+	root, err := readStrictToolJSON(data)
+	if err != nil {
+		return err
+	}
+	return validateAcknowledgeNotificationResultJSONValue("", root, "")
 }
 
 // validateListNotificationsPayloadJSON parses one JSON document and checks the exact value
@@ -928,7 +1238,7 @@ func validateNotifyPayloadJSONValue(path string, value any, description string) 
 		case "source":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "What the notification is about, shown with the title: the name of the project or the repository, so that the user knows which session it came from",
+				typed[key], "What the notification is about, shown with the title: the name of the directory of the project (the last element of the working directory), so that the user knows which session it came from. When the user answers in that session, the hooks of Claude Code acknowledge the open notifications of the same source",
 			); err != nil {
 				return err
 			}
@@ -1055,10 +1365,31 @@ func validateNotifyResultJSONValue(path string, value any, description string) e
 			); err != nil {
 				return err
 			}
+		case "reminded":
+			if err := validateIntJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "How many times it was told again, after a snooze",
+			); err != nil {
+				return err
+			}
+		case "snoozed_until":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "When it is told again, after the user snoozed it; left out when it is not snoozed",
+			); err != nil {
+				return err
+			}
 		case "source":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "What the notification is about, shown with the title: the name of the project or the repository, so that the user knows which session it came from",
+				typed[key], "What the notification is about, shown with the title: the name of the directory of the project (the last element of the working directory), so that the user knows which session it came from. When the user answers in that session, the hooks of Claude Code acknowledge the open notifications of the same source",
+			); err != nil {
+				return err
+			}
+		case "status":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "open until the user (or Claude, or a hook when the user answered in the session) acknowledges it",
 			); err != nil {
 				return err
 			}
@@ -1077,7 +1408,10 @@ func validateNotifyResultJSONValue(path string, value any, description string) e
 				"level",
 				"message",
 				"muted",
+				"reminded",
+				"snoozed_until",
 				"source",
+				"status",
 				"title",
 			})
 		}
@@ -1120,6 +1454,129 @@ func validateBooleanJSONValue(path string, value any, description string) error 
 	return nil
 }
 
+// validateIntJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateIntJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "integer", "null", description)
+	}
+	typed, ok := value.(json.Number)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "integer", decodedJSONType(value), description)
+	}
+	if _, err := strconv.ParseInt(typed.String(), 10, strconv.IntSize); err != nil {
+		return invalidGeneratedFieldTypeError(field, "integer", "number", description)
+	}
+	return nil
+}
+
+// validateAcknowledgeNotificationPayloadJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateAcknowledgeNotificationPayloadJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "id":
+			if err := validateInt64JSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "ID of the notification to acknowledge",
+			); err != nil {
+				return err
+			}
+		case "source":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Acknowledge all the open notifications of this source",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"id",
+				"source",
+			})
+		}
+	}
+	return nil
+}
+
+// validateAcknowledgeNotificationResultJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateAcknowledgeNotificationResultJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "acknowledged":
+			if err := validateAcknowledgeNotificationResultRootAcknowledgedJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "IDs of the notifications acknowledged now; empty when there were none open",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"acknowledged",
+			})
+		}
+	}
+	return nil
+}
+
+// validateAcknowledgeNotificationResultRootAcknowledgedJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateAcknowledgeNotificationResultRootAcknowledgedJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateInt64JSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // validateListNotificationsPayloadJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateListNotificationsPayloadJSONValue(path string, value any, description string) error {
 	field := path
@@ -1152,25 +1609,6 @@ func validateListNotificationsPayloadJSONValue(path string, value any, descripti
 				"limit",
 			})
 		}
-	}
-	return nil
-}
-
-// validateIntJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateIntJSONValue(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "integer", "null", description)
-	}
-	typed, ok := value.(json.Number)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "integer", decodedJSONType(value), description)
-	}
-	if _, err := strconv.ParseInt(typed.String(), 10, strconv.IntSize); err != nil {
-		return invalidGeneratedFieldTypeError(field, "integer", "number", description)
 	}
 	return nil
 }
@@ -1340,13 +1778,16 @@ func unknownJSONFieldError(path, field string, allowed []string) error {
 // Helper transform functions
 func decodeNotificationTransportToNotification(v *toolhttp.NotificationTransport) *Notification {
 	res := &Notification{
-		ID:      *v.ID,
-		At:      *v.At,
-		Title:   *v.Title,
-		Message: *v.Message,
-		Level:   *v.Level,
-		Source:  v.Source,
-		Muted:   *v.Muted,
+		ID:           *v.ID,
+		At:           *v.At,
+		Title:        *v.Title,
+		Message:      *v.Message,
+		Level:        *v.Level,
+		Source:       v.Source,
+		Muted:        *v.Muted,
+		Status:       *v.Status,
+		SnoozedUntil: v.SnoozedUntil,
+		Reminded:     *v.Reminded,
 	}
 	res.Channels = make([]string, len(v.Channels))
 	for i, val := range v.Channels {
@@ -1357,13 +1798,16 @@ func decodeNotificationTransportToNotification(v *toolhttp.NotificationTransport
 }
 func encodeNotificationToNotificationTransport(v *Notification) *toolhttp.NotificationTransport {
 	res := &toolhttp.NotificationTransport{
-		ID:      &v.ID,
-		At:      &v.At,
-		Title:   &v.Title,
-		Message: &v.Message,
-		Level:   &v.Level,
-		Source:  v.Source,
-		Muted:   &v.Muted,
+		ID:           &v.ID,
+		At:           &v.At,
+		Title:        &v.Title,
+		Message:      &v.Message,
+		Level:        &v.Level,
+		Source:       v.Source,
+		Muted:        &v.Muted,
+		Status:       &v.Status,
+		SnoozedUntil: v.SnoozedUntil,
+		Reminded:     &v.Reminded,
 	}
 	res.Channels = make([]string, len(v.Channels))
 	for i, val := range v.Channels {

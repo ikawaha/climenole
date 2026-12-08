@@ -107,28 +107,45 @@ type bannerWindow struct {
 	// seconds is how long a banner that is not sticky stays (banner.seconds
 	// of the config).
 	seconds atomic.Int64
+	// snooze are the buttons that snooze a banner, and ackLabel the tooltip
+	// of the one that acknowledges it, in the language of the app.
+	snooze   []snoozeButton
+	ackLabel string
 }
 
-func newBannerWindow(w *application.App) *bannerWindow {
-	b := &bannerWindow{win: w.Window.NewWithOptions(overlayOptions("banner", "/banner.html", bannerWidth, 10, false))}
+// snoozeButton is a button of a banner that snoozes it.
+type snoozeButton struct {
+	Label   string `json:"label"`
+	Minutes int    `json:"minutes"`
+}
+
+func newBannerWindow(w *application.App, tx texts) *bannerWindow {
+	b := &bannerWindow{
+		win:      w.Window.NewWithOptions(overlayOptions("banner", "/banner.html", bannerWidth, 10, false)),
+		snooze:   []snoozeButton{{tx.snooze5, 5}, {tx.snooze15, 15}},
+		ackLabel: tx.ack,
+	}
 	b.seconds.Store(config.DefaultBannerSeconds)
 	return b
 }
 
 // bannerData is what banner.html shows of a notification.
 type bannerData struct {
-	Title   string `json:"title"`
-	Message string `json:"message"`
-	Level   string `json:"level"`
-	Source  string `json:"source,omitempty"`
-	Time    string `json:"time"`
-	Sticky  bool   `json:"sticky"`
-	Seconds int    `json:"seconds"`
+	ID       int64          `json:"id"`
+	Snooze   []snoozeButton `json:"snooze"`
+	AckLabel string         `json:"ackLabel"`
+	Title    string         `json:"title"`
+	Message  string         `json:"message"`
+	Level    string         `json:"level"`
+	Source   string         `json:"source,omitempty"`
+	Time     string         `json:"time"`
+	Sticky   bool           `json:"sticky"`
+	Seconds  int            `json:"seconds"`
 }
 
 // push shows a banner of n, which stays until clicked when sticky.
 func (b *bannerWindow) push(n *notify.Notification, sticky bool) {
-	d := bannerData{Title: n.Title, Message: n.Message, Level: n.Level, Time: n.At, Sticky: sticky, Seconds: int(b.seconds.Load())}
+	d := bannerData{ID: n.ID, Snooze: b.snooze, AckLabel: b.ackLabel, Title: n.Title, Message: n.Message, Level: n.Level, Time: n.At, Sticky: sticky, Seconds: int(b.seconds.Load())}
 	if t, err := time.Parse(time.RFC3339, n.At); err == nil {
 		d.Time = t.Local().Format("15:04")
 	}
@@ -145,6 +162,11 @@ func (b *bannerWindow) push(n *notify.Notification, sticky bool) {
 }
 
 func (b *bannerWindow) clear() { b.win.ExecJS("window.climenole.clear()") }
+
+// remove takes the banner of id away.
+func (b *bannerWindow) remove(id int64) {
+	b.win.ExecJS("window.climenole.remove(" + strconv.FormatInt(id, 10) + ")")
+}
 
 // resize makes the panel as tall as its banners, at the top right of the
 // work area of the primary screen, and hides it with none.

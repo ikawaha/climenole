@@ -66,6 +66,8 @@ flowchart LR
 | 🟥 `error` | a task failed | sticky banner · sound · glow | Basso |
 | 🟦 `attention` | waiting for an answer or a permission | sticky banner · sound · glow | Ping |
 
+A click on a banner acknowledges it; its buttons "In 5 min" and "In 15 min" snooze it, to be told again then. The banner of a notification acknowledged elsewhere (by a hook, by Claude) goes.
+
 Pass `channels` (`notification`, `banner`, `flash`, `sound`, `speech`) and `sound` to choose otherwise for one notification; change the defaults of the levels in the [configuration](#configuration). When the notification center does not allow climenole, notifications are shown as banners.
 
 ## Configuration
@@ -128,7 +130,9 @@ To be told on the events of Claude Code as well, add hooks to `~/.claude/setting
 {
   "hooks": {
     "Notification": [{ "hooks": [{ "type": "command", "command": "climenole hook" }] }],
-    "Stop": [{ "hooks": [{ "type": "command", "command": "climenole hook" }] }]
+    "Stop": [{ "hooks": [{ "type": "command", "command": "climenole hook" }] }],
+    "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "climenole hook" }] }],
+    "PostToolUse": [{ "hooks": [{ "type": "command", "command": "climenole hook" }] }]
   }
 }
 ```
@@ -138,6 +142,10 @@ To be told on the events of Claude Code as well, add hooks to `~/.claude/setting
 | `Notification` (waiting for a permission or input) | `attention` | the message of Claude Code |
 | `Stop` (Claude finished its answer) | `success` | Claude finished |
 | `SubagentStop` | `info` | A subagent finished |
+| `UserPromptSubmit` (you answered) | — | acknowledges the open notifications of the session |
+| `PostToolUse` (a tool ran, as after you gave a permission) | — | the same |
+
+A session is told by its `source` (the name of the working directory). With `UserPromptSubmit` and `PostToolUse`, a banner does not stay after you answered, and a snoozed notification does not come back. Giving a permission does not run `UserPromptSubmit`, so `PostToolUse` is needed to take away the notification of a permission (it runs `climenole hook` once for each tool).
 
 `climenole hook` never fails (exit code 0), even when climenole is not running, so it never stops Claude. `-level`, `-message` and `-channel` override the event.
 
@@ -146,7 +154,9 @@ To be told on the events of Claude Code as well, add hooks to `~/.claude/setting
 ```sh
 climenole serve                         # serve without the app (osascript · afplay · say)
 climenole send [-level L] [-title T] [-source S] [-channel C,...] [-sound NAME] MESSAGE
-climenole hook                          # tell the event of a hook, read from stdin
+climenole hook                          # tell the event of a hook, read from stdin: send, or acknowledge
+climenole ack ID | -source S            # acknowledge a notification (-source: all the open ones of a session)
+climenole snooze ID MINUTES             # tell a notification again after minutes
 climenole mcp [-add] [-scope user]      # the command that registers climenole with Claude Code
 climenole config [-init]                # check the config (-init writes an example)
 ```

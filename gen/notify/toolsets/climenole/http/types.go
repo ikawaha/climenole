@@ -8,6 +8,24 @@
 package http
 
 type (
+	// AcknowledgeNotificationPayloadTransport is the internal JSON transport type for AcknowledgeNotificationPayload.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	AcknowledgeNotificationPayloadTransport struct {
+		// ID of the notification to acknowledge
+		ID *int64 `json:"id,omitempty"`
+		// Acknowledge all the open notifications of this source
+		Source *string `json:"source,omitempty"`
+	}
+	// AcknowledgeNotificationResultTransport is the internal JSON transport type for AcknowledgeNotificationResult.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	AcknowledgeNotificationResultTransport struct {
+		// IDs of the notifications acknowledged now; empty when there were none open
+		Acknowledged []int64 `json:"acknowledged"`
+	}
 	// ListNotificationsPayloadTransport is the internal JSON transport type for ListNotificationsPayload.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -39,7 +57,10 @@ type (
 		// question, a permission, a choice
 		Level *string `json:"level,omitempty"`
 		// What the notification is about, shown with the title: the name of the
-		// project or the repository, so that the user knows which session it came from
+		// directory of the project (the last element of the working directory), so
+		// that the user knows which session it came from. When the user answers in
+		// that session, the hooks of Claude Code acknowledge the open notifications of
+		// the same source
 		Source *string `json:"source,omitempty"`
 		// How to tell it, instead of the ones of the level: notification (the
 		// notification center of macOS), banner (a banner at the top right of the
@@ -72,13 +93,24 @@ type (
 		// question, a permission, a choice
 		Level *string `json:"level"`
 		// What the notification is about, shown with the title: the name of the
-		// project or the repository, so that the user knows which session it came from
+		// directory of the project (the last element of the working directory), so
+		// that the user knows which session it came from. When the user answers in
+		// that session, the hooks of Claude Code acknowledge the open notifications of
+		// the same source
 		Source *string `json:"source,omitempty"`
 		// How it was told; empty when the user muted the notifications or none of the
 		// channels worked
 		Channels []string `json:"channels"`
 		// The user muted the notifications: it was kept in the history but not told
 		Muted *bool `json:"muted"`
+		// open until the user (or Claude, or a hook when the user answered in the
+		// session) acknowledges it
+		Status *string `json:"status"`
+		// When it is told again, after the user snoozed it; left out when it is not
+		// snoozed
+		SnoozedUntil *string `json:"snoozed_until,omitempty"`
+		// How many times it was told again, after a snooze
+		Reminded *int `json:"reminded"`
 	}
 	// NotificationTransport is the internal JSON transport type for NotificationTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -100,12 +132,23 @@ type (
 		// question, a permission, a choice
 		Level *string `json:"level"`
 		// What the notification is about, shown with the title: the name of the
-		// project or the repository, so that the user knows which session it came from
+		// directory of the project (the last element of the working directory), so
+		// that the user knows which session it came from. When the user answers in
+		// that session, the hooks of Claude Code acknowledge the open notifications of
+		// the same source
 		Source *string `json:"source,omitempty"`
 		// How it was told; empty when the user muted the notifications or none of the
 		// channels worked
 		Channels []string `json:"channels"`
 		// The user muted the notifications: it was kept in the history but not told
 		Muted *bool `json:"muted"`
+		// open until the user (or Claude, or a hook when the user answered in the
+		// session) acknowledges it
+		Status *string `json:"status"`
+		// When it is told again, after the user snoozed it; left out when it is not
+		// snoozed
+		SnoozedUntil *string `json:"snoozed_until,omitempty"`
+		// How many times it was told again, after a snooze
+		Reminded *int `json:"reminded"`
 	}
 )

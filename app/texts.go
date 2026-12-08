@@ -11,6 +11,7 @@ type texts struct {
 	serving, notServing, noNotifications, clearBanners string
 	mute, muted, test, testMessage, copyMCP, atLogin   string
 	quit, configError                                  string
+	snooze5, snooze15, ack                             string
 }
 
 func textsFor(lang string) texts {
@@ -20,6 +21,7 @@ func textsFor(lang string) texts {
 			mute: "通知を止める", muted: "通知を止めています", test: "試しに通知", testMessage: "climenole の通知の試しです",
 			copyMCP: "claude mcp add のコマンドをコピー", atLogin: "ログイン時に起動", quit: "climenole を終了",
 			configError: "設定を使えません（前の設定のまま）",
+			snooze5:     "5 分後", snooze15: "15 分後", ack: "確認した",
 		}
 	}
 	return texts{
@@ -27,6 +29,7 @@ func textsFor(lang string) texts {
 		mute: "Mute", muted: "muted", test: "Send a test", testMessage: "A test of climenole",
 		copyMCP: "Copy the claude mcp add command", atLogin: "Start at login", quit: "Quit climenole",
 		configError: "Config not used (the one before stays)",
+		snooze5:     "In 5 min", snooze15: "In 15 min", ack: "Seen",
 	}
 }
 

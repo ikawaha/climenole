@@ -23,7 +23,7 @@ import (
 //	command (subcommand1|subcommand2|...)
 func UsageCommands() []string {
 	return []string{
-		"notify (send|list)",
+		"notify (send|ack|snooze|list)",
 	}
 }
 
@@ -67,13 +67,25 @@ func ParseEndpoint(
 		notifySendFlags    = flag.NewFlagSet("send", flag.ExitOnError)
 		notifySendBodyFlag = new(cliStringFlag)
 
+		notifyAckFlags    = flag.NewFlagSet("ack", flag.ExitOnError)
+		notifyAckBodyFlag = new(cliStringFlag)
+
+		notifySnoozeFlags    = flag.NewFlagSet("snooze", flag.ExitOnError)
+		notifySnoozeBodyFlag = new(cliStringFlag)
+		notifySnoozeIDFlag   = new(cliStringFlag)
+
 		notifyListFlags     = flag.NewFlagSet("list", flag.ExitOnError)
 		notifyListLimitFlag = notifyListFlags.String("limit", "20", "")
 	)
 	notifySendFlags.Var(notifySendBodyFlag, "body", "")
+	notifyAckFlags.Var(notifyAckBodyFlag, "body", "")
+	notifySnoozeFlags.Var(notifySnoozeBodyFlag, "body", "")
+	notifySnoozeFlags.Var(notifySnoozeIDFlag, "id", "ID of the notification")
 
 	notifyFlags.Usage = notifyUsage
 	notifySendFlags.Usage = notifySendUsage
+	notifyAckFlags.Usage = notifyAckUsage
+	notifySnoozeFlags.Usage = notifySnoozeUsage
 	notifyListFlags.Usage = notifyListUsage
 
 	if err := flag.CommandLine.Parse(os.Args[1:]); err != nil {
@@ -113,6 +125,12 @@ func ParseEndpoint(
 			case "send":
 				epf = notifySendFlags
 
+			case "ack":
+				epf = notifyAckFlags
+
+			case "snooze":
+				epf = notifySnoozeFlags
+
 			case "list":
 				epf = notifyListFlags
 
@@ -144,6 +162,12 @@ func ParseEndpoint(
 			case "send":
 				endpoint = c.Send()
 				data, err = notifyc.BuildSendPayload(notifySendBodyFlag.value)
+			case "ack":
+				endpoint = c.Ack()
+				data, err = notifyc.BuildAckPayload(notifyAckBodyFlag.value)
+			case "snooze":
+				endpoint = c.Snooze()
+				data, err = notifyc.BuildSnoozePayload(notifySnoozeBodyFlag.value, notifySnoozeIDFlag.value)
 			case "list":
 				endpoint = c.List()
 				data, err = notifyc.BuildListPayload(*notifyListLimitFlag)
@@ -163,6 +187,8 @@ func notifyUsage() {
 	fmt.Fprintf(os.Stderr, "Usage:\n    %s [globalflags] notify COMMAND [flags]\n\n", os.Args[0])
 	fmt.Fprintln(os.Stderr, "COMMAND:")
 	fmt.Fprintln(os.Stderr, `    send: Tell the user something: a notification, a banner, a flash, a sound or a voice, as the level and the settings of the user say.`)
+	fmt.Fprintln(os.Stderr, `    ack: Acknowledge notifications: the one of id, or all the open ones of source. An acknowledged notification is not told again, and its banner goes.`)
+	fmt.Fprintln(os.Stderr, `    snooze: Tell a notification again after minutes, as the user asked.`)
 	fmt.Fprintln(os.Stderr, `    list: List the notifications sent, the newest first.`)
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Additional help:")
@@ -184,6 +210,44 @@ func notifySendUsage() {
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
 	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "notify send --body '{\n      \"channels\": [\n         \"banner\",\n         \"sound\"\n      ],\n      \"level\": \"error\",\n      \"message\": \"The tests passed. Ready to commit?\",\n      \"sound\": \"Purr\",\n      \"source\": \"climenole\",\n      \"title\": \"Tests finished\"\n   }'")
+}
+
+func notifyAckUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] notify ack", os.Args[0])
+	fmt.Fprint(os.Stderr, " -body JSON")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Acknowledge notifications: the one of id, or all the open ones of source. An acknowledged notification is not told again, and its banner goes.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -body JSON: `)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "notify ack --body '{\n      \"id\": 8041198868594122729,\n      \"source\": \"a6q\"\n   }'")
+}
+
+func notifySnoozeUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] notify snooze", os.Args[0])
+	fmt.Fprint(os.Stderr, " -body JSON")
+	fmt.Fprint(os.Stderr, " -id INT64")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Tell a notification again after minutes, as the user asked.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -body JSON: `)
+	fmt.Fprintln(os.Stderr, `    -id INT64: ID of the notification`)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "notify snooze --body '{\n      \"minutes\": 1002\n   }' --id 5488324254361169307")
 }
 
 func notifyListUsage() {

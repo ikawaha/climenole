@@ -7,9 +7,21 @@
 
 package client
 
+import "fmt"
+
 // SendNotifyPath returns the URL path to the notify service send HTTP endpoint.
 func SendNotifyPath() string {
 	return "/api/notifications"
+}
+
+// AckNotifyPath returns the URL path to the notify service ack HTTP endpoint.
+func AckNotifyPath() string {
+	return "/api/notifications/ack"
+}
+
+// SnoozeNotifyPath returns the URL path to the notify service snooze HTTP endpoint.
+func SnoozeNotifyPath(id int64) string {
+	return fmt.Sprintf("/api/notifications/%v/snooze", id)
 }
 
 // ListNotifyPath returns the URL path to the notify service list HTTP endpoint.
