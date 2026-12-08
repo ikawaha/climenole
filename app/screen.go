@@ -31,8 +31,10 @@ func bannerScreen(which string) *application.Screen {
 	if which == config.ScreenPrimary {
 		return primaryOf(all)
 	}
-	x, y := mouseLocation()
-	return screenAtMouse(all, x, y)
+	if s := screenAtCursor(all); s != nil {
+		return s
+	}
+	return primaryOf(all)
 }
 
 // screenAtMouse is the screen of all with the mouse pointer at (x, y), in

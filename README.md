@@ -156,7 +156,7 @@ Now give Claude a long task, and go do something else.
 
 ### Windows and Linux
 
-The app is for macOS, but `climenole serve` serves the same MCP tools and API without it on Windows and Linux, and tells with what the system has. There are no banners nor glows: those levels are told as notifications.
+Without the app, `climenole serve` serves the same MCP tools and API on Windows and Linux too, and tells with what the system has. There are no banners nor glows: those levels are told as notifications.
 
 | | Notification | Sound | Voice |
 |---|---|---|---|
@@ -167,6 +167,21 @@ The app is for macOS, but `climenole serve` serves the same MCP tools and API wi
 The names of the sounds stay those of macOS (`Glass`, `Ping`, ...); each system plays one of its own near it. `forward.away_minutes` knows the idle time only on macOS: elsewhere, the notifications are forwarded always.
 
 Running Claude Code in WSL and climenole on Windows, WSL reaches `127.0.0.1` of Windows only with the mirrored networking (`networkingMode=mirrored` in `.wslconfig`).
+
+### The app on Windows and Linux
+
+The app builds on Windows and Linux too, but has been tried on macOS only: what follows is what it should do.
+
+```sh
+cd app
+go build -ldflags "-H windowsgui" -o climenole-app.exe .   # Windows: needs the WebView2 runtime (in Windows 11)
+go build -o climenole-app .                                # Linux: needs GTK 4 and WebKitGTK 6.0 (libgtk-4-dev, libwebkitgtk-6.0-dev)
+```
+
+- The balloon is blue in the tray, as there are no template icons; the count of TODOs is in its tooltip
+- Windows: banners go to the screen with the mouse pointer, and are kept out of the taskbar
+- Linux: banners go to the primary screen. On Wayland, where an app cannot place its windows nor keep them above the others, banners and glows are told as notifications. GNOME shows the tray only with the AppIndicator extension
+- Clicking a notification does not bring an app to the front (the hooks tell the app on macOS only)
 
 ## Hooks
 

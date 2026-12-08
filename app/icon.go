@@ -9,11 +9,12 @@ import (
 )
 
 // trayIcon is the icon of the item in the menu bar: a balloon, the bladder
-// of the flapper blown up, with its knot and a wavy string, drawn in black on
-// clear as a template, which macOS colors for the menu bar. A highlight is
-// left clear on the balloon, so that it reads as round. 44 pixels, for 22
-// points on a Retina screen.
-func trayIcon() []byte {
+// of the flapper blown up, with its knot and a wavy string, drawn in ink on
+// clear: black as a template, which macOS colors for the menu bar, or a
+// color for the trays of the other systems, which have no templates. A
+// highlight is left clear on the balloon, so that it reads as round. 44
+// pixels, for 22 points on a Retina screen.
+func trayIcon(ink color.NRGBA) []byte {
 	const size = 44
 	img := image.NewNRGBA(image.Rect(0, 0, size, size))
 	clamp := func(v float64) float64 { return math.Max(0, math.Min(1, v)) }
@@ -54,7 +55,7 @@ func trayIcon() []byte {
 			a = math.Max(a, knot(px, py))
 			a = math.Max(a, str(px, py))
 			if a > 0 {
-				img.SetNRGBA(x, y, color.NRGBA{A: uint8(a * 255)})
+				img.SetNRGBA(x, y, color.NRGBA{ink.R, ink.G, ink.B, uint8(a * float64(ink.A))})
 			}
 		}
 	}

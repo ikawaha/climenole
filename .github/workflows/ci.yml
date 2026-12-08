@@ -36,8 +36,12 @@ jobs:
         run: go build ./cmd/climenole
 
   app:
-    name: app (macOS)
-    runs-on: macos-latest
+    name: app (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     defaults:
       run:
         working-directory: app
@@ -49,9 +53,16 @@ jobs:
           cache-dependency-path: |
             go.sum
             app/go.sum
+      - name: install GTK and WebKitGTK
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev
+      - name: tags
+        id: tags
+        shell: bash
+        run: echo "tags=$([ "$RUNNER_OS" = macOS ] && echo private_mac_apis)" >> "$GITHUB_OUTPUT"
       - name: vet
-        run: go vet -tags private_mac_apis .
+        run: go vet -tags "${{ steps.tags.outputs.tags }}" .
       - name: test
-        run: go test -tags private_mac_apis .
+        run: go test -tags "${{ steps.tags.outputs.tags }}" .
       - name: build
-        run: go build -tags private_mac_apis -o /dev/null .
+        run: go build -tags "${{ steps.tags.outputs.tags }}" -o climenole-app${{ runner.os == 'Windows' && '.exe' || '' }} .

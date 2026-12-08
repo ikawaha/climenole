@@ -2,7 +2,6 @@ package main
 
 import (
 	"os"
-	"os/exec"
 	"strings"
 )
 
@@ -94,10 +93,8 @@ func systemLang() string {
 			return langOf(v)
 		}
 	}
-	if out, err := exec.Command("defaults", "read", "-g", "AppleLanguages").Output(); err == nil {
-		for _, f := range strings.FieldsFunc(string(out), func(r rune) bool { return strings.ContainsRune("(),\" \n", r) }) {
-			return langOf(f)
-		}
+	for _, l := range systemLanguages() {
+		return langOf(l)
 	}
 	return "en"
 }

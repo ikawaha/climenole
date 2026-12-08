@@ -5,6 +5,7 @@ go 1.27.4
 require (
 	github.com/ikawaha/climenole v0.0.0
 	github.com/wailsapp/wails/v3 v3.1.0
+	golang.org/x/sys v0.50.0
 )
 
 require (
@@ -32,7 +33,6 @@ require (
 	goa.design/goa/v3 v3.36.0 // indirect
 	golang.org/x/net v0.63.0 // indirect
 	golang.org/x/oauth2 v0.37.0 // indirect
-	golang.org/x/sys v0.50.0 // indirect
 	golang.org/x/term v0.48.0 // indirect
 	golang.org/x/text v0.44.0 // indirect
 	gopkg.in/yaml.v3 v3.0.1 // indirect

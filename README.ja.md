@@ -157,7 +157,7 @@ climenole send -level attention -source myproj "レビューをお願いしま�
 
 ### Windows と Linux
 
-アプリは macOS 専用ですが、`climenole serve` はアプリなしで同じ MCP の道具と API を Windows と Linux でも提供し、その OS にあるもので知らせます。バナーと光はないので、その level は通知で知らせます。
+`climenole serve` は、アプリなしでも同じ MCP の道具と API を Windows と Linux で提供し、その OS にあるもので知らせます。バナーと光はないので、その level は通知で知らせます。
 
 | | 通知 | 音 | 読み上げ |
 |---|---|---|---|
@@ -168,6 +168,21 @@ climenole send -level attention -source myproj "レビューをお願いしま�
 音の名前は macOS のもの（`Glass`、`Ping` など）のままで、それぞれの OS で近い音を鳴らします。`forward.away_minutes` が使われていない時間を判断できるのは macOS だけで、ほかの OS ではいつでも転送します。
 
 Claude Code を WSL の中で、climenole を Windows で動かすときは、WSL から Windows の `127.0.0.1` に届くように、ミラーモードのネットワーク（`.wslconfig` の `networkingMode=mirrored`）にしてください。
+
+### Windows と Linux のアプリ
+
+アプリは Windows と Linux でもビルドできますが、試したのは macOS だけです。以下は、こう動くはずという説明です。
+
+```sh
+cd app
+go build -ldflags "-H windowsgui" -o climenole-app.exe .   # Windows: WebView2 ランタイムが要ります（Windows 11 には入っています）
+go build -o climenole-app .                                # Linux: GTK 4 と WebKitGTK 6.0 が要ります（libgtk-4-dev、libwebkitgtk-6.0-dev）
+```
+
+- トレイの風船は青です（テンプレートのアイコンがないため）。TODO の数はツールチップに出ます
+- Windows: バナーはマウスのある画面に出し、タスクバーには出しません
+- Linux: バナーは主画面に出します。Wayland ではアプリが窓の位置を決められず、手前にも保てないので、バナーと光は通知で代わりに知らせます。GNOME では、AppIndicator の拡張がないとトレイが出ません
+- 通知をクリックしても、アプリは前面に出ません（フックがアプリを知らせるのは macOS だけです）
 
 ## フックでも知らせる
 

@@ -48,7 +48,16 @@ var _ service.Presenter = (*presenter)(nil)
 func (p *presenter) Present(_ context.Context, n service.Notice) []string {
 	var told []string
 	channels := n.Channels
-	if slices.Contains(channels, service.Notification) && !p.a.notifyAllowed() && !slices.Contains(channels, service.Banner) {
+	if !overlays {
+		// No banner nor flash on this desktop (Wayland): told by a
+		// notification instead.
+		if slices.ContainsFunc(channels, func(c string) bool { return c == service.Banner || c == service.Flash }) {
+			channels = slices.DeleteFunc(slices.Clone(channels), func(c string) bool { return c == service.Banner || c == service.Flash })
+			if !slices.Contains(channels, service.Notification) {
+				channels = append(channels, service.Notification)
+			}
+		}
+	} else if slices.Contains(channels, service.Notification) && !p.a.notifyAllowed() && !slices.Contains(channels, service.Banner) {
 		channels = append(slices.Clone(channels), service.Banner)
 	}
 	for _, c := range channels {
@@ -298,15 +307,17 @@ func place(win *application.WebviewWindow, r application.Rect) {
 // activate the app; clickThrough lets the clicks go through it.
 func overlayOptions(name, url string, width, height int, clickThrough bool) application.WebviewWindowOptions {
 	return application.WebviewWindowOptions{
-		Name:                       name,
-		URL:                        url,
-		Width:                      width,
-		Height:                     height,
-		Frameless:                  true,
-		Hidden:                     true,
-		AlwaysOnTop:                true,
-		DisableResize:              true,
-		IgnoreMouseEvents:          clickThrough,
+		Name:              name,
+		URL:               url,
+		Width:             width,
+		Height:            height,
+		Frameless:         true,
+		Hidden:            true,
+		AlwaysOnTop:       true,
+		DisableResize:     true,
+		IgnoreMouseEvents: clickThrough,
+		// Windows: not on the taskbar nor in Alt+Tab.
+		Windows:                    application.WindowsWindow{HiddenOnTaskbar: true},
 		BackgroundType:             application.BackgroundTypeTransparent,
 		BackgroundColour:           application.NewRGBA(0, 0, 0, 0),
 		DefaultContextMenuDisabled: true,
