@@ -1,7 +1,9 @@
 package main
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"log"
 	"os"
 	"os/exec"
@@ -35,11 +37,8 @@ func goBack(app, terminal string) {
 	defer cancel()
 	switch {
 	case kind == "herdr":
-		path := herdrApp()
-		if path == "" {
-			return
-		}
-		cmd = exec.CommandContext(ctx, path, "do", "agent.focus", "--terminal", id)
+		showHerdr(ctx, id)
+		return
 	case kind == "tty" && app == appleTerminal:
 		cmd = exec.CommandContext(ctx, "osascript", append(scriptArgs(terminalScript), "--", id)...)
 	case kind == "tty" && app == iTerm:
@@ -50,6 +49,76 @@ func goBack(app, terminal string) {
 	if out, err := cmd.CombinedOutput(); err != nil {
 		log.Printf("go back to %s: %v: %s", terminal, err, out)
 	}
+}
+
+// showHerdr shows the terminal id in the window of Herdr: its space, its
+// tab and its pane, found in the list of the window, or else by
+// agent.focus, which shows it in its tab of the space shown.
+func showHerdr(ctx context.Context, id string) {
+	path := herdrApp()
+	if path == "" {
+		return
+	}
+	do := func(args ...string) bool {
+		out, err := exec.CommandContext(ctx, path, append([]string{"do"}, args...)...).CombinedOutput()
+		if err != nil || !bytes.Contains(out, []byte(`"ok": true`)) && !bytes.Contains(out, []byte(`"ok":true`)) {
+			log.Printf("herdr-app do %v: %v: %s", args, err, out)
+			return false
+		}
+		return true
+	}
+	if ls, err := exec.CommandContext(ctx, path, "ls").Output(); err == nil {
+		if space, tab, ok := herdrPlace(ls, id); ok {
+			if do("space.select", "--id", space) && do("tab.select", "--id", tab) {
+				do("pane.focus", "--terminal", id)
+				return
+			}
+		}
+	}
+	do("agent.focus", "--terminal", id)
+}
+
+// herdrList is what herdr-app ls tells: the spaces of the window, their
+// tabs, and the terminals in them, with their sub-agents.
+type herdrList struct {
+	Spaces []struct {
+		ID   string `json:"id"`
+		Tabs []struct {
+			ID        string          `json:"id"`
+			Terminals []herdrTerminal `json:"terminals"`
+		} `json:"tabs"`
+	} `json:"spaces"`
+}
+
+type herdrTerminal struct {
+	Terminal  string          `json:"terminal"`
+	SubAgents []herdrTerminal `json:"sub_agents"`
+}
+
+// herdrPlace is the space and the tab of the terminal id in ls, the output
+// of herdr-app ls, also as a sub-agent.
+func herdrPlace(ls []byte, id string) (space, tab string, ok bool) {
+	var l herdrList
+	if err := json.Unmarshal(ls, &l); err != nil {
+		return "", "", false
+	}
+	var in func([]herdrTerminal) bool
+	in = func(ts []herdrTerminal) bool {
+		for _, t := range ts {
+			if t.Terminal == id || in(t.SubAgents) {
+				return true
+			}
+		}
+		return false
+	}
+	for _, s := range l.Spaces {
+		for _, t := range s.Tabs {
+			if in(t.Terminals) {
+				return s.ID, t.ID, true
+			}
+		}
+	}
+	return "", "", false
 }
 
 // herdrApp is the path of the command of the Herdr app, which can show a

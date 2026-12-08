@@ -27,3 +27,30 @@ func TestGoBackUnknown(t *testing.T) {
 	goBack("", "nothing")
 	goBack("", "tty:/dev/ttys001") // no app: not Terminal nor iTerm2
 }
+
+func TestHerdrPlace(t *testing.T) {
+	ls := []byte(`{"spaces": [
+	  {"id": "sp1", "tabs": [{"id": "tb1", "terminals": [{"terminal": "t1", "sub_agents": []}]}]},
+	  {"id": "sp2", "tabs": [
+	    {"id": "tb2", "terminals": [{"terminal": "t1d", "sub_agents": []}]},
+	    {"id": "tb3", "terminals": [{"terminal": "t1h", "sub_agents": [{"terminal": "t2a", "sub_agents": []}]}]}
+	  ]}
+	]}`)
+	tests := []struct{ id, space, tab string }{
+		{"t1d", "sp2", "tb2"},
+		{"t1", "sp1", "tb1"},
+		{"t2a", "sp2", "tb3"}, // a sub-agent
+	}
+	for _, tt := range tests {
+		space, tab, ok := herdrPlace(ls, tt.id)
+		if !ok || space != tt.space || tab != tt.tab {
+			t.Errorf("%s: %q %q %v", tt.id, space, tab, ok)
+		}
+	}
+	if _, _, ok := herdrPlace(ls, "t9"); ok {
+		t.Error("no such terminal")
+	}
+	if _, _, ok := herdrPlace([]byte("not json"), "t1"); ok {
+		t.Error("not json")
+	}
+}
