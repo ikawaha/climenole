@@ -152,9 +152,10 @@ func (b *bannerWindow) resize(height int) {
 	area := primaryArea(false)
 	height = min(height, area.Height)
 	b.win.SetBounds(application.Rect{X: area.X + area.Width - bannerWidth, Y: area.Y, Width: bannerWidth, Height: height})
-	if !b.win.IsVisible() {
-		b.win.Show()
-	}
+	// Shown each time, also when it is visible already: after the user
+	// moved to another Space or into a full-screen app, it may be behind.
+	// The panel does not activate the app, so this takes no focus.
+	b.win.Show()
 }
 
 // flashWindow is the panel that covers the primary screen, through which
