@@ -222,7 +222,7 @@ go test ./...
 
 ## クレジット
 
-- ロゴ: J.-J. グランヴィル（1803–1847）画の挿絵から、*Voyages de Gulliver dans des contrées lointaines*, t. 2, Furne et Cie, Paris, 1838, p. 17。[Internet Archive](https://archive.org/details/voyagesdegullive02swif) の画像から切り出し、紙の色と裏写りを整えました。パブリックドメイン
+- ロゴとアプリのアイコン: J.-J. グランヴィル（1803–1847）画の挿絵から、*Voyages de Gulliver dans des contrées lointaines*, t. 2, Furne et Cie, Paris, 1838, p. 17。[Internet Archive](https://archive.org/details/voyagesdegullive02swif) の画像から切り出し、紙の色と裏写りを整えました。パブリックドメイン
 - 引用: スウィフト『ガリバー旅行記』原民喜 訳（[青空文庫](https://www.aozora.gr.jp/cards/000912/card4673.html)、底本：講談社文芸文庫）
 
 ## ライセンス

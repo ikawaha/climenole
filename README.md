@@ -221,7 +221,7 @@ The app is built with the `private_mac_apis` tag, so that the webviews of the ba
 
 ## Credits
 
-- Logo: from an engraving by J.-J. Grandville (1803–1847), *Voyages de Gulliver dans des contrées lointaines*, vol. 2, Furne et Cie, Paris, 1838, p. 17, cropped from the scan at the [Internet Archive](https://archive.org/details/voyagesdegullive02swif), with the paper and the show-through cleaned. Public domain
+- Logo and the icon of the app: from an engraving by J.-J. Grandville (1803–1847), *Voyages de Gulliver dans des contrées lointaines*, vol. 2, Furne et Cie, Paris, 1838, p. 17, cropped from the scan at the [Internet Archive](https://archive.org/details/voyagesdegullive02swif), with the paper and the show-through cleaned. Public domain
 - Quotations: Jonathan Swift, *Gulliver's Travels* (1726), from [Project Gutenberg](https://www.gutenberg.org/ebooks/829)
 
 ## License
