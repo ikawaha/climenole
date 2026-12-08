@@ -1,0 +1,70 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>climenole banner</title>
+<style>
+  :root { color-scheme: light dark; }
+  html, body { margin: 0; padding: 0; background: transparent; overflow: hidden;
+    font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif; -webkit-user-select: none; cursor: default; }
+  #stack { display: flex; flex-direction: column; gap: 8px; padding: 10px; }
+  .card { position: relative; display: grid; grid-template-columns: 4px 1fr; border-radius: 12px; overflow: hidden;
+    background: color-mix(in srgb, Canvas 88%, transparent); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
+    box-shadow: 0 6px 24px rgb(0 0 0 / .25), 0 0 0 .5px rgb(127 127 127 / .35);
+    animation: in .22s ease-out; transition: opacity .2s, transform .2s; }
+  .card.out { opacity: 0; transform: translateX(24px); }
+  .bar { background: var(--c); }
+  .body { padding: 10px 28px 10px 12px; min-width: 0; }
+  .head { display: flex; gap: 6px; align-items: baseline; }
+  .title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .source { color: color-mix(in srgb, CanvasText 55%, transparent); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .time { margin-left: auto; color: color-mix(in srgb, CanvasText 45%, transparent); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .msg { margin-top: 2px; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
+  .close { position: absolute; top: 6px; right: 8px; color: color-mix(in srgb, CanvasText 45%, transparent); font-size: 14px; }
+  .sticky .bar { animation: pulse 1.2s ease-in-out infinite; }
+  .info { --c: #6b7f99; } .success { --c: #2e9e5b; } .warning { --c: #d99a00; } .error { --c: #d64541; } .attention { --c: #3478f6; }
+  @keyframes in { from { opacity: 0; transform: translateX(24px); } }
+  @keyframes pulse { 50% { opacity: .35; } }
+</style>
+</head>
+<body>
+<div id="stack"></div>
+<script>
+(() => {
+  const post = m => (window.webkit?.messageHandlers?.external ?? window.chrome?.webview)?.postMessage(m);
+  const stack = document.getElementById("stack");
+  const max = 5;
+  // Not with requestAnimationFrame: a hidden window draws no frames, and it
+  // is shown only when it tells its height.
+  const report = () => setTimeout(() =>
+    post("climenole:size:" + (stack.children.length ? Math.ceil(stack.getBoundingClientRect().height) : 0)), 0);
+  const remove = card => {
+    if (!card.isConnected || card.classList.contains("out")) return;
+    card.classList.add("out");
+    setTimeout(() => { card.remove(); report(); }, 200);
+  };
+  const el = (tag, cls, text) => { const e = document.createElement(tag); e.className = cls; e.textContent = text ?? ""; return e; };
+  window.climenole = {
+    // push shows n at the top: a sticky one stays until clicked, the others go after seconds.
+    push(n) {
+      const card = el("div", "card " + n.level + (n.sticky ? " sticky" : ""));
+      const body = el("div", "body"), head = el("div", "head");
+      head.append(el("span", "title", n.title));
+      if (n.source) head.append(el("span", "source", n.source));
+      head.append(el("span", "time", n.time));
+      body.append(head, el("div", "msg", n.message));
+      card.append(el("div", "bar"), body, el("span", "close", "×"));
+      card.addEventListener("click", () => remove(card));
+      stack.prepend(card);
+      while (stack.children.length > max) stack.lastElementChild.remove();
+      if (!n.sticky) setTimeout(() => remove(card), n.seconds * 1000);
+      report();
+    },
+    clear() { stack.replaceChildren(); report(); },
+  };
+  post("wails:runtime:ready");
+})();
+</script>
+</body>
+</html>

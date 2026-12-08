@@ -1,0 +1,30 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>climenole flash</title>
+<style>
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+  #glow { position: fixed; inset: 0; opacity: 0; box-shadow: inset 0 0 60px 18px var(--c, #3478f6), inset 0 0 0 4px var(--c, #3478f6); }
+  #glow.on { animation: flash 1.6s ease-in-out; }
+  @keyframes flash { 0%, 100% { opacity: 0; } 20%, 60% { opacity: 1; } 40% { opacity: .3; } }
+</style>
+</head>
+<body>
+<div id="glow"></div>
+<script>
+(() => {
+  const glow = document.getElementById("glow");
+  window.climenole = {
+    flash(color) {
+      glow.style.setProperty("--c", color);
+      glow.classList.remove("on");
+      void glow.offsetWidth;
+      glow.classList.add("on");
+    },
+  };
+  (window.webkit?.messageHandlers?.external ?? window.chrome?.webview)?.postMessage("wails:runtime:ready");
+})();
+</script>
+</body>
+</html>

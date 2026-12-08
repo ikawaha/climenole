@@ -1,0 +1,51 @@
+package main
+
+import (
+	"os"
+	"os/exec"
+	"strings"
+)
+
+// texts are the words of the app, in the language of the system.
+type texts struct {
+	serving, notServing, noNotifications, clearBanners string
+	mute, muted, test, testMessage, copyMCP, atLogin   string
+	quit                                               string
+}
+
+func textsFor(lang string) texts {
+	if lang == "ja" {
+		return texts{
+			serving: "MCP: http://%s/mcp", notServing: "待ち受けできません", noNotifications: "通知はまだありません", clearBanners: "バナーをすべて閉じる",
+			mute: "通知を止める", muted: "通知を止めています", test: "試しに通知", testMessage: "climenole の通知の試しです",
+			copyMCP: "claude mcp add のコマンドをコピー", atLogin: "ログイン時に起動", quit: "climenole を終了",
+		}
+	}
+	return texts{
+		serving: "MCP: http://%s/mcp", notServing: "Cannot listen", noNotifications: "No notifications yet", clearBanners: "Close all banners",
+		mute: "Mute", muted: "muted", test: "Send a test", testMessage: "A test of climenole",
+		copyMCP: "Copy the claude mcp add command", atLogin: "Start at login", quit: "Quit climenole",
+	}
+}
+
+// systemLang is ja when the system prefers Japanese, else en.
+func systemLang() string {
+	for _, v := range []string{os.Getenv("CLIMENOLE_LANG"), os.Getenv("LC_ALL"), os.Getenv("LANG")} {
+		if v != "" {
+			return langOf(v)
+		}
+	}
+	if out, err := exec.Command("defaults", "read", "-g", "AppleLanguages").Output(); err == nil {
+		for _, f := range strings.FieldsFunc(string(out), func(r rune) bool { return strings.ContainsRune("(),\" \n", r) }) {
+			return langOf(f)
+		}
+	}
+	return "en"
+}
+
+func langOf(v string) string {
+	if strings.HasPrefix(strings.ToLower(v), "ja") {
+		return "ja"
+	}
+	return "en"
+}

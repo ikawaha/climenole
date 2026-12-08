@@ -1,0 +1,122 @@
+package design
+
+import (
+	. "goa.design/goa-ai/dsl"
+	. "goa.design/goa/v3/dsl"
+
+	"github.com/ikawaha/goaaiplugins/mcpinstructions"
+)
+
+// RequiredAttribute defines an attribute and marks it as required.
+func RequiredAttribute(name string, args ...any) {
+	Attribute(name, args...)
+	Required(name)
+}
+
+const (
+	levelDesc    = "How much it asks of the user, which chooses how it is told when channels is left out: info (a notification), success (a notification and a sound), warning (a banner and a sound), error and attention (a banner, a sound and a flash of the screen). attention is for when Claude waits for the user: a question, a permission, a choice"
+	channelsDesc = "How to tell it, instead of the ones of the level: notification (the notification center of macOS), banner (a banner at the top right of the screen that stays until clicked for error and attention), flash (the edges of the screen glow for a moment), sound (a sound of the system), speech (the message read aloud). Leave it out to let the user's settings decide"
+	soundDesc    = "A sound of the system to play instead of the one of the level: Basso, Blow, Bottle, Frog, Funk, Glass, Hero, Morse, Ping, Pop, Purr, Sosumi, Submarine or Tink"
+	sourceDesc   = "What the notification is about, shown with the title: the name of the project or the repository, so that the user knows which session it came from"
+)
+
+var levelDSL = func() {
+	Enum("info", "success", "warning", "error", "attention")
+}
+
+var channelDSL = func() {
+	Enum("notification", "banner", "flash", "sound", "speech")
+}
+
+var soundDSL = func() {
+	Enum("Basso", "Blow", "Bottle", "Frog", "Funk", "Glass", "Hero", "Morse", "Ping", "Pop", "Purr", "Sosumi", "Submarine", "Tink")
+}
+
+// NotificationType is a notification that was sent.
+var NotificationType = Type("Notification", func() {
+	Description("A notification sent to the user")
+	RequiredAttribute("id", Int64, "ID of the notification")
+	RequiredAttribute("at", String, "When it was sent", func() {
+		Format(FormatDateTime)
+		Example("2026-12-08T15:00:00+09:00")
+	})
+	RequiredAttribute("title", String, "Title", func() { Example("Build finished") })
+	RequiredAttribute("message", String, "Message", func() { Example("All 128 tests passed.") })
+	RequiredAttribute("level", String, levelDesc, levelDSL)
+	Attribute("source", String, sourceDesc, func() { Example("climenole") })
+	RequiredAttribute("channels", ArrayOf(String, channelDSL), "How it was told; empty when the user muted the notifications or none of the channels worked")
+	RequiredAttribute("muted", Boolean, "The user muted the notifications: it was kept in the history but not told")
+})
+
+var NotificationList = Type("NotificationList", func() {
+	Description("Notifications sent, the newest first")
+	RequiredAttribute("notifications", ArrayOf(NotificationType))
+})
+
+const mcpInstructions = `climenole is the flapper of the user: it taps the user on the shoulder on this Mac, with a notification, a banner, a flash of the screen, a sound or a voice, so that the user can do other things while you work.
+Call notify when the user would want to come back to this session: a long task (a build, tests, a migration, a long investigation) is finished or failed, or you wait for the user (a question, a choice, a permission, a review). Use level attention when you wait for the user, error when a task failed, success when it is done, and info for the rest.
+Do not notify for each step, nor when the user is clearly watching the conversation and answers at once: one notification at the end of a task, or when you start to wait, is enough. Keep the message short (one sentence that tells what happened and what is wanted), and give source (the name of the project) so that the user knows which session it came from.`
+
+var _ = Service("notify", func() {
+	Description("Notifications from Claude to the user of this Mac.")
+
+	MCP("climenole", "0.1.0", func() {
+		mcpinstructions.Instructions(mcpInstructions)
+	})
+	JSONRPC(func() { POST("/mcp") })
+
+	Method("send", func() {
+		Description("Tell the user something: a notification, a banner, a flash, a sound or a voice, as the level and the settings of the user say.")
+		Payload(func() {
+			RequiredAttribute("message", String, "What to tell, in one or two short sentences", func() {
+				MinLength(1)
+				MaxLength(1000)
+				Example("The tests passed. Ready to commit?")
+			})
+			Attribute("title", String, "Title; by default the one of the level (Done, Failed, Waiting for you, ...)", func() {
+				MaxLength(200)
+				Example("Tests finished")
+			})
+			Attribute("level", String, levelDesc, func() {
+				levelDSL()
+				Default("info")
+			})
+			Attribute("source", String, sourceDesc, func() {
+				MaxLength(100)
+				Example("climenole")
+			})
+			Attribute("channels", ArrayOf(String, channelDSL), channelsDesc)
+			Attribute("sound", String, soundDesc, soundDSL)
+		})
+		Result(NotificationType)
+		HTTP(func() {
+			POST("/api/notifications")
+		})
+		Tool("notify", "Tap the user on the shoulder: tell the user that a long task finished or failed, or that you wait for an answer, with a notification, a banner, a flash of the screen, a sound or a voice. Use it once at the end of a task or when you start to wait, not for each step", func() {
+			ReadOnlyHint(false)
+			DestructiveHint(false)
+			IdempotentHint(false)
+			OpenWorldHint(false)
+		})
+	})
+
+	Method("list", func() {
+		Description("List the notifications sent, the newest first.")
+		Payload(func() {
+			Attribute("limit", Int, "Maximum number of notifications", func() {
+				Minimum(1)
+				Maximum(200)
+				Default(20)
+			})
+		})
+		Result(NotificationList)
+		HTTP(func() {
+			GET("/api/notifications")
+			Param("limit")
+		})
+		Tool("list_notifications", "List the notifications sent to the user, the newest first, with how each was told (or that the user muted them)", func() {
+			ReadOnlyHint(true)
+			OpenWorldHint(false)
+		})
+	})
+})
