@@ -1,0 +1,164 @@
+<p align="center">
+  <img src="assets/logo/icon.png" width="128" height="128" alt="climenole: from Grandville's engraving of a flapper of Laputa, the flapper with his bladder on a stick, and his master with the bladder at his ear">
+</p>
+
+<h1 align="center">climenole</h1>
+
+<blockquote>
+  <p>It seems the minds of these people are so taken up with intense speculations, that they neither can speak, nor attend to the discourses of others, without being roused by some external taction upon the organs of speech and hearing; for which reason, those persons who are able to afford it always keep a <strong>flapper</strong> (the original is <em>climenole</em>) in their family, as one of their domestics; nor ever walk abroad, or make visits, without him.</p>
+  <p align="right">— Jonathan Swift, <em>Gulliver's Travels</em>, Part III, Chapter II</p>
+</blockquote>
+
+<p align="center">
+  <strong>Your flapper for Claude: a tap on the shoulder while you are lost in other work.<br>When a task is done, when it failed, when Claude starts waiting for you.</strong>
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/go-%E2%89%A51.27-00ADD8" alt="Go ≥ 1.27">
+  <img src="https://img.shields.io/badge/platform-macOS%2013%2B-lightgrey?logo=apple" alt="macOS 13+">
+  <img src="https://img.shields.io/badge/MCP-notify-3478f6" alt="MCP: notify">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-AGPL--3.0-blue.svg" alt="License: AGPL-3.0"></a>
+  <a href="https://goa.design"><img src="assets/badges/built-with-goa.svg" alt="Built with Goa"></a>
+  <a href="https://goa.design/docs/2-goa-ai/"><img src="assets/badges/built-with-goa-ai.svg" alt="Built with Goa-AI"></a>
+</p>
+
+<p align="center">
+  English | <a href="README.ja.md">日本語</a>
+</p>
+
+---
+
+climenole is a menu bar app that brings the news of Claude Code to your Mac. Claude only calls the MCP tool `notify`; climenole decides, by how much it asks of you, whether to tell it with the notification center, a banner at the top right, a glow on the edges of the screen, a sound, or a voice.
+
+<p align="center">
+  <img src="assets/images/hero.svg" width="820" alt="When Claude starts waiting for permission to git push, the edges of the screen glow blue, a Waiting for you banner appears at the top right, and the Ping sound plays">
+</p>
+
+## Why climenole
+
+You hand Claude a long task and move to another window. Then you miss that it finished, or that it has been stopped for minutes asking for a permission. The bell of a terminal is not heard when its window is hidden.
+
+- **Claude tells you itself** — the MCP instructions ask for one notification at the end of a long task, on a failure, or when Claude starts to wait for you. Claude writes the message, so you see at a glance what happened and what is wanted
+- **The weight decides the way** — a finished task is a notification and a sound; a permission to give is a banner that stays until clicked, and a glow of the screen. `source` (the project) tells which session it came from
+- **It never takes your keys** — banners and the glow are panels that do not take the focus: what you type stays where it was, and clicks go through the glow. They show above full-screen apps and on every Space
+- **Hooks, to be sure** — call `climenole hook` from the `Notification` and `Stop` hooks of Claude Code, and you are told even when Claude forgets the tool. The same news twice within 3 seconds is told once
+
+```mermaid
+flowchart LR
+  C["🤖 Claude Code"] -->|"MCP: notify"| S
+  H["🪝 hooks · ⌨️ CLI"] -->|"REST"| S
+  subgraph A["🎈 climenole (menu bar)"]
+    S["127.0.0.1:7320"] --> L{"level"}
+  end
+  L --> N["🔔 notification center"]
+  L --> B["🪧 banner"]
+  L --> F["✨ screen glow"]
+  L --> P["🔊 sound · 🗣️ voice"]
+```
+
+## How it tells you
+
+| level | when | how | sound |
+|---|---|---|---|
+| ⬜ `info` | anything else | notification | — |
+| 🟩 `success` | a task is done | notification · sound | Glass |
+| 🟨 `warning` | worth a look | banner · sound | Funk |
+| 🟥 `error` | a task failed | sticky banner · sound · glow | Basso |
+| 🟦 `attention` | waiting for an answer or a permission | sticky banner · sound · glow | Ping |
+
+Pass `channels` (`notification`, `banner`, `flash`, `sound`, `speech`) and `sound` to choose otherwise. When the notification center does not allow climenole, notifications are shown as banners.
+
+## Getting started
+
+**1. Build and open the app**
+
+```sh
+./app/build.sh
+open app/build/climenole.app
+```
+
+The flapper appears in the menu bar and serves MCP on `127.0.0.1:7320`. Its menu has the latest news, mute, a test notification, a copy of the registration command, and start at login. To use the notification center, allow climenole in System Settings › Notifications.
+
+**2. Register it with Claude Code**
+
+```sh
+go install ./cmd/climenole
+climenole mcp -add
+# = claude mcp add --transport http --scope user climenole http://127.0.0.1:7320/mcp
+```
+
+**3. Try it**
+
+```sh
+climenole send -level attention -source myproj "Ready for your review"
+```
+
+Now give Claude a long task, and go do something else.
+
+## Hooks
+
+To be told on the events of Claude Code as well, add hooks to `~/.claude/settings.json`:
+
+```json
+{
+  "hooks": {
+    "Notification": [{ "hooks": [{ "type": "command", "command": "climenole hook" }] }],
+    "Stop": [{ "hooks": [{ "type": "command", "command": "climenole hook" }] }]
+  }
+}
+```
+
+| event | level | message |
+|---|---|---|
+| `Notification` (waiting for a permission or input) | `attention` | the message of Claude Code |
+| `Stop` (Claude finished its answer) | `success` | Claude finished |
+| `SubagentStop` | `info` | A subagent finished |
+
+`climenole hook` never fails (exit code 0), even when climenole is not running, so it never stops Claude. `-level`, `-message` and `-channel` override the event.
+
+## CLI
+
+```sh
+climenole serve                         # serve without the app (osascript · afplay · say)
+climenole send [-level L] [-title T] [-source S] [-channel C,...] [-sound NAME] MESSAGE
+climenole hook                          # tell the event of a hook, read from stdin
+climenole mcp [-add] [-scope user]      # the command that registers climenole with Claude Code
+```
+
+`CLIMENOLE_ADDR` changes the address (loopback only).
+
+## Under the hood
+
+As ebira and acron, the API is written in the Goa DSL and the MCP tools are generated by goa-ai: REST and MCP go through the same endpoints.
+
+```
+design/            Goa + goa-ai design (the notify service, MCP tools notify · list_notifications)
+gen/               generated code (do not edit)
+internal/service   history, defaults of the levels, mute, deduplication
+internal/server    REST (/api/notifications) and MCP (/mcp)
+internal/present   osascript · afplay · say (without the app)
+cmd/climenole      CLI
+app/               Wails v3 menu bar app (banners, glow, notification center)
+```
+
+- **This Mac only** — it listens on the loopback, and refuses requests for another Host (DNS rebinding) and requests with an Origin (web pages)
+- **Nothing leaves** — the history is kept in the memory of the app, the latest 200
+
+## Development
+
+```sh
+go run goa.design/goa/v3/cmd/goa gen github.com/ikawaha/climenole/design
+go test ./...
+(cd app && go vet -tags private_mac_apis .)
+```
+
+The app is built with the `private_mac_apis` tag, so that the webviews of the banners and the glow draw no background (`app/build.sh` gives it). `CLIMENOLE_DEBUG=1` turns on the debug log of Wails.
+
+## Credits
+
+- Logo: from an engraving by J.-J. Grandville (1803–1847), *Voyages de Gulliver dans des contrées lointaines*, vol. 2, Furne et Cie, Paris, 1838, p. 17, cropped from the scan at the [Internet Archive](https://archive.org/details/voyagesdegullive02swif), with the paper and the show-through cleaned. Public domain
+- Quotations: Jonathan Swift, *Gulliver's Travels* (1726), from [Project Gutenberg](https://www.gutenberg.org/ebooks/829)
+
+## License
+
+[AGPL-3.0-only](LICENSE) (not any later version)

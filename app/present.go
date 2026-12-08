@@ -1,0 +1,225 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"log"
+	"slices"
+	"strconv"
+	"sync"
+	"time"
+
+	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/services/notifications"
+
+	notify "github.com/ikawaha/climenole/gen/notify"
+	"github.com/ikawaha/climenole/internal/present"
+	"github.com/ikawaha/climenole/internal/service"
+)
+
+// bannerWidth is the width of the banners, with their margin.
+const bannerWidth = 380
+
+// bannerSeconds is how long a banner that is not sticky stays.
+const bannerSeconds = 8
+
+// flashFor is how long the flash window stays: the animation of flash.html
+// and a little more.
+const flashFor = 1800 * time.Millisecond
+
+// levelColors are the colors of the flash of each level.
+var levelColors = map[string]string{
+	service.Info:      "#6b7f99",
+	service.Success:   "#2e9e5b",
+	service.Warning:   "#d99a00",
+	service.Error:     "#d64541",
+	service.Attention: "#3478f6",
+}
+
+// presenter tells notices with the app.
+type presenter struct {
+	a     *app
+	voice present.Voice
+}
+
+var _ service.Presenter = (*presenter)(nil)
+
+// Present tells n on its channels. A notification the notification center
+// does not take is told by a banner instead.
+func (p *presenter) Present(_ context.Context, n service.Notice) []string {
+	var told []string
+	channels := n.Channels
+	if slices.Contains(channels, service.Notification) && !p.a.notifyAllowed() && !slices.Contains(channels, service.Banner) {
+		channels = append(slices.Clone(channels), service.Banner)
+	}
+	for _, c := range channels {
+		ok := false
+		switch c {
+		case service.Notification:
+			ok = p.a.notifyAllowed() && p.notifyCenter(n)
+		case service.Banner:
+			p.a.banner.push(wireOf(n), n.Sticky())
+			ok = true
+		case service.Flash:
+			p.a.flash.flash(levelColors[n.Level])
+			ok = true
+		case service.Sound:
+			ok = p.voice.PlaySound(n.Sound)
+		case service.Speech:
+			ok = p.voice.Speak(present.SpeechOf(n))
+		}
+		if ok {
+			told = append(told, c)
+		}
+	}
+	return told
+}
+
+// notifyCenter shows n in the notification center, silent: the sound
+// channel plays the sound.
+func (p *presenter) notifyCenter(n service.Notice) bool {
+	err := p.a.notes.SendNotification(notifications.NotificationOptions{
+		ID:       "climenole-" + strconv.FormatInt(n.ID, 10),
+		Title:    n.Title,
+		Subtitle: n.Source,
+		Body:     n.Message,
+		Sound:    &notifications.NotificationSound{Silent: true},
+	})
+	if err != nil {
+		log.Printf("notification: %v", err)
+		return false
+	}
+	return true
+}
+
+// wireOf is the notification of n, as the service returns it.
+func wireOf(n service.Notice) *notify.Notification {
+	w := &notify.Notification{ID: n.ID, At: n.At.Format(time.RFC3339), Title: n.Title, Message: n.Message, Level: n.Level}
+	if n.Source != "" {
+		w.Source = &n.Source
+	}
+	return w
+}
+
+// bannerWindow is the panel of the banners, at the top right of the primary
+// screen. It is as tall as its banners, and hidden when there are none.
+type bannerWindow struct {
+	win *application.WebviewWindow
+}
+
+func newBannerWindow(w *application.App) *bannerWindow {
+	return &bannerWindow{win: w.Window.NewWithOptions(overlayOptions("banner", "/banner.html", bannerWidth, 10, false))}
+}
+
+// bannerData is what banner.html shows of a notification.
+type bannerData struct {
+	Title   string `json:"title"`
+	Message string `json:"message"`
+	Level   string `json:"level"`
+	Source  string `json:"source,omitempty"`
+	Time    string `json:"time"`
+	Sticky  bool   `json:"sticky"`
+	Seconds int    `json:"seconds"`
+}
+
+// push shows a banner of n, which stays until clicked when sticky.
+func (b *bannerWindow) push(n *notify.Notification, sticky bool) {
+	d := bannerData{Title: n.Title, Message: n.Message, Level: n.Level, Time: n.At, Sticky: sticky, Seconds: bannerSeconds}
+	if t, err := time.Parse(time.RFC3339, n.At); err == nil {
+		d.Time = t.Local().Format("15:04")
+	}
+	if n.Source != nil {
+		d.Source = *n.Source
+	}
+	js, err := json.Marshal(d)
+	if err != nil {
+		return
+	}
+	// The page tells its height (climenole:size), on which the panel is
+	// shown or hidden.
+	b.win.ExecJS("window.climenole.push(" + string(js) + ")")
+}
+
+func (b *bannerWindow) clear() { b.win.ExecJS("window.climenole.clear()") }
+
+// resize makes the panel as tall as its banners, at the top right of the
+// work area of the primary screen, and hides it with none.
+func (b *bannerWindow) resize(height int) {
+	if height <= 0 {
+		b.win.Hide()
+		return
+	}
+	area := primaryArea(false)
+	height = min(height, area.Height)
+	b.win.SetBounds(application.Rect{X: area.X + area.Width - bannerWidth, Y: area.Y, Width: bannerWidth, Height: height})
+	// Shown each time, also when it is visible already: after the user
+	// moved to another Space or into a full-screen app, it may be behind.
+	// The panel does not activate the app, so this takes no focus.
+	b.win.Show()
+}
+
+// flashWindow is the panel that covers the primary screen, through which
+// the clicks go, whose edges glow for a moment.
+type flashWindow struct {
+	win *application.WebviewWindow
+
+	mu    sync.Mutex
+	timer *time.Timer
+}
+
+func newFlashWindow(w *application.App) *flashWindow {
+	return &flashWindow{win: w.Window.NewWithOptions(overlayOptions("flash", "/flash.html", 10, 10, true))}
+}
+
+// flash makes the edges of the screen glow in color.
+func (f *flashWindow) flash(color string) {
+	f.win.SetBounds(primaryArea(true))
+	f.win.ExecJS("window.climenole.flash(" + strconv.Quote(color) + ")")
+	f.win.Show()
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.timer != nil {
+		f.timer.Stop()
+	}
+	f.timer = time.AfterFunc(flashFor, func() { f.win.Hide() })
+}
+
+// primaryArea is the work area of the primary screen, or its whole bounds.
+func primaryArea(whole bool) application.Rect {
+	s := application.Get().Screen.GetPrimary()
+	if s == nil {
+		return application.Rect{Width: 1440, Height: 900}
+	}
+	if whole {
+		return s.Bounds
+	}
+	return s.WorkArea
+}
+
+// overlayOptions are the options of a panel above the other windows, also
+// those in full screen and on every Space, that does not take the focus nor
+// activate the app; clickThrough lets the clicks go through it.
+func overlayOptions(name, url string, width, height int, clickThrough bool) application.WebviewWindowOptions {
+	return application.WebviewWindowOptions{
+		Name:                       name,
+		URL:                        url,
+		Width:                      width,
+		Height:                     height,
+		Frameless:                  true,
+		Hidden:                     true,
+		AlwaysOnTop:                true,
+		DisableResize:              true,
+		IgnoreMouseEvents:          clickThrough,
+		BackgroundType:             application.BackgroundTypeTransparent,
+		BackgroundColour:           application.NewRGBA(0, 0, 0, 0),
+		DefaultContextMenuDisabled: true,
+		Mac: application.MacWindow{
+			Backdrop:           application.MacBackdropTransparent,
+			DisableShadow:      true,
+			WindowLevel:        application.MacWindowLevelStatus,
+			CollectionBehavior: application.MacWindowCollectionBehaviorCanJoinAllSpaces | application.MacWindowCollectionBehaviorFullScreenAuxiliary,
+			WindowClass:        application.MacWindowClassPanel,
+			PanelPreferences:   application.MacPanelPreferences{NonActivating: true, BecomesKeyOnlyIfNeeded: true},
+		},
+	}
+}

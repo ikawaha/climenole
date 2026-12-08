@@ -1,0 +1,165 @@
+<p align="center">
+  <img src="assets/logo/icon.png" width="128" height="128" alt="climenole: グランヴィルが描いたラピュータの叩き役のうち、袋のついた棒をかついだ叩き役と、その袋が耳元に届いた主人の部分">
+</p>
+
+<h1 align="center">climenole</h1>
+
+<blockquote>
+  <p>それから、召使の服装をした男たちは、短い棒の先に、膀胱をふくらませたものをつけて持ち歩いています。そんな男たちも、だいぶいました。これはあとで知ったのですが、この膀胱の中には、乾いた豆と小石が少しばかり入っています。</p>
+  <p>ところで、彼等は、この膀胱で、傍に立っている男の口や耳を叩きます。これは、この国の人間は、いつも何か深い考えごとに熱中しているので、何か外からつゝいてやらねば、ものも言えないし、他人の話を聞くこともできないからです。そこで、お金持は、<strong>叩き役</strong>を一人、召使としてやとっておき、外へ出るときには、必ずついて行きます。</p>
+  <p align="right">— スウィフト『ガリバー旅行記』第三部 ラピュータ（原民喜 訳）</p>
+</blockquote>
+
+<p align="center">
+  <strong>考えごとに没頭しているあなたの肩を、Claude の代わりに叩きます。<br>作業が終わったら、失敗したら、あなたの返事を待ち始めたら。</strong>
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/go-%E2%89%A51.27-00ADD8" alt="Go ≥ 1.27">
+  <img src="https://img.shields.io/badge/platform-macOS%2013%2B-lightgrey?logo=apple" alt="macOS 13+">
+  <img src="https://img.shields.io/badge/MCP-notify-3478f6" alt="MCP: notify">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-AGPL--3.0-blue.svg" alt="License: AGPL-3.0"></a>
+  <a href="https://goa.design"><img src="assets/badges/built-with-goa.svg" alt="Built with Goa"></a>
+  <a href="https://goa.design/docs/2-goa-ai/"><img src="assets/badges/built-with-goa-ai.svg" alt="Built with Goa-AI"></a>
+</p>
+
+<p align="center">
+  <a href="README.md">English</a> | 日本語
+</p>
+
+---
+
+climenole は、Claude Code からの知らせを Mac で受け取るメニューバーアプリです。Claude は MCP の道具 `notify` を呼ぶだけ。climenole が、その重さに合わせて、通知センター・画面右上のバナー・画面の縁の光・音・読み上げのどれで知らせるかを決めます。
+
+<p align="center">
+  <img src="assets/images/hero-ja.svg" width="820" alt="Claude が git push の許可を待ち始めると、画面の縁が青く光り、右上に「Waiting for you」のバナーが出て、Ping の音が鳴る">
+</p>
+
+## なぜ climenole か
+
+Claude に長い作業を頼んで別の窓に移ると、終わったことにも、許可を求めて止まっていることにも気づけません。ターミナルのベルは、窓が隠れていれば聞こえません。
+
+- **Claude が自分で知らせる** — MCP の instructions で「長い作業の終わり、失敗、ユーザーを待ち始めたときに一度だけ」と伝えています。メッセージは Claude が書くので、何が起きて何をしてほしいかが一目で分かります
+- **重さで知らせ方が変わる** — 終わっただけなら通知と音、許可を待っているならクリックするまで残るバナーと画面の光。どのセッションからかは `source`（プロジェクト名）で分かります
+- **手を止めない** — バナーと光はフォーカスを奪わないパネルです。入力中のキーを取らず、光はクリックを素通りさせます。フルスクリーンのアプリの上にも、どのデスクトップにも出ます
+- **フックでも確実に** — Claude Code の `Notification` / `Stop` フックから `climenole hook` を呼べば、Claude が道具を呼び忘れても知らせます。同じ知らせが 3 秒以内に重なれば 1 回にまとめます
+
+```mermaid
+flowchart LR
+  C["🤖 Claude Code"] -->|"MCP: notify"| S
+  H["🪝 フック · ⌨️ CLI"] -->|"REST"| S
+  subgraph A["🎈 climenole（メニューバー）"]
+    S["127.0.0.1:7320"] --> L{"level"}
+  end
+  L --> N["🔔 通知センター"]
+  L --> B["🪧 バナー"]
+  L --> F["✨ 画面の光"]
+  L --> P["🔊 音 · 🗣️ 読み上げ"]
+```
+
+## 知らせ方
+
+| level | いつ | 知らせ方 | 音 |
+|---|---|---|---|
+| ⬜ `info` | そのほか | 通知センター | — |
+| 🟩 `success` | 作業が終わった | 通知センター · 音 | Glass |
+| 🟨 `warning` | 気にしてほしい | バナー · 音 | Funk |
+| 🟥 `error` | 失敗した | 残るバナー · 音 · 画面の光 | Basso |
+| 🟦 `attention` | 返事や許可を待っている | 残るバナー · 音 · 画面の光 | Ping |
+
+`channels`（`notification` / `banner` / `flash` / `sound` / `speech`）と `sound` を渡せば、知らせ方を変えられます。通知センターが許可されていないときは、通知の代わりにバナーで知らせます。
+
+## はじめかた
+
+**1. アプリを作って起動する**
+
+```sh
+./app/build.sh
+open app/build/climenole.app
+```
+
+メニューバーに叩き役が現れ、`127.0.0.1:7320` で MCP サーバーを開きます。メニューには、最近の知らせ、ミュート、試しの通知、登録コマンドのコピー、ログイン時の起動があります。通知センターを使うには、システム設定 › 通知 で climenole を許可してください。
+
+**2. Claude Code に登録する**
+
+```sh
+go install ./cmd/climenole
+climenole mcp -add
+# = claude mcp add --transport http --scope user climenole http://127.0.0.1:7320/mcp
+```
+
+**3. 試す**
+
+```sh
+climenole send -level attention -source myproj "レビューをお願いします"
+```
+
+あとは Claude に長い作業を頼んで、別の窓へどうぞ。
+
+## フックでも知らせる
+
+Claude Code のイベントで確実に知らせたいときは、`~/.claude/settings.json` にフックを足します。
+
+```json
+{
+  "hooks": {
+    "Notification": [{ "hooks": [{ "type": "command", "command": "climenole hook" }] }],
+    "Stop": [{ "hooks": [{ "type": "command", "command": "climenole hook" }] }]
+  }
+}
+```
+
+| イベント | level | メッセージ |
+|---|---|---|
+| `Notification`（許可や入力を待っている） | `attention` | Claude Code のメッセージ |
+| `Stop`（応答を終えた） | `success` | Claude finished |
+| `SubagentStop` | `info` | A subagent finished |
+
+`climenole hook` は、climenole が動いていなくても失敗せず（終了コード 0）、Claude を止めません。`-level`・`-message`・`-channel` で上書きできます。
+
+## CLI
+
+```sh
+climenole serve                         # アプリなしで待ち受ける（osascript · afplay · say）
+climenole send [-level L] [-title T] [-source S] [-channel C,...] [-sound NAME] MESSAGE
+climenole hook                          # フックの入力（stdin）から知らせる
+climenole mcp [-add] [-scope user]      # Claude Code への登録コマンド
+```
+
+待ち受けるアドレスは `CLIMENOLE_ADDR` で変えられます（ループバックのみ）。
+
+## しくみ
+
+ebira・acron と同じく、API は Goa の DSL で書き、goa-ai で MCP の道具を生成しています。REST と MCP は同じエンドポイントを通ります。
+
+```
+design/            Goa + goa-ai の設計（notify サービス、MCP の道具 notify · list_notifications）
+gen/               生成コード（手で編集しない）
+internal/service   履歴、level ごとの既定、ミュート、重複の抑止
+internal/server    REST（/api/notifications）と MCP（/mcp）
+internal/present   osascript · afplay · say による提示（アプリなしのとき）
+cmd/climenole      CLI
+app/               Wails v3 のメニューバーアプリ（バナー、画面の光、通知センター）
+```
+
+- **この Mac の中だけ** — ループバックでだけ待ち受け、Host の違うリクエスト（DNS rebinding）と、Origin のついたリクエスト（Web ページから）を断ります
+- **知らせは手元に** — 履歴はアプリのメモリに 200 件まで。外へは何も送りません
+
+## 開発
+
+```sh
+go run goa.design/goa/v3/cmd/goa gen github.com/ikawaha/climenole/design
+go test ./...
+(cd app && go vet -tags private_mac_apis .)
+```
+
+アプリは `private_mac_apis` タグでビルドします（バナーと光の WebView の背景を透明にするため。`app/build.sh` が付けます）。`CLIMENOLE_DEBUG=1` で Wails のデバッグログを出します。
+
+## クレジット
+
+- ロゴ: J.-J. グランヴィル（1803–1847）画の挿絵から、*Voyages de Gulliver dans des contrées lointaines*, t. 2, Furne et Cie, Paris, 1838, p. 17。[Internet Archive](https://archive.org/details/voyagesdegullive02swif) の画像から切り出し、紙の色と裏写りを整えました。パブリックドメイン
+- 引用: スウィフト『ガリバー旅行記』原民喜 訳（[青空文庫](https://www.aozora.gr.jp/cards/000912/card4673.html)、底本：講談社文芸文庫）
+
+## ライセンス
+
+[AGPL-3.0-only](LICENSE)（それ以降の版は含みません）

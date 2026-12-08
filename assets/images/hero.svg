@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 660" width="1200" height="660" role="img" aria-label="When Claude waits for you, climenole makes the edges of the screen glow, shows banners at the top right and plays a sound">
+<defs>
+  <linearGradient id="wall" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#14203d"/><stop offset=".55" stop-color="#2b2a5c"/><stop offset="1" stop-color="#6b3b63"/>
+  </linearGradient>
+  <radialGradient id="sun" cx="78%" cy="88%" r="60%">
+    <stop offset="0" stop-color="#f2a65a" stop-opacity=".55"/><stop offset="1" stop-color="#f2a65a" stop-opacity="0"/>
+  </radialGradient>
+  <clipPath id="screen"><rect x="0" y="0" width="1200" height="660" rx="22"/></clipPath>
+  <filter id="glow" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="16"/></filter>
+  <filter id="shadow" x="-20%" y="-20%" width="140%" height="160%"><feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#000" flood-opacity=".35"/></filter>
+  <filter id="cshadow" x="-10%" y="-30%" width="120%" height="170%"><feDropShadow dx="0" dy="5" stdDeviation="9" flood-color="#000" flood-opacity=".28"/></filter>
+</defs>
+<g clip-path="url(#screen)">
+<rect width="1200" height="660" fill="url(#wall)"/><rect width="1200" height="660" fill="url(#sun)"/>
+<rect width="1200" height="30" fill="#0c1326" opacity=".72"/>
+<text x="22" y="20" font-family="-apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Segoe UI', 'Noto Sans JP', sans-serif" font-size="14" font-weight="700" fill="#fff"></text>
+<text x="24" y="20" font-family="-apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Segoe UI', 'Noto Sans JP', sans-serif" font-size="13" font-weight="700" fill="#fff">Terminal</text>
+<text x="1178" y="20" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Segoe UI', 'Noto Sans JP', sans-serif" font-size="13" fill="#fff">Tue Dec 8  4:13 PM</text>
+<g transform="translate(1018 4)" fill="#fff">
+  <path d="M11 1.5 C16.6 1.5 20 5.6 20 10.2 C20 15.4 15.4 19.6 11 20.8 C6.6 19.6 2 15.4 2 10.2 C2 5.6 5.4 1.5 11 1.5 Z"/>
+  <ellipse cx="7.6" cy="6.6" rx="1.3" ry="2" fill="#0c1326" opacity=".55"/>
+  <path d="M9.6 21.6 L12.4 21.6 L11 20 Z"/>
+  <path d="M11 21.6 c-1.6 1.4 1.6 2.4 0 3.6" fill="none" stroke="#fff" stroke-width="1.1" stroke-linecap="round"/>
+</g>
+<g filter="url(#shadow)"><rect x="60" y="96" width="640" height="430" rx="12" fill="#1b1d26"/></g>
+<rect x="60" y="96" width="640" height="34" rx="12" fill="#262935"/><rect x="60" y="118" width="640" height="12" fill="#262935"/>
+<circle cx="80" cy="113" r="6" fill="#ff5f57"/>
+<circle cx="100" cy="113" r="6" fill="#febc2e"/>
+<circle cx="120" cy="113" r="6" fill="#28c840"/>
+<text x="380.0" y="118" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Segoe UI', 'Noto Sans JP', sans-serif" font-size="12.5" fill="#9aa0b4">claude &#8212; climenole</text>
+<text x="86" y="166" font-family="'SF Mono', Menlo, Consolas, 'Noto Sans Mono CJK JP', monospace" font-size="15" fill="#8b93a7" xml:space="preserve">~/src/climenole</text>
+<text x="86" y="196" font-family="'SF Mono', Menlo, Consolas, 'Noto Sans Mono CJK JP', monospace" font-size="15" fill="#e6e6e6" xml:space="preserve">&gt; fix the tests and push when they pass</text>
+<text x="86" y="256" font-family="'SF Mono', Menlo, Consolas, 'Noto Sans Mono CJK JP', monospace" font-size="15" fill="#c7a0ff" xml:space="preserve">&#9679; go test ./...</text>
+<text x="86" y="286" font-family="'SF Mono', Menlo, Consolas, 'Noto Sans Mono CJK JP', monospace" font-size="15" fill="#6fd19a" xml:space="preserve">  &#10003; 128 passed</text>
+<text x="86" y="316" font-family="'SF Mono', Menlo, Consolas, 'Noto Sans Mono CJK JP', monospace" font-size="15" fill="#c7a0ff" xml:space="preserve">&#9679; climenole &#183; notify (MCP)</text>
+<text x="86" y="346" font-family="'SF Mono', Menlo, Consolas, 'Noto Sans Mono CJK JP', monospace" font-size="15" fill="#e6e6e6" xml:space="preserve">  level: "attention"</text>
+<text x="86" y="376" font-family="'SF Mono', Menlo, Consolas, 'Noto Sans Mono CJK JP', monospace" font-size="15" fill="#e6e6e6" xml:space="preserve">  message: "Waiting for permission: Bash(git push)"</text>
+<text x="86" y="436" font-family="'SF Mono', Menlo, Consolas, 'Noto Sans Mono CJK JP', monospace" font-size="15" fill="#ffd479" xml:space="preserve">  Allow Bash(git push origin main)?  [y/n]</text>
+<rect x="86" y="450" width="9" height="19" fill="#e6e6e6" opacity=".85"/>
+<g filter="url(#cshadow)"><rect x="780" y="46" width="392" height="74" rx="13" fill="#f7f7f9" fill-opacity=".96"/></g>
+<path d="M793 46 h-0 a13 13 0 0 0 -13 13 v48 a13 13 0 0 0 13 13 h-8 v-74 z" fill="#3478f6"/>
+<rect x="780" y="46" width="5" height="74" rx="2.5" fill="#3478f6"/>
+<text x="802" y="75" font-family="-apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Segoe UI', 'Noto Sans JP', sans-serif" font-size="15" font-weight="700" fill="#16171d">Waiting for you<tspan font-weight="400" font-size="12.5" fill="#7a7d88" dx="8">climenole</tspan></text>
+<text x="1134" y="75" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Segoe UI', 'Noto Sans JP', sans-serif" font-size="12" fill="#8a8d98">16:13</text>
+<text x="1156" y="74" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Segoe UI', 'Noto Sans JP', sans-serif" font-size="15" fill="#9a9da8">&#215;</text>
+<text x="802" y="100" font-family="-apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Segoe UI', 'Noto Sans JP', sans-serif" font-size="14" fill="#2a2c35">Waiting for permission: Bash(git push origin main)</text>
+<g filter="url(#cshadow)"><rect x="780" y="132" width="392" height="74" rx="13" fill="#f7f7f9" fill-opacity=".96"/></g>
+<path d="M793 132 h-0 a13 13 0 0 0 -13 13 v48 a13 13 0 0 0 13 13 h-8 v-74 z" fill="#d64541"/>
+<rect x="780" y="132" width="5" height="74" rx="2.5" fill="#d64541"/>
+<text x="802" y="161" font-family="-apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Segoe UI', 'Noto Sans JP', sans-serif" font-size="15" font-weight="700" fill="#16171d">Failed<tspan font-weight="400" font-size="12.5" fill="#7a7d88" dx="8">ebira</tspan></text>
+<text x="1134" y="161" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Segoe UI', 'Noto Sans JP', sans-serif" font-size="12" fill="#8a8d98">16:13</text>
+<text x="1156" y="160" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Segoe UI', 'Noto Sans JP', sans-serif" font-size="15" fill="#9a9da8">&#215;</text>
+<text x="802" y="186" font-family="-apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Segoe UI', 'Noto Sans JP', sans-serif" font-size="14" fill="#2a2c35">go test: 3 tests failed</text>
+<g filter="url(#cshadow)"><rect x="780" y="218" width="392" height="74" rx="13" fill="#f7f7f9" fill-opacity=".96"/></g>
+<path d="M793 218 h-0 a13 13 0 0 0 -13 13 v48 a13 13 0 0 0 13 13 h-8 v-74 z" fill="#2e9e5b"/>
+<rect x="780" y="218" width="5" height="74" rx="2.5" fill="#2e9e5b"/>
+<text x="802" y="247" font-family="-apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Segoe UI', 'Noto Sans JP', sans-serif" font-size="15" font-weight="700" fill="#16171d">Done<tspan font-weight="400" font-size="12.5" fill="#7a7d88" dx="8">acron</tspan></text>
+<text x="1134" y="247" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Segoe UI', 'Noto Sans JP', sans-serif" font-size="12" fill="#8a8d98">16:13</text>
+<text x="1156" y="246" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Segoe UI', 'Noto Sans JP', sans-serif" font-size="15" fill="#9a9da8">&#215;</text>
+<text x="802" y="272" font-family="-apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Segoe UI', 'Noto Sans JP', sans-serif" font-size="14" fill="#2a2c35">Build and tests passed (128)</text>
+<g transform="translate(870 374)" fill="none" stroke="#bcd3ff" stroke-linecap="round" stroke-width="4" opacity=".9">
+  <path d="M0 -10 h10 l14 -12 v44 l-14 -12 h-10 z" fill="#bcd3ff" stroke="none"/>
+  <path d="M34 -8 a14 14 0 0 1 0 20"/><path d="M44 -18 a28 28 0 0 1 0 40" opacity=".7"/><path d="M54 -28 a42 42 0 0 1 0 60" opacity=".45"/>
+</g>
+<text x="950" y="382" font-family="-apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Segoe UI', 'Noto Sans JP', sans-serif" font-size="17" font-weight="600" fill="#dbe6ff">Ping &#9834;</text>
+<rect x="0" y="0" width="1200" height="660" rx="22" fill="none" stroke="#3478f6" stroke-width="36" filter="url(#glow)" opacity=".95"/>
+<rect x="1.5" y="1.5" width="1197" height="657" rx="21" fill="none" stroke="#5b93ff" stroke-width="3"/>
+</g></svg>
