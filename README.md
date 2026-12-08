@@ -124,7 +124,7 @@ forward:
 ```
 
 - The notification is in `CLIMENOLE_ID`, `CLIMENOLE_LEVEL`, `CLIMENOLE_TITLE`, `CLIMENOLE_MESSAGE`, `CLIMENOLE_TODO`, `CLIMENOLE_SOURCE` and `CLIMENOLE_AT`. Quote them (`"$CLIMENOLE_MESSAGE"`); the text is never pasted into the command
-- The command runs by `/bin/sh -c` in your home directory, one at a time, for a minute at most; a level whose `channels` are `[]` is forwarded all the same. Nothing is forwarded while muted or quiet
+- The command runs by `/bin/sh -c` (on Windows, by PowerShell: use `$env:CLIMENOLE_MESSAGE`) in your home directory, one at a time, for a minute at most; a level whose `channels` are `[]` is forwarded all the same. Nothing is forwarded while muted or quiet
 - What Claude wrote leaves your Mac: send the title alone if the messages may hold what should not. A topic of ntfy.sh is read by anyone who knows its name, so make it long and random. When the command holds a secret, `chmod 600` the config; `climenole config` warns when others may read it
 
 ## Getting started
