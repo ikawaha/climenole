@@ -148,6 +148,20 @@ climenole send -level attention -source myproj "Ready for your review"
 
 Now give Claude a long task, and go do something else.
 
+### Windows and Linux
+
+The app is for macOS, but `climenole serve` serves the same MCP tools and API without it on Windows and Linux, and tells with what the system has. There are no banners nor glows: those levels are told as notifications.
+
+| | Notification | Sound | Voice |
+|---|---|---|---|
+| macOS | notification center (osascript) | afplay | say |
+| Linux | `notify-send` (urgent for error and attention) | `canberra-gtk-play`, or `paplay` (the freedesktop sound theme) | `spd-say`, or `espeak-ng` |
+| Windows | a toast | PowerShell (`C:\Windows\Media`) | PowerShell (System.Speech) |
+
+The names of the sounds stay those of macOS (`Glass`, `Ping`, ...); each system plays one of its own near it. `forward.away_minutes` knows the idle time only on macOS: elsewhere, the notifications are forwarded always.
+
+Running Claude Code in WSL and climenole on Windows, WSL reaches `127.0.0.1` of Windows only with the mirrored networking (`networkingMode=mirrored` in `.wslconfig`).
+
 ## Hooks
 
 To be told on the events of Claude Code as well, add hooks to `~/.claude/settings.json`:
@@ -180,7 +194,7 @@ The hooks also tell which app the session runs in (the terminal, from `__CFBundl
 ## CLI
 
 ```sh
-climenole serve                         # serve without the app (osascript · afplay · say)
+climenole serve                         # serve without the app, also on Windows and Linux
 climenole send [-level L] [-title T] [-source S] [-channel C,...] [-sound NAME] MESSAGE
 climenole hook                          # tell the event of a hook, read from stdin: send, or acknowledge
 climenole send -repeat-every 10 -repeat-for 60 -level attention MESSAGE   # every 10 minutes until acknowledged

@@ -149,6 +149,20 @@ climenole send -level attention -source myproj "レビューをお願いしま�
 
 あとは Claude に長い作業を頼んで、別の窓へどうぞ。
 
+### Windows と Linux
+
+アプリは macOS 専用ですが、`climenole serve` はアプリなしで同じ MCP の道具と API を Windows と Linux でも提供し、その OS にあるもので知らせます。バナーと光はないので、その level は通知で知らせます。
+
+| | 通知 | 音 | 読み上げ |
+|---|---|---|---|
+| macOS | 通知センター（osascript） | afplay | say |
+| Linux | `notify-send`（error と attention は緊急） | `canberra-gtk-play`、なければ `paplay`（freedesktop のサウンドテーマ） | `spd-say`、なければ `espeak-ng` |
+| Windows | トースト通知 | PowerShell（`C:\Windows\Media`） | PowerShell（System.Speech） |
+
+音の名前は macOS のもの（`Glass`、`Ping` など）のままで、それぞれの OS で近い音を鳴らします。`forward.away_minutes` が使われていない時間を判断できるのは macOS だけで、ほかの OS ではいつでも転送します。
+
+Claude Code を WSL の中で、climenole を Windows で動かすときは、WSL から Windows の `127.0.0.1` に届くように、ミラーモードのネットワーク（`.wslconfig` の `networkingMode=mirrored`）にしてください。
+
 ## フックでも知らせる
 
 Claude Code のイベントで確実に知らせたいときは、`~/.claude/settings.json` にフックを足します。
@@ -181,7 +195,7 @@ Claude Code のイベントで確実に知らせたいときは、`~/.claude/set
 ## CLI
 
 ```sh
-climenole serve                         # アプリなしで待ち受ける（osascript · afplay · say）
+climenole serve                         # アプリなしで待ち受ける（Windows と Linux でも）
 climenole send [-level L] [-title T] [-source S] [-channel C,...] [-sound NAME] MESSAGE
 climenole hook                          # フックの入力（stdin）から知らせる・確認済みにする
 climenole send -repeat-every 10 -repeat-for 60 -level attention MESSAGE   # 確認されるまで 10 分ごとに
