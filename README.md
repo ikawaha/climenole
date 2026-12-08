@@ -106,9 +106,9 @@ climenole config         # check the config and print how each level is told
 
 A config with a mistake (a field it does not know, a channel or a sound that does not exist) is not used: the one before stays, and the app tells why in its menu, `climenole serve` in its log.
 
-### To do
+### TODO
 
-The notifications of `error` and `attention`, for which you have something to do, are your TODOs until you acknowledge them. **To do (N)…** in the menu opens a window of them: check one off when it is done, or click it to go back to the app it came from. The menu bar shows how many are open next to the balloon. They are kept in `~/.local/state/climenole/todos.json` across restarts; done ones stay below for 3 days.
+The notifications of `error` and `attention`, for which you have something to do, are your TODOs until you acknowledge them. **TODO (N)…** in the menu opens a window of them: check one off when it is done, or click it to go back to the app it came from. The menu bar shows how many are open next to the balloon. They are kept in `~/.local/state/climenole/todos.json` across restarts; done ones stay below for 3 days.
 
 The MCP instructions ask Claude to give `todo` with them: what it wants you to do, as a short sentence you can check off ("Approve the migration plan"). It heads the item, and the banner, with `message` (what happened) below it. Notifications from the hooks have none, and show the message.
 
