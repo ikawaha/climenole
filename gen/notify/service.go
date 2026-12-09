@@ -206,9 +206,9 @@ type SendPayload struct {
 	// What you want the user to do, as a short imperative sentence the user can
 	// check off, in the language of the conversation, such as "Approve the
 	// migration plan" or "Choose the name of the package". Give it with level
-	// attention and error: it heads the item in the user's list of things to do,
-	// and message below it tells what happened. Leave it out when nothing is asked
-	// of the user
+	// attention and error: it heads the item in the TODO list of the user, and
+	// message below it tells what happened. Leave it out when nothing is asked of
+	// the user
 	Todo *string
 }
 
