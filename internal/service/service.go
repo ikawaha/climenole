@@ -153,6 +153,9 @@ type session struct {
 	state                 string
 	since, updated        time.Time
 	todo, message         string
+	// turn is when the user last answered in the session, and told when
+	// it was last told of something more than info: once a turn is enough.
+	turn, told time.Time
 }
 
 // maxSessions is how many sources sessions keeps; it is emptied past that.
@@ -359,6 +362,9 @@ func (s *Service) Watch(f func(*notify.Notification)) {
 // Send tells the user the notification of p.
 func (s *Service) Send(ctx context.Context, p *notify.SendPayload) (*notify.Notification, error) {
 	n := s.noticeOf(p)
+	// What the session told already: kept in the history, but not told
+	// again, and not a TODO of its own.
+	again := s.again(n)
 	s.track(n)
 	var every, span time.Duration
 	if r := p.Repeat; r != nil {
@@ -397,7 +403,7 @@ func (s *Service) Send(ctx context.Context, p *notify.SendPayload) (*notify.Noti
 	s.mu.Unlock()
 
 	told := []string{}
-	if !muted && !dup {
+	if !muted && !dup && !again {
 		if c := s.presenter.Present(ctx, n); c != nil {
 			told = c
 		}
@@ -412,6 +418,10 @@ func (s *Service) Send(ctx context.Context, p *notify.SendPayload) (*notify.Noti
 		Muted:      muted,
 		QuietUntil: quietUntil,
 		Status:     Open,
+	}
+	if again {
+		at := n.At.Format(time.RFC3339)
+		res.Status, res.AcknowledgedAt = Acknowledged, &at
 	}
 	if n.Source != "" {
 		res.Source = &n.Source

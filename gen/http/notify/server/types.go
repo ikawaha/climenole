@@ -128,8 +128,9 @@ type SendResponseBody struct {
 	Branch *string `form:"branch,omitempty" json:"branch,omitempty" xml:"branch,omitempty"`
 	// Where the session runs in its terminal app, to go back to it on a click
 	Terminal *string `form:"terminal,omitempty" json:"terminal,omitempty" xml:"terminal,omitempty"`
-	// How it was told; empty when the user muted the notifications or none of the
-	// channels worked
+	// How it was told; empty when the user muted the notifications, none of the
+	// channels worked, or it told nothing new of its session (from the hooks,
+	// after Claude told the same in the same turn; it is then acknowledged)
 	Channels []string `form:"channels" json:"channels" xml:"channels"`
 	// The user muted the notifications, or made them quiet for a while
 	// (quiet_until): it was kept in the history but not told
@@ -191,8 +192,9 @@ type SnoozeResponseBody struct {
 	Branch *string `form:"branch,omitempty" json:"branch,omitempty" xml:"branch,omitempty"`
 	// Where the session runs in its terminal app, to go back to it on a click
 	Terminal *string `form:"terminal,omitempty" json:"terminal,omitempty" xml:"terminal,omitempty"`
-	// How it was told; empty when the user muted the notifications or none of the
-	// channels worked
+	// How it was told; empty when the user muted the notifications, none of the
+	// channels worked, or it told nothing new of its session (from the hooks,
+	// after Claude told the same in the same turn; it is then acknowledged)
 	Channels []string `form:"channels" json:"channels" xml:"channels"`
 	// The user muted the notifications, or made them quiet for a while
 	// (quiet_until): it was kept in the history but not told
@@ -342,8 +344,9 @@ type NotificationResponseBody struct {
 	Branch *string `form:"branch,omitempty" json:"branch,omitempty" xml:"branch,omitempty"`
 	// Where the session runs in its terminal app, to go back to it on a click
 	Terminal *string `form:"terminal,omitempty" json:"terminal,omitempty" xml:"terminal,omitempty"`
-	// How it was told; empty when the user muted the notifications or none of the
-	// channels worked
+	// How it was told; empty when the user muted the notifications, none of the
+	// channels worked, or it told nothing new of its session (from the hooks,
+	// after Claude told the same in the same turn; it is then acknowledged)
 	Channels []string `form:"channels" json:"channels" xml:"channels"`
 	// The user muted the notifications, or made them quiet for a while
 	// (quiet_until): it was kept in the history but not told

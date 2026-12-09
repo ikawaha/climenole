@@ -211,6 +211,8 @@ Claude Code のイベントで確実に知らせたいときは、`~/.claude/set
 | `UserPromptSubmit`（返事をした） | — | そのセッションの未確認の通知を確認済みにする |
 | `PostToolUse`（ツールが動いた。権限を許可したあとなど） | — | 同上 |
 
+MCP の道具とフックを両方使っても、1 つのターンでは 1 回だけ知らせます。Claude が終わった・待っている・失敗したと送ったあと、ターンの終わりの `Stop` フックは履歴に残すだけで知らせません。セッションが待っている間は、`Notification` フックの催促（「Claude is waiting for your input」）を知らせ直さず、別の TODO にもしません。権限の確認はフックにしか知らせられないので、知らせます。フックは、Claude が道具を呼び忘れたときと、Claude には知らせられないときのためのものです。
+
 セッションは `source`（作業ディレクトリの名前）で見分けます。`UserPromptSubmit` と `PostToolUse` があれば、返事をしたのにバナーが残ったり、スヌーズした通知が鳴り直したりしません。権限の確認を許可しても `UserPromptSubmit` は動かないので、許可待ちの通知を消すには `PostToolUse` も要ります（ツールのたびに動くので、`climenole hook` が 1 回ずつ起動します）。
 
 フックはセッションの git のブランチも知らせます。バナー・通知・TODO の窓に「climenole · feat/todo」のように source と並べて出し、source ごとに色を付けます。TODO の窓は source ごとにまとめて並べます。またフックは、セッションが動いているアプリ（ターミナル。`__CFBundleIdentifier` から）も知らせます。climenole はそれを source ごとに覚えておき、バナーや通知センターの通知をクリックすると、そのアプリを前面に出します。Claude が道具で送った通知も同じです。Herdr・Terminal・iTerm2 では、そのセッションのターミナル（タブ）まで戻ります（フックが Herdr の `HC_TERMINAL_ID`、または Claude Code の端末デバイスを知らせます）。Terminal と iTerm2 は、初回に climenole からの操作を許可するか尋ねられます。バナーの × は閉じるだけです。

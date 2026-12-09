@@ -230,6 +230,7 @@ type hookInput struct {
 	NotificationType string `json:"notification_type"`
 	Cwd              string `json:"cwd"`
 	StopHookActive   bool   `json:"stop_hook_active"`
+	ToolName         string `json:"tool_name"`
 }
 
 // cmdHook tells climenole the event of a hook of Claude Code. Notification
@@ -381,7 +382,9 @@ func hookAction(in hookInput) action {
 	p := sendPayload{Source: source}
 	switch in.HookEventName {
 	case "UserPromptSubmit", "PostToolUse":
-		if source == "" {
+		// The tools of climenole are no answer of the user: notify, run by
+		// Claude, would acknowledge the very notification it sent.
+		if source == "" || strings.HasPrefix(in.ToolName, "mcp__climenole__") {
 			return action{}
 		}
 		return action{ack: source}

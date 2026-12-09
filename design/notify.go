@@ -84,7 +84,7 @@ var NotificationType = Type("Notification", func() {
 	Attribute("app", String, "The bundle identifier of the app brought to the front when the user clicks the notification", appDSL)
 	Attribute("branch", String, "The git branch of the session it came from", branchDSL)
 	Attribute("terminal", String, "Where the session runs in its terminal app, to go back to it on a click", terminalDSL)
-	RequiredAttribute("channels", ArrayOf(String, channelDSL), "How it was told; empty when the user muted the notifications or none of the channels worked")
+	RequiredAttribute("channels", ArrayOf(String, channelDSL), "How it was told; empty when the user muted the notifications, none of the channels worked, or it told nothing new of its session (from the hooks, after Claude told the same in the same turn; it is then acknowledged)")
 	RequiredAttribute("muted", Boolean, "The user muted the notifications, or made them quiet for a while (quiet_until): it was kept in the history but not told")
 	Attribute("quiet_until", String, "Until when the user made the notifications quiet, when it was not told for that; the open ones are summed up when it is over", func() {
 		Format(FormatDateTime)
