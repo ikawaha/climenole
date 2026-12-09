@@ -155,6 +155,7 @@ type sendPayload struct {
 	Todo     string   `json:"todo,omitempty"`
 	Branch   string   `json:"branch,omitempty"`
 	Terminal string   `json:"terminal,omitempty"`
+	Session  string   `json:"session,omitempty"`
 }
 
 // repeat is the repeat of a notification.
@@ -232,6 +233,7 @@ type hookInput struct {
 	Cwd              string `json:"cwd"`
 	StopHookActive   bool   `json:"stop_hook_active"`
 	ToolName         string `json:"tool_name"`
+	SessionID        string `json:"session_id"`
 }
 
 // cmdHook tells climenole the event of a hook of Claude Code. Notification
@@ -259,6 +261,9 @@ func cmdHook(args []string, stdin io.Reader) {
 		// Where the session runs, as with a notification: known again soon
 		// after a restart of the app.
 		body := map[string]string{"source": a.ack}
+		if a.session != "" {
+			body["session"] = a.session
+		}
 		if app := terminalApp(os.Getenv); app != "" {
 			body["app"] = app
 		}
@@ -379,12 +384,16 @@ func gitBranch(dir string) string {
 }
 
 // action is what a hook event does: send a notification, or acknowledge
-// the open notifications of a source; neither for an event climenole does
-// not tell of.
+// the open notifications of a source (of the session, when it is known);
+// neither for an event climenole does not tell of.
 type action struct {
-	send sendPayload
-	ack  string
+	send    sendPayload
+	ack     string
+	session string
 }
+
+// sessionID is the form of the ID of a session, as the API takes it.
+var sessionID = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
 
 // hookAction is the action of a hook event.
 func hookAction(in hookInput) action {
@@ -392,7 +401,11 @@ func hookAction(in hookInput) action {
 	if in.Cwd != "" {
 		source = filepath.Base(in.Cwd)
 	}
-	p := sendPayload{Source: source}
+	session := ""
+	if sessionID.MatchString(in.SessionID) {
+		session = in.SessionID
+	}
+	p := sendPayload{Source: source, Session: session}
 	switch in.HookEventName {
 	case "UserPromptSubmit", "PostToolUse":
 		// The tools of climenole are no answer of the user: notify, run by
@@ -400,7 +413,7 @@ func hookAction(in hookInput) action {
 		if source == "" || strings.HasPrefix(in.ToolName, "mcp__climenole__") {
 			return action{}
 		}
-		return action{ack: source}
+		return action{ack: source, session: session}
 	case "Notification":
 		p.Level = service.Attention
 		p.Message = in.Message

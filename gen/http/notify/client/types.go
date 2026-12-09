@@ -64,6 +64,11 @@ type SendRequestBody struct {
 	// herdr:<terminal> for Herdr, or tty:<device> for Terminal and iTerm2; when
 	// left out, the one the hooks told last for the same source
 	Terminal *string `form:"terminal,omitempty" json:"terminal,omitempty" xml:"terminal,omitempty"`
+	// Leave it out: the hooks of Claude Code set it. The ID of the session of
+	// Claude Code it came from, which tells apart the sessions that run in the
+	// same directory; when left out, the session of the same source that was told
+	// of last
+	Session *string `form:"session,omitempty" json:"session,omitempty" xml:"session,omitempty"`
 	// What you want the user to do, as a short imperative sentence the user can
 	// check off, in the language of the conversation, such as "Approve the
 	// migration plan" or "Choose the name of the package". Give it with level
@@ -91,6 +96,10 @@ type AckRequestBody struct {
 	// session runs in its terminal app (herdr:<terminal>, tty:<device>), kept for
 	// the session
 	Terminal *string `form:"terminal,omitempty" json:"terminal,omitempty" xml:"terminal,omitempty"`
+	// Leave it out: the hooks of Claude Code set it, with source. The ID of the
+	// session of Claude Code the user answered in: only its notifications, and the
+	// ones whose session is not known, are acknowledged
+	Session *string `form:"session,omitempty" json:"session,omitempty" xml:"session,omitempty"`
 }
 
 // SnoozeRequestBody is the type of the "notify" service "snooze" endpoint HTTP
@@ -112,6 +121,9 @@ type SetQuietRequestBody struct {
 type GoBackToSessionRequestBody struct {
 	// The source of the session
 	Source string `form:"source" json:"source" xml:"source"`
+	// The ID of the session of Claude Code, as list_sessions gives it; when left
+	// out, the session of the source told of last
+	Session *string `form:"session,omitempty" json:"session,omitempty" xml:"session,omitempty"`
 }
 
 // SendResponseBody is the type of the "notify" service "send" endpoint HTTP
@@ -146,6 +158,8 @@ type SendResponseBody struct {
 	Branch *string `form:"branch,omitempty" json:"branch,omitempty" xml:"branch,omitempty"`
 	// Where the session runs in its terminal app, to go back to it on a click
 	Terminal *string `form:"terminal,omitempty" json:"terminal,omitempty" xml:"terminal,omitempty"`
+	// The ID of the session of Claude Code it came from, when the hooks told it
+	Session *string `form:"session,omitempty" json:"session,omitempty" xml:"session,omitempty"`
 	// How it was told; empty when the user muted the notifications, none of the
 	// channels worked, or it told nothing new of its session (from the hooks,
 	// after Claude told the same in the same turn), or it is a success that ended
@@ -212,6 +226,8 @@ type SnoozeResponseBody struct {
 	Branch *string `form:"branch,omitempty" json:"branch,omitempty" xml:"branch,omitempty"`
 	// Where the session runs in its terminal app, to go back to it on a click
 	Terminal *string `form:"terminal,omitempty" json:"terminal,omitempty" xml:"terminal,omitempty"`
+	// The ID of the session of Claude Code it came from, when the hooks told it
+	Session *string `form:"session,omitempty" json:"session,omitempty" xml:"session,omitempty"`
 	// How it was told; empty when the user muted the notifications, none of the
 	// channels worked, or it told nothing new of its session (from the hooks,
 	// after Claude told the same in the same turn), or it is a success that ended
@@ -432,6 +448,8 @@ type NotificationResponseBody struct {
 	Branch *string `form:"branch,omitempty" json:"branch,omitempty" xml:"branch,omitempty"`
 	// Where the session runs in its terminal app, to go back to it on a click
 	Terminal *string `form:"terminal,omitempty" json:"terminal,omitempty" xml:"terminal,omitempty"`
+	// The ID of the session of Claude Code it came from, when the hooks told it
+	Session *string `form:"session,omitempty" json:"session,omitempty" xml:"session,omitempty"`
 	// How it was told; empty when the user muted the notifications, none of the
 	// channels worked, or it told nothing new of its session (from the hooks,
 	// after Claude told the same in the same turn), or it is a success that ended
@@ -463,8 +481,13 @@ type NotificationResponseBody struct {
 type SessionResponseBody struct {
 	// The source of the session: the name of its working directory
 	Source *string `form:"source,omitempty" json:"source,omitempty" xml:"source,omitempty"`
+	// The ID of the session of Claude Code, which tells apart the sessions of the
+	// same source; left out when the hooks did not tell it
+	Session *string `form:"session,omitempty" json:"session,omitempty" xml:"session,omitempty"`
 	// The git branch of the session
 	Branch *string `form:"branch,omitempty" json:"branch,omitempty" xml:"branch,omitempty"`
+	// Where the session runs in its terminal app: herdr:<terminal> or tty:<device>
+	Terminal *string `form:"terminal,omitempty" json:"terminal,omitempty" xml:"terminal,omitempty"`
 	// waiting (Claude waits for the user), failed (a task failed), working (the
 	// user answered, and Claude works) or finished (Claude finished its turn)
 	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
@@ -499,6 +522,7 @@ func NewSendRequestBody(p *notify.SendPayload) *SendRequestBody {
 		App:      p.App,
 		Branch:   p.Branch,
 		Terminal: p.Terminal,
+		Session:  p.Session,
 		Todo:     p.Todo,
 	}
 	{
@@ -528,6 +552,7 @@ func NewAckRequestBody(p *notify.AckPayload) *AckRequestBody {
 		App:      p.App,
 		Branch:   p.Branch,
 		Terminal: p.Terminal,
+		Session:  p.Session,
 	}
 	return body
 }
@@ -554,7 +579,8 @@ func NewSetQuietRequestBody(p *notify.SetQuietPayload) *SetQuietRequestBody {
 // of the "go_back_to_session" endpoint of the "notify" service.
 func NewGoBackToSessionRequestBody(p *notify.GoBackToSessionPayload) *GoBackToSessionRequestBody {
 	body := &GoBackToSessionRequestBody{
-		Source: p.Source,
+		Source:  p.Source,
+		Session: p.Session,
 	}
 	return body
 }
@@ -573,6 +599,7 @@ func NewSendNotificationOK(body *SendResponseBody) *notify.Notification {
 		App:            body.App,
 		Branch:         body.Branch,
 		Terminal:       body.Terminal,
+		Session:        body.Session,
 		Muted:          *body.Muted,
 		QuietUntil:     body.QuietUntil,
 		Status:         *body.Status,
@@ -657,6 +684,7 @@ func NewSnoozeNotificationOK(body *SnoozeResponseBody) *notify.Notification {
 		App:            body.App,
 		Branch:         body.Branch,
 		Terminal:       body.Terminal,
+		Session:        body.Session,
 		Muted:          *body.Muted,
 		QuietUntil:     body.QuietUntil,
 		Status:         *body.Status,
@@ -865,6 +893,9 @@ func ValidateSendResponseBody(body *SendResponseBody) (err error) {
 	if body.Terminal != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.terminal", *body.Terminal, "^(herdr:[A-Za-z0-9_-]{1,64}|tty:/dev/tty[A-Za-z0-9]{1,16})$"))
 	}
+	if body.Session != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.session", *body.Session, "^[A-Za-z0-9_-]{1,64}$"))
+	}
 	for _, e := range body.Channels {
 		if !(e == "notification" || e == "banner" || e == "flash" || e == "sound" || e == "speech") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.channels[*]", e, []any{"notification", "banner", "flash", "sound", "speech"}))
@@ -956,6 +987,9 @@ func ValidateSnoozeResponseBody(body *SnoozeResponseBody) (err error) {
 	}
 	if body.Terminal != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.terminal", *body.Terminal, "^(herdr:[A-Za-z0-9_-]{1,64}|tty:/dev/tty[A-Za-z0-9]{1,16})$"))
+	}
+	if body.Session != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.session", *body.Session, "^[A-Za-z0-9_-]{1,64}$"))
 	}
 	for _, e := range body.Channels {
 		if !(e == "notification" || e == "banner" || e == "flash" || e == "sound" || e == "speech") {
@@ -1273,6 +1307,9 @@ func ValidateNotificationResponseBody(body *NotificationResponseBody) (err error
 	if body.Terminal != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.terminal", *body.Terminal, "^(herdr:[A-Za-z0-9_-]{1,64}|tty:/dev/tty[A-Za-z0-9]{1,16})$"))
 	}
+	if body.Session != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.session", *body.Session, "^[A-Za-z0-9_-]{1,64}$"))
+	}
 	for _, e := range body.Channels {
 		if !(e == "notification" || e == "banner" || e == "flash" || e == "sound" || e == "speech") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.channels[*]", e, []any{"notification", "banner", "flash", "sound", "speech"}))
@@ -1358,6 +1395,9 @@ func validateNotificationResponseBody(body *NotificationResponseBody, path strin
 	if body.Terminal != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern(path+".terminal", *body.Terminal, "^(herdr:[A-Za-z0-9_-]{1,64}|tty:/dev/tty[A-Za-z0-9]{1,16})$"))
 	}
+	if body.Session != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".session", *body.Session, "^[A-Za-z0-9_-]{1,64}$"))
+	}
 	for _, e := range body.Channels {
 		if !(e == "notification" || e == "banner" || e == "flash" || e == "sound" || e == "speech") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".channels[*]", e, []any{"notification", "banner", "flash", "sound", "speech"}))
@@ -1397,6 +1437,12 @@ func ValidateSessionResponseBody(body *SessionResponseBody) (err error) {
 	if body.Updated == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("updated", "body"))
 	}
+	if body.Session != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.session", *body.Session, "^[A-Za-z0-9_-]{1,64}$"))
+	}
+	if body.Terminal != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.terminal", *body.Terminal, "^(herdr:[A-Za-z0-9_-]{1,64}|tty:/dev/tty[A-Za-z0-9]{1,16})$"))
+	}
 	if body.State != nil {
 		if !(*body.State == "waiting" || *body.State == "failed" || *body.State == "working" || *body.State == "finished") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"waiting", "failed", "working", "finished"}))
@@ -1425,6 +1471,12 @@ func validateSessionResponseBody(body *SessionResponseBody, path string) (err er
 	}
 	if body.Updated == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("updated", path))
+	}
+	if body.Session != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".session", *body.Session, "^[A-Za-z0-9_-]{1,64}$"))
+	}
+	if body.Terminal != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".terminal", *body.Terminal, "^(herdr:[A-Za-z0-9_-]{1,64}|tty:/dev/tty[A-Za-z0-9]{1,16})$"))
 	}
 	if body.State != nil {
 		if !(*body.State == "waiting" || *body.State == "failed" || *body.State == "working" || *body.State == "finished") {

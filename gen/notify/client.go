@@ -59,7 +59,7 @@ func (c *Client) Send(ctx context.Context, p *SendPayload) (res *Notification, e
 // Ack calls the "ack" endpoint of the "notify" service.
 // Ack may return the following errors:
 //   - "not_found" (type *goa.ServiceError): No notification has the id
-//   - "bad_request" (type *goa.ServiceError): Neither id nor source is given, or both are, or app, branch or terminal is given with id
+//   - "bad_request" (type *goa.ServiceError): Neither id nor source is given, or both are, or app, branch, terminal or session is given with id
 //   - error: internal error
 func (c *Client) Ack(ctx context.Context, p *AckPayload) (res *AckResult, err error) {
 	var ires any
@@ -139,7 +139,7 @@ func (c *Client) ListSessions(ctx context.Context) (res *ListSessionsResult, err
 // GoBackToSession calls the "go_back_to_session" endpoint of the "notify"
 // service.
 // GoBackToSession may return the following errors:
-//   - "not_found" (type *goa.ServiceError): No session has the source
+//   - "not_found" (type *goa.ServiceError): No session has the source (and the session)
 //   - error: internal error
 func (c *Client) GoBackToSession(ctx context.Context, p *GoBackToSessionPayload) (res *GoBackToSessionResult, err error) {
 	var ires any

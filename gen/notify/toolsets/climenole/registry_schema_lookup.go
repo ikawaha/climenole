@@ -20,9 +20,9 @@ func ToolSchema(name tools.Ident) (*genregistry.ToolSchema, bool) {
 	case "climenole.acknowledge_notification":
 		return declarations.schema1(), true
 	case "climenole.list_notifications":
-		return declarations.schema20(), true
+		return declarations.schema22(), true
 	case "climenole.notify":
-		return declarations.schema50(), true
+		return declarations.schema53(), true
 	default:
 		return nil, false
 	}

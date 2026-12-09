@@ -37,6 +37,9 @@ func ValidateAcknowledgeNotificationPayloadTransport(body *AcknowledgeNotificati
 	if body.Terminal != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.terminal", *body.Terminal, "^(herdr:[A-Za-z0-9_-]{1,64}|tty:/dev/tty[A-Za-z0-9]{1,16})$"))
 	}
+	if body.Session != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.session", *body.Session, "^[A-Za-z0-9_-]{1,64}$"))
+	}
 	return
 }
 
@@ -133,6 +136,9 @@ func ValidateNotifyPayloadTransport(body *NotifyPayloadTransport) (err error) {
 	if body.Terminal != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.terminal", *body.Terminal, "^(herdr:[A-Za-z0-9_-]{1,64}|tty:/dev/tty[A-Za-z0-9]{1,16})$"))
 	}
+	if body.Session != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.session", *body.Session, "^[A-Za-z0-9_-]{1,64}$"))
+	}
 	if body.Todo != nil {
 		if utf8.RuneCountInString(*body.Todo) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.todo", *body.Todo, utf8.RuneCountInString(*body.Todo), 1, true))
@@ -202,6 +208,9 @@ func ValidateNotifyResultTransport(body *NotifyResultTransport) (err error) {
 	}
 	if body.Terminal != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.terminal", *body.Terminal, "^(herdr:[A-Za-z0-9_-]{1,64}|tty:/dev/tty[A-Za-z0-9]{1,16})$"))
+	}
+	if body.Session != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.session", *body.Session, "^[A-Za-z0-9_-]{1,64}$"))
 	}
 	for _, e := range body.Channels {
 		if !(e == "notification" || e == "banner" || e == "flash" || e == "sound" || e == "speech") {
@@ -286,6 +295,9 @@ func ValidateNotificationTransport(body *NotificationTransport) (err error) {
 	}
 	if body.Terminal != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.terminal", *body.Terminal, "^(herdr:[A-Za-z0-9_-]{1,64}|tty:/dev/tty[A-Za-z0-9]{1,16})$"))
+	}
+	if body.Session != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.session", *body.Session, "^[A-Za-z0-9_-]{1,64}$"))
 	}
 	for _, e := range body.Channels {
 		if !(e == "notification" || e == "banner" || e == "flash" || e == "sound" || e == "speech") {

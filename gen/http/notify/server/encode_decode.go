@@ -553,6 +553,7 @@ func marshalNotifyNotificationToNotificationResponseBody(v *notify.Notification)
 		App:            v.App,
 		Branch:         v.Branch,
 		Terminal:       v.Terminal,
+		Session:        v.Session,
 		Muted:          v.Muted,
 		QuietUntil:     v.QuietUntil,
 		Status:         v.Status,
@@ -577,13 +578,15 @@ func marshalNotifyNotificationToNotificationResponseBody(v *notify.Notification)
 // *SessionResponseBody from a value of type *notify.Session.
 func marshalNotifySessionToSessionResponseBody(v *notify.Session) *SessionResponseBody {
 	res := &SessionResponseBody{
-		Source:  v.Source,
-		Branch:  v.Branch,
-		State:   v.State,
-		Since:   v.Since,
-		Todo:    v.Todo,
-		Message: v.Message,
-		Updated: v.Updated,
+		Source:   v.Source,
+		Session:  v.Session,
+		Branch:   v.Branch,
+		Terminal: v.Terminal,
+		State:    v.State,
+		Since:    v.Since,
+		Todo:     v.Todo,
+		Message:  v.Message,
+		Updated:  v.Updated,
 	}
 
 	return res

@@ -33,6 +33,20 @@ func TestHookAction(t *testing.T) {
 	}
 }
 
+func TestHookActionSession(t *testing.T) {
+	const id = "9f1c2d3e-4b5a-6c7d-8e9f-0a1b2c3d4e5f"
+	if a := hookAction(hookInput{HookEventName: "Stop", Cwd: "/a/proj", SessionID: id}); a.send.Session != id {
+		t.Errorf("send: session %q", a.send.Session)
+	}
+	if a := hookAction(hookInput{HookEventName: "UserPromptSubmit", Cwd: "/a/proj", SessionID: id}); a.ack != "proj" || a.session != id {
+		t.Errorf("ack: %+v", a)
+	}
+	// What the API would refuse is left out, not sent.
+	if a := hookAction(hookInput{HookEventName: "Stop", Cwd: "/a/proj", SessionID: "a b"}); a.send.Session != "" {
+		t.Errorf("not an ID: session %q", a.send.Session)
+	}
+}
+
 func TestQuietMinutes(t *testing.T) {
 	tests := []struct {
 		in   string

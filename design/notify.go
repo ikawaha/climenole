@@ -45,6 +45,14 @@ var terminalDSL = func() {
 	Example("herdr:t1k")
 }
 
+const sessionDesc = "Leave it out: the hooks of Claude Code set it. The ID of the session of Claude Code it came from, which tells apart the sessions that run in the same directory; when left out, the session of the same source that was told of last"
+
+// sessionDSL is the form of session.
+var sessionDSL = func() {
+	Pattern(`^[A-Za-z0-9_-]{1,64}$`)
+	Example("9f1c2d3e-4b5a-6c7d-8e9f-0a1b2c3d4e5f")
+}
+
 const appDesc = "Leave it out: the hooks of Claude Code set it. The bundle identifier of the app the session runs in (such as com.apple.Terminal), brought to the front when the user clicks the notification; when left out, the one the hooks told last for the same source"
 
 // appDSL is the form of a bundle identifier.
@@ -84,6 +92,7 @@ var NotificationType = Type("Notification", func() {
 	Attribute("app", String, "The bundle identifier of the app brought to the front when the user clicks the notification", appDSL)
 	Attribute("branch", String, "The git branch of the session it came from", branchDSL)
 	Attribute("terminal", String, "Where the session runs in its terminal app, to go back to it on a click", terminalDSL)
+	Attribute("session", String, "The ID of the session of Claude Code it came from, when the hooks told it", sessionDSL)
 	RequiredAttribute("channels", ArrayOf(String, channelDSL), "How it was told; empty when the user muted the notifications, none of the channels worked, or it told nothing new of its session (from the hooks, after Claude told the same in the same turn), or it is a success that ended a turn shorter than hooks.quiet_turn_seconds of the config; it is then acknowledged")
 	RequiredAttribute("muted", Boolean, "The user muted the notifications, or made them quiet for a while (quiet_until): it was kept in the history but not told")
 	Attribute("quiet_until", String, "Until when the user made the notifications quiet, when it was not told for that; the open ones are summed up when it is over", func() {
@@ -120,9 +129,11 @@ var SessionType = Type("Session", func() {
 	RequiredAttribute("source", String, "The source of the session: the name of its working directory", func() {
 		Example("climenole")
 	})
+	Attribute("session", String, "The ID of the session of Claude Code, which tells apart the sessions of the same source; left out when the hooks did not tell it", sessionDSL)
 	Attribute("branch", String, "The git branch of the session", func() {
 		Example("feat/todo")
 	})
+	Attribute("terminal", String, "Where the session runs in its terminal app: herdr:<terminal> or tty:<device>", terminalDSL)
 	RequiredAttribute("state", String, "waiting (Claude waits for the user), failed (a task failed), working (the user answered, and Claude works) or finished (Claude finished its turn)", func() {
 		Enum("waiting", "failed", "working", "finished")
 	})
@@ -197,6 +208,7 @@ var _ = Service("notify", func() {
 			Attribute("app", String, appDesc, appDSL)
 			Attribute("branch", String, branchDesc, branchDSL)
 			Attribute("terminal", String, terminalDesc, terminalDSL)
+			Attribute("session", String, sessionDesc, sessionDSL)
 			Attribute("todo", String, todoDesc, todoDSL)
 		})
 		Result(NotificationType)
@@ -214,7 +226,7 @@ var _ = Service("notify", func() {
 	})
 
 	Method("ack", func() {
-		Description("Acknowledge notifications: the one of id, or all the open ones of source. An acknowledged notification is not told again, and its banner goes.")
+		Description("Acknowledge notifications: the one of id, or all the open ones of source (with session, the ones of that session and the ones whose session is not known). An acknowledged notification is not told again, and its banner goes.")
 		Payload(func() {
 			Attribute("id", Int64, "ID of the notification to acknowledge")
 			Attribute("source", String, "Acknowledge all the open notifications of this source", func() {
@@ -224,12 +236,13 @@ var _ = Service("notify", func() {
 			Attribute("app", String, "Leave it out: the hooks of Claude Code set it, with source, when the user answers in the session. The bundle identifier of the app the session runs in, kept for the session", appDSL)
 			Attribute("branch", String, "Leave it out: the hooks of Claude Code set it, with source. The git branch the session works on, kept for the session", branchDSL)
 			Attribute("terminal", String, "Leave it out: the hooks of Claude Code set it, with source. Where the session runs in its terminal app (herdr:<terminal>, tty:<device>), kept for the session", terminalDSL)
+			Attribute("session", String, "Leave it out: the hooks of Claude Code set it, with source. The ID of the session of Claude Code the user answered in: only its notifications, and the ones whose session is not known, are acknowledged", sessionDSL)
 		})
 		Result(func() {
 			RequiredAttribute("acknowledged", ArrayOf(Int64), "IDs of the notifications acknowledged now; empty when there were none open")
 		})
 		Error("not_found", ErrorResult, "No notification has the id")
-		Error("bad_request", ErrorResult, "Neither id nor source is given, or both are, or app, branch or terminal is given with id")
+		Error("bad_request", ErrorResult, "Neither id nor source is given, or both are, or app, branch, terminal or session is given with id")
 		HTTP(func() {
 			POST("/api/notifications/ack")
 			Response("not_found", StatusNotFound)
@@ -330,11 +343,12 @@ var _ = Service("notify", func() {
 				MinLength(1)
 				MaxLength(100)
 			})
+			Attribute("session", String, "The ID of the session of Claude Code, as list_sessions gives it; when left out, the session of the source told of last", sessionDSL)
 		})
 		Result(func() {
 			RequiredAttribute("went", Boolean, "Whether it went back; false when the app of the session is not known, or climenole runs without the app")
 		})
-		Error("not_found", ErrorResult, "No session has the source")
+		Error("not_found", ErrorResult, "No session has the source (and the session)")
 		HTTP(func() {
 			POST("/api/sessions/go-back")
 			Response("not_found", StatusNotFound)

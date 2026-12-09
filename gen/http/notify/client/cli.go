@@ -28,7 +28,7 @@ func BuildSendPayload(notifySendBody *string) (*notify.SendPayload, error) {
 		}
 		err = json.Unmarshal([]byte(*notifySendBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"app\": \"com.apple.Terminal\",\n      \"branch\": \"feat/todo\",\n      \"channels\": [\n         \"banner\",\n         \"sound\"\n      ],\n      \"level\": \"error\",\n      \"message\": \"The tests passed. Ready to commit?\",\n      \"repeat\": {\n         \"every_minutes\": 10,\n         \"for_minutes\": 60\n      },\n      \"sound\": \"Purr\",\n      \"source\": \"climenole\",\n      \"terminal\": \"herdr:t1k\",\n      \"title\": \"Tests finished\",\n      \"todo\": \"Approve the migration plan\"\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"app\": \"com.apple.Terminal\",\n      \"branch\": \"feat/todo\",\n      \"channels\": [\n         \"banner\",\n         \"sound\"\n      ],\n      \"level\": \"error\",\n      \"message\": \"The tests passed. Ready to commit?\",\n      \"repeat\": {\n         \"every_minutes\": 10,\n         \"for_minutes\": 60\n      },\n      \"session\": \"9f1c2d3e-4b5a-6c7d-8e9f-0a1b2c3d4e5f\",\n      \"sound\": \"Purr\",\n      \"source\": \"climenole\",\n      \"terminal\": \"herdr:t1k\",\n      \"title\": \"Tests finished\",\n      \"todo\": \"Approve the migration plan\"\n   }'")
 		}
 		if utf8.RuneCountInString(body.Message) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.message", body.Message, utf8.RuneCountInString(body.Message), 1, true))
@@ -78,6 +78,9 @@ func BuildSendPayload(notifySendBody *string) (*notify.SendPayload, error) {
 		if body.Terminal != nil {
 			err = goa.MergeErrors(err, goa.ValidatePattern("body.terminal", *body.Terminal, "^(herdr:[A-Za-z0-9_-]{1,64}|tty:/dev/tty[A-Za-z0-9]{1,16})$"))
 		}
+		if body.Session != nil {
+			err = goa.MergeErrors(err, goa.ValidatePattern("body.session", *body.Session, "^[A-Za-z0-9_-]{1,64}$"))
+		}
 		if body.Todo != nil {
 			if utf8.RuneCountInString(*body.Todo) < 1 {
 				err = goa.MergeErrors(err, goa.InvalidLengthError("body.todo", *body.Todo, utf8.RuneCountInString(*body.Todo), 1, true))
@@ -99,6 +102,7 @@ func BuildSendPayload(notifySendBody *string) (*notify.SendPayload, error) {
 		App:      body.App,
 		Branch:   body.Branch,
 		Terminal: body.Terminal,
+		Session:  body.Session,
 		Todo:     body.Todo,
 	}
 	{
@@ -131,7 +135,7 @@ func BuildAckPayload(notifyAckBody *string) (*notify.AckPayload, error) {
 		}
 		err = json.Unmarshal([]byte(*notifyAckBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"app\": \"com.apple.Terminal\",\n      \"branch\": \"feat/todo\",\n      \"id\": 8041198868594122729,\n      \"source\": \"a6q\",\n      \"terminal\": \"herdr:t1k\"\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"app\": \"com.apple.Terminal\",\n      \"branch\": \"feat/todo\",\n      \"id\": 8041198868594122729,\n      \"session\": \"9f1c2d3e-4b5a-6c7d-8e9f-0a1b2c3d4e5f\",\n      \"source\": \"a6q\",\n      \"terminal\": \"herdr:t1k\"\n   }'")
 		}
 	}
 	v := &notify.AckPayload{
@@ -140,6 +144,7 @@ func BuildAckPayload(notifyAckBody *string) (*notify.AckPayload, error) {
 		App:      body.App,
 		Branch:   body.Branch,
 		Terminal: body.Terminal,
+		Session:  body.Session,
 	}
 
 	return v, nil
@@ -247,7 +252,7 @@ func BuildGoBackToSessionPayload(notifyGoBackToSessionBody *string) (*notify.GoB
 		}
 		err = json.Unmarshal([]byte(*notifyGoBackToSessionBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"source\": \"jc\"\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"session\": \"9f1c2d3e-4b5a-6c7d-8e9f-0a1b2c3d4e5f\",\n      \"source\": \"jc\"\n   }'")
 		}
 		if utf8.RuneCountInString(body.Source) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.source", body.Source, utf8.RuneCountInString(body.Source), 1, true))
@@ -255,12 +260,16 @@ func BuildGoBackToSessionPayload(notifyGoBackToSessionBody *string) (*notify.GoB
 		if utf8.RuneCountInString(body.Source) > 100 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.source", body.Source, utf8.RuneCountInString(body.Source), 100, false))
 		}
+		if body.Session != nil {
+			err = goa.MergeErrors(err, goa.ValidatePattern("body.session", *body.Session, "^[A-Za-z0-9_-]{1,64}$"))
+		}
 		if err != nil {
 			return nil, err
 		}
 	}
 	v := &notify.GoBackToSessionPayload{
-		Source: body.Source,
+		Source:  body.Source,
+		Session: body.Session,
 	}
 
 	return v, nil

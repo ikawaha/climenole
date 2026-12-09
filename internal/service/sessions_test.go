@@ -32,7 +32,7 @@ func TestSessions(t *testing.T) {
 	}
 	state := func(source string) Session {
 		t.Helper()
-		k, _ := s.SessionOf(source)
+		k, _ := s.SessionOf(source, "")
 		return k
 	}
 
@@ -241,7 +241,7 @@ func TestQuietTurn(t *testing.T) {
 	if n := send(Success, "Claude finished"); len(n.Channels) != 0 || n.Status != Acknowledged {
 		t.Errorf("a short turn = %+v, want kept, not told", n)
 	}
-	if k, _ := s.SessionOf("proj"); k.State != Finished {
+	if k, _ := s.SessionOf("proj", ""); k.State != Finished {
 		t.Errorf("session = %+v, want finished", k)
 	}
 
@@ -332,7 +332,7 @@ func TestAckTellsWhere(t *testing.T) {
 		Branch: ptr("main"), Terminal: ptr("herdr:t1k")}); err != nil {
 		t.Fatal(err)
 	}
-	k, ok := s.SessionOf("proj")
+	k, ok := s.SessionOf("proj", "")
 	if !ok || k.State != Working || k.App != "dev.herdr.app" || k.Branch != "main" || k.Terminal != "herdr:t1k" {
 		t.Fatalf("session = %+v, %v; want working, with where it runs", k, ok)
 	}
@@ -344,12 +344,137 @@ func TestAckTellsWhere(t *testing.T) {
 	}
 	// Without them, what was kept stays.
 	s.Ack(ctx, &notify.AckPayload{Source: ptr("proj")})
-	if k, _ := s.SessionOf("proj"); k.App != "dev.herdr.app" {
+	if k, _ := s.SessionOf("proj", ""); k.App != "dev.herdr.app" {
 		t.Errorf("app = %q after an ack without it", k.App)
 	}
 	// They go with source, not id.
 	n, _ := s.Send(ctx, &notify.SendPayload{Message: "x", Level: Attention})
 	if _, err := s.Ack(ctx, &notify.AckPayload{ID: &n.ID, App: ptr("dev.herdr.app")}); err == nil {
 		t.Error("no error for app with id")
+	}
+}
+
+func TestSessionsOfTheSameSource(t *testing.T) {
+	// Two sessions of Claude Code in the same directory, told apart by the
+	// IDs the hooks tell.
+	ctx := context.Background()
+	s := New(&recorder{})
+	at := time.Date(2026, 12, 9, 10, 0, 0, 0, time.UTC)
+	s.now = func() time.Time { return at }
+	send := func(session, level, message string) *notify.Notification {
+		t.Helper()
+		p := &notify.SendPayload{Message: message, Level: level, Source: ptr("proj")}
+		if session != "" { // from the hooks
+			p.Session, p.Terminal = ptr(session), ptr("tty:/dev/ttys00"+session)
+		}
+		n, err := s.Send(ctx, p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	state := func(session string) string {
+		t.Helper()
+		k, _ := s.SessionOf("proj", session)
+		return k.State
+	}
+
+	a := send("1", Attention, "Claude needs your permission")
+	at = at.Add(time.Second)
+	b := send("2", Attention, "Claude needs your permission")
+	if len(b.Channels) == 0 {
+		t.Error("the same of another session was taken for a double")
+	}
+	if l := s.Sessions(); len(l) != 2 {
+		t.Fatalf("sessions = %+v, want 2", l)
+	}
+
+	// The user answers in 1: only its notification goes, and only it works.
+	at = at.Add(time.Minute)
+	res, err := s.Ack(ctx, &notify.AckPayload{Source: ptr("proj"), Session: ptr("1")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Acknowledged) != 1 || res.Acknowledged[0] != a.ID {
+		t.Errorf("acknowledged %v, want only %d", res.Acknowledged, a.ID)
+	}
+	if state("1") != Working || state("2") != Waiting {
+		t.Errorf("states 1 = %s, 2 = %s; want working and waiting", state("1"), state("2"))
+	}
+
+	// What Claude sends by the tool goes to the session told of last, and
+	// an answer in any session of the source acknowledges it.
+	at = at.Add(time.Minute)
+	c := send("", Error, "The tests failed")
+	if state("1") != Failed || state("2") != Waiting {
+		t.Errorf("states 1 = %s, 2 = %s; want the tool's to the last told of", state("1"), state("2"))
+	}
+	res, _ = s.Ack(ctx, &notify.AckPayload{Source: ptr("proj"), Session: ptr("2")})
+	if len(res.Acknowledged) != 2 || res.Acknowledged[0] != b.ID || res.Acknowledged[1] != c.ID {
+		t.Errorf("acknowledged %v, want %d and %d", res.Acknowledged, b.ID, c.ID)
+	}
+
+	// Going back to a session by its ID.
+	went := make(chan string, 1)
+	s.SetGoBack(func(_, terminal string) { went <- terminal })
+	s.Send(ctx, &notify.SendPayload{Message: "x", Source: ptr("proj"), Session: ptr("1"), App: ptr("com.apple.Terminal")})
+	at = at.Add(time.Second)
+	s.Send(ctx, &notify.SendPayload{Message: "y", Source: ptr("proj"), Session: ptr("2"), App: ptr("com.apple.Terminal")})
+	if r, err := s.GoBackToSession(ctx, &notify.GoBackToSessionPayload{Source: "proj", Session: ptr("1")}); err != nil || !r.Went {
+		t.Fatalf("GoBackToSession = %+v, %v", r, err)
+	}
+	if got := <-went; got != "tty:/dev/ttys001" {
+		t.Errorf("went to %q, want the terminal of 1", got)
+	}
+	if _, err := s.GoBackToSession(ctx, &notify.GoBackToSessionPayload{Source: "proj", Session: ptr("3")}); err == nil {
+		t.Error("no error for no such session")
+	}
+	// And to a notification Claude sent by the tool: the session it went
+	// to when it was sent, though another was told of since.
+	s.GoBack(ctx, &notify.GoBackPayload{ID: c.ID})
+	if got := <-went; got != "tty:/dev/ttys001" {
+		t.Errorf("went to %q, want the terminal of 1", got)
+	}
+}
+
+func TestSessionTakesOver(t *testing.T) {
+	ctx := context.Background()
+	s := New(&recorder{})
+	at := time.Date(2026, 12, 9, 10, 0, 0, 0, time.UTC)
+	s.now = func() time.Time { return at }
+
+	// Told of before the hooks told IDs: the first session with an ID takes
+	// it over.
+	s.Send(ctx, &notify.SendPayload{Message: "Pick a name", Level: Attention, Source: ptr("proj"), Todo: ptr("Choose")})
+	at = at.Add(time.Second)
+	s.Send(ctx, &notify.SendPayload{Message: "Claude is waiting", Level: Attention, Source: ptr("proj"),
+		Session: ptr("1"), Terminal: ptr("herdr:p1")})
+	l := s.Sessions()
+	if len(l) != 1 || l[0].ID != "1" || l[0].State != Waiting || l[0].Todo != "Choose" {
+		t.Fatalf("sessions = %+v, want 1 waiting, with the todo told before", l)
+	}
+
+	// A new session in the same terminal (/clear) ends the one before; one
+	// in another terminal does not.
+	at = at.Add(time.Second)
+	s.Send(ctx, &notify.SendPayload{Message: "Claude finished", Level: Success, Source: ptr("proj"),
+		Session: ptr("2"), Terminal: ptr("herdr:p2")})
+	at = at.Add(time.Second)
+	s.Send(ctx, &notify.SendPayload{Message: "Claude finished", Level: Success, Source: ptr("proj"),
+		Session: ptr("3"), Terminal: ptr("herdr:p1")})
+	var ids []string
+	for _, k := range s.Sessions() {
+		ids = append(ids, k.ID)
+	}
+	if len(ids) != 2 || ids[0] != "3" || ids[1] != "2" {
+		t.Errorf("sessions %v, want 3 and 2", ids)
+	}
+
+	// The list of the API tells them apart.
+	res, _ := s.ListSessions(ctx)
+	for _, w := range res.Sessions {
+		if w.Session == nil || w.Terminal == nil {
+			t.Errorf("session %+v without its ID or terminal", w)
+		}
 	}
 }

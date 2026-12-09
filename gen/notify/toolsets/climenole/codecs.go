@@ -179,6 +179,11 @@ var acknowledgeNotificationPayloadFields = []tools.FieldMetadata{
 		JSONType:    "string",
 		Description: "Leave it out: the hooks of Claude Code set it, with source. Where the session runs in its terminal app (herdr:<terminal>, tty:<device>), kept for the session",
 	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("session")},
+		JSONType:    "string",
+		Description: "Leave it out: the hooks of Claude Code set it, with source. The ID of the session of Claude Code the user answered in: only its notifications, and the ones whose session is not known, are acknowledged",
+	},
 }
 var acknowledgeNotificationResultFields = []tools.FieldMetadata{
 	{
@@ -268,6 +273,11 @@ var listNotificationsResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("notifications"), tools.DynamicField{}, tools.FixedField("terminal")},
 		JSONType:    "string",
 		Description: "Where the session runs in its terminal app, to go back to it on a click",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("notifications"), tools.DynamicField{}, tools.FixedField("session")},
+		JSONType:    "string",
+		Description: "The ID of the session of Claude Code it came from, when the hooks told it",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("notifications"), tools.DynamicField{}, tools.FixedField("channels")},
@@ -385,6 +395,11 @@ var notifyPayloadFields = []tools.FieldMetadata{
 		Description: "Leave it out: the hooks of Claude Code set it. Where the session runs in its terminal app, to go back to it when the user clicks the notification: herdr:<terminal> for Herdr, or tty:<device> for Terminal and iTerm2; when left out, the one the hooks told last for the same source",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("session")},
+		JSONType:    "string",
+		Description: "Leave it out: the hooks of Claude Code set it. The ID of the session of Claude Code it came from, which tells apart the sessions that run in the same directory; when left out, the session of the same source that was told of last",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("todo")},
 		JSONType:    "string",
 		Description: "What you want the user to do, as a short imperative sentence the user can check off, in the language of the conversation, such as \"Approve the migration plan\" or \"Choose the name of the package\". Give it with level attention and error: it heads the item in the TODO list of the user, and message below it tells what happened. Leave it out when nothing is asked of the user",
@@ -444,6 +459,11 @@ var notifyResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("terminal")},
 		JSONType:    "string",
 		Description: "Where the session runs in its terminal app, to go back to it on a click",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("session")},
+		JSONType:    "string",
+		Description: "The ID of the session of Claude Code it came from, when the hooks told it",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("channels")},
@@ -826,6 +846,7 @@ func MarshalAcknowledgeNotificationPayload(v *AcknowledgeNotificationPayload) ([
 		App:      in.App,
 		Branch:   in.Branch,
 		Terminal: in.Terminal,
+		Session:  in.Session,
 	}
 	return json.Marshal(out)
 }
@@ -856,6 +877,7 @@ func UnmarshalAcknowledgeNotificationPayload(data []byte) (*AcknowledgeNotificat
 		App:      in.App,
 		Branch:   in.Branch,
 		Terminal: in.Terminal,
+		Session:  in.Session,
 	}
 	return out, nil
 }
@@ -1017,6 +1039,7 @@ func MarshalNotifyPayload(v *NotifyPayload) ([]byte, error) {
 		App:      in.App,
 		Branch:   in.Branch,
 		Terminal: in.Terminal,
+		Session:  in.Session,
 		Todo:     in.Todo,
 	}
 	if in.Channels != nil {
@@ -1059,6 +1082,7 @@ func UnmarshalNotifyPayload(data []byte) (*NotifyPayload, error) {
 		App:      in.App,
 		Branch:   in.Branch,
 		Terminal: in.Terminal,
+		Session:  in.Session,
 		Todo:     in.Todo,
 	}
 	if in.Level != nil {
@@ -1098,6 +1122,7 @@ func MarshalNotifyResult(v *NotifyResult) ([]byte, error) {
 		App:            in.App,
 		Branch:         in.Branch,
 		Terminal:       in.Terminal,
+		Session:        in.Session,
 		Muted:          &in.Muted,
 		QuietUntil:     in.QuietUntil,
 		Status:         &in.Status,
@@ -1144,6 +1169,7 @@ func UnmarshalNotifyResult(data []byte) (*NotifyResult, error) {
 		App:            in.App,
 		Branch:         in.Branch,
 		Terminal:       in.Terminal,
+		Session:        in.Session,
 		Muted:          *in.Muted,
 		QuietUntil:     in.QuietUntil,
 		Status:         *in.Status,
@@ -1403,6 +1429,13 @@ func validateNotifyPayloadJSONValue(path string, value any, description string) 
 			); err != nil {
 				return err
 			}
+		case "session":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Leave it out: the hooks of Claude Code set it. The ID of the session of Claude Code it came from, which tells apart the sessions that run in the same directory; when left out, the session of the same source that was told of last",
+			); err != nil {
+				return err
+			}
 		case "sound":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -1446,6 +1479,7 @@ func validateNotifyPayloadJSONValue(path string, value any, description string) 
 				"level",
 				"message",
 				"repeat",
+				"session",
 				"sound",
 				"source",
 				"terminal",
@@ -1664,6 +1698,13 @@ func validateNotifyResultJSONValue(path string, value any, description string) e
 			); err != nil {
 				return err
 			}
+		case "session":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The ID of the session of Claude Code it came from, when the hooks told it",
+			); err != nil {
+				return err
+			}
 		case "snoozed_until":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -1720,6 +1761,7 @@ func validateNotifyResultJSONValue(path string, value any, description string) e
 				"quiet_until",
 				"reminded",
 				"repeat_until",
+				"session",
 				"snoozed_until",
 				"source",
 				"status",
@@ -1808,6 +1850,13 @@ func validateAcknowledgeNotificationPayloadJSONValue(path string, value any, des
 			); err != nil {
 				return err
 			}
+		case "session":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Leave it out: the hooks of Claude Code set it, with source. The ID of the session of Claude Code the user answered in: only its notifications, and the ones whose session is not known, are acknowledged",
+			); err != nil {
+				return err
+			}
 		case "source":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -1827,6 +1876,7 @@ func validateAcknowledgeNotificationPayloadJSONValue(path string, value any, des
 				"app",
 				"branch",
 				"id",
+				"session",
 				"source",
 				"terminal",
 			})
@@ -2106,6 +2156,7 @@ func decodeNotificationTransportToNotification(v *toolhttp.NotificationTransport
 		App:            v.App,
 		Branch:         v.Branch,
 		Terminal:       v.Terminal,
+		Session:        v.Session,
 		Muted:          *v.Muted,
 		QuietUntil:     v.QuietUntil,
 		Status:         *v.Status,
@@ -2133,6 +2184,7 @@ func encodeNotificationToNotificationTransport(v *Notification) *toolhttp.Notifi
 		App:            v.App,
 		Branch:         v.Branch,
 		Terminal:       v.Terminal,
+		Session:        v.Session,
 		Muted:          &v.Muted,
 		QuietUntil:     v.QuietUntil,
 		Status:         &v.Status,

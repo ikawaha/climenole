@@ -6,7 +6,9 @@ import { ago, attempt, base, notKnown, post } from "./api";
 
 type Session = {
   source: string;
+  session?: string;
   branch?: string;
+  terminal?: string;
   state: "waiting" | "failed" | "working" | "finished";
   since: string;
   todo?: string;
@@ -21,11 +23,21 @@ const states: Record<Session["state"], { title: string; icon: { source: Icon; ti
   finished: { title: "Finished", icon: { source: Icon.CheckCircle, tintColor: Color.Green } },
 };
 
+// where tells where a session runs, to tell apart the sessions of the same
+// source: the pane of Herdr, or the terminal device.
+function where(terminal: string): string {
+  return terminal.replace(/^tty:\/dev\//, "");
+}
+
 export default function Command() {
   const { data, isLoading, error, revalidate } = useFetch<{ sessions: Session[] }>(`${base()}/api/sessions`, {
     keepPreviousData: true,
   });
   const sessions = data?.sessions ?? [];
+  const sources = new Map<string, number>();
+  for (const k of sessions) {
+    sources.set(k.source, (sources.get(k.source) ?? 0) + 1);
+  }
 
   if (error && !data) {
     return (
@@ -57,12 +69,15 @@ export default function Command() {
             .filter((k) => k.state === state)
             .map((k) => (
               <List.Item
-                key={k.source}
+                key={`${k.source}\u0000${k.session ?? ""}`}
                 icon={states[k.state].icon}
                 title={k.source}
                 subtitle={k.todo ?? k.message}
                 keywords={[k.branch ?? "", k.todo ?? "", k.message ?? ""]}
                 accessories={[
+                  ...((sources.get(k.source) ?? 0) > 1 && k.terminal
+                    ? [{ text: where(k.terminal), tooltip: `Runs in ${k.terminal}` }]
+                    : []),
                   ...(k.branch ? [{ tag: k.branch }] : []),
                   { text: ago(k.since), tooltip: `${states[k.state].title} since ${new Date(k.since).toLocaleString()}` },
                 ]}
@@ -73,7 +88,7 @@ export default function Command() {
                       icon={Icon.ArrowRight}
                       onAction={() =>
                         attempt("Cannot go back", async () => {
-                          const res = await post("/api/sessions/go-back", { source: k.source });
+                          const res = await post("/api/sessions/go-back", { source: k.source, session: k.session });
                           if (res.went) {
                             await closeMainWindow();
                           } else {
