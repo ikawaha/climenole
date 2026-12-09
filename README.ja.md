@@ -132,19 +132,21 @@ forward:
 
 ## はじめかた
 
-**1. アプリを作って起動する**
+**1. アプリを入れる**
+
+アプリはまだ配布していません。インストールスクリプトがソースからビルドし、`climenole` コマンドと一緒に `/Applications` に入れて起動します。もう一度実行すれば、両方を更新します。Go 1.27 以上、git、Xcode Command Line Tools が要ります。
 
 ```sh
-./app/build.sh
-open app/build/climenole.app
+curl -fsSL https://raw.githubusercontent.com/ikawaha/climenole/main/app/install.sh | sh
 ```
+
+クローンしたリポジトリで、スクリプトを読んでから `./app/install.sh` を実行してもかまいません。`-user` を付けると `~/Applications` に入れます。ref を渡すと（`sh -s -- main`）ビルドするものを選べます。既定は最新のリリースで、リリースがまだないうちは `main` です。
 
 メニューバーに叩き役が現れ、`127.0.0.1:7320` で MCP サーバーを開きます。メニューには、最近の通知、ミュート、試しの通知、登録コマンドのコピー、ログイン時の起動があります。通知センターを使うには、システム設定 › 通知 で climenole を許可してください。
 
 **2. Claude Code に登録する**
 
 ```sh
-go install ./cmd/climenole
 climenole mcp -add
 # = claude mcp add --transport http --scope user climenole http://127.0.0.1:7320/mcp
 ```

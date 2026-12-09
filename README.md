@@ -131,19 +131,21 @@ forward:
 
 ## Getting started
 
-**1. Build and open the app**
+**1. Install the app**
+
+The app is not distributed yet: an install script builds it from the source, installs it in `/Applications` with the `climenole` command, and opens it. Running it again updates both. It needs Go 1.27 or later, git, and the Xcode Command Line Tools.
 
 ```sh
-./app/build.sh
-open app/build/climenole.app
+curl -fsSL https://raw.githubusercontent.com/ikawaha/climenole/main/app/install.sh | sh
 ```
+
+Or, in a clone, read the script and run `./app/install.sh` there. `-user` installs the app in `~/Applications`; a ref (`sh -s -- main`) chooses what to build, the latest release by default, or `main` while there is none.
 
 The flapper appears in the menu bar and serves MCP on `127.0.0.1:7320`. Its menu has the latest news, mute, a test notification, a copy of the registration command, and start at login. To use the notification center, allow climenole in System Settings › Notifications.
 
 **2. Register it with Claude Code**
 
 ```sh
-go install ./cmd/climenole
 climenole mcp -add
 # = claude mcp add --transport http --scope user climenole http://127.0.0.1:7320/mcp
 ```
