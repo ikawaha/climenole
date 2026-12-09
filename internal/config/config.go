@@ -49,7 +49,23 @@ type Config struct {
 	Levels  map[string]Level `yaml:"levels"`
 	Banner  Banner           `yaml:"banner"`
 	Forward Forward          `yaml:"forward"`
+	Hooks   Hooks            `yaml:"hooks"`
 }
+
+// Hooks is about what the hooks of Claude Code tell.
+type Hooks struct {
+	// QuietTurnSeconds is how short a turn is not told to have finished:
+	// a success that comes sooner after the user answered is only kept in
+	// the history, as the user is likely still looking. 0 tells every
+	// turn; 30 when left out.
+	QuietTurnSeconds *int `yaml:"quiet_turn_seconds"`
+}
+
+// DefaultQuietTurnSeconds is hooks.quiet_turn_seconds when left out.
+const DefaultQuietTurnSeconds = 30
+
+// maxQuietTurnSeconds is the longest hooks.quiet_turn_seconds.
+const maxQuietTurnSeconds = 3600
 
 // Forward is a command run on notifications while the user is away from the
 // Mac, which sends them on, as to a phone.
@@ -221,6 +237,9 @@ func (c *Config) Validate() error {
 	if m := c.Forward.AwayMinutes; m != nil && (*m < 0 || *m > maxAwayMinutes) {
 		errs = append(errs, fmt.Errorf("forward.away_minutes: %d is not from 0 to %d", *m, maxAwayMinutes))
 	}
+	if q := c.Hooks.QuietTurnSeconds; q != nil && (*q < 0 || *q > maxQuietTurnSeconds) {
+		errs = append(errs, fmt.Errorf("hooks.quiet_turn_seconds: %d is not from 0 to %d", *q, maxQuietTurnSeconds))
+	}
 	if strings.TrimSpace(c.Forward.Command) == "" && (c.Forward.Levels != nil || c.Forward.AwayMinutes != nil) {
 		errs = append(errs, errors.New("forward.command: empty; the other fields of forward do nothing without it"))
 	}
@@ -263,6 +282,16 @@ func (c *Config) BannerScreen() string {
 		return c.Banner.Screen
 	}
 	return ScreenMouse
+}
+
+// QuietTurn is how short a turn is not told to have finished; 0 for every
+// turn told.
+func (c *Config) QuietTurn() time.Duration {
+	q := DefaultQuietTurnSeconds
+	if c.Hooks.QuietTurnSeconds != nil {
+		q = *c.Hooks.QuietTurnSeconds
+	}
+	return time.Duration(q) * time.Second
 }
 
 // ForwardRule is when and how notifications are forwarded; a rule of no
@@ -361,4 +390,10 @@ banner:
 #   command: curl -fsS -H "Title: $CLIMENOLE_TITLE" -d "$CLIMENOLE_MESSAGE" https://ntfy.sh/<a long random topic>
 #   levels: [error, attention]  # the default
 #   away_minutes: 5             # forward when the Mac has not been used this long; 0 for always
+
+# hooks:
+#   # A turn that ends sooner than this after you answered is not told to
+#   # have finished (the success of the Stop hook is only kept in the
+#   # history): you are likely still looking. 0 tells every turn.
+#   quiet_turn_seconds: 30      # the default
 `

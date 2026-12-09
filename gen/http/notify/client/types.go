@@ -130,7 +130,9 @@ type SendResponseBody struct {
 	Terminal *string `form:"terminal,omitempty" json:"terminal,omitempty" xml:"terminal,omitempty"`
 	// How it was told; empty when the user muted the notifications, none of the
 	// channels worked, or it told nothing new of its session (from the hooks,
-	// after Claude told the same in the same turn; it is then acknowledged)
+	// after Claude told the same in the same turn), or it is a success that ended
+	// a turn shorter than hooks.quiet_turn_seconds of the config; it is then
+	// acknowledged
 	Channels []string `form:"channels,omitempty" json:"channels,omitempty" xml:"channels,omitempty"`
 	// The user muted the notifications, or made them quiet for a while
 	// (quiet_until): it was kept in the history but not told
@@ -194,7 +196,9 @@ type SnoozeResponseBody struct {
 	Terminal *string `form:"terminal,omitempty" json:"terminal,omitempty" xml:"terminal,omitempty"`
 	// How it was told; empty when the user muted the notifications, none of the
 	// channels worked, or it told nothing new of its session (from the hooks,
-	// after Claude told the same in the same turn; it is then acknowledged)
+	// after Claude told the same in the same turn), or it is a success that ended
+	// a turn shorter than hooks.quiet_turn_seconds of the config; it is then
+	// acknowledged
 	Channels []string `form:"channels,omitempty" json:"channels,omitempty" xml:"channels,omitempty"`
 	// The user muted the notifications, or made them quiet for a while
 	// (quiet_until): it was kept in the history but not told
@@ -346,7 +350,9 @@ type NotificationResponseBody struct {
 	Terminal *string `form:"terminal,omitempty" json:"terminal,omitempty" xml:"terminal,omitempty"`
 	// How it was told; empty when the user muted the notifications, none of the
 	// channels worked, or it told nothing new of its session (from the hooks,
-	// after Claude told the same in the same turn; it is then acknowledged)
+	// after Claude told the same in the same turn), or it is a success that ended
+	// a turn shorter than hooks.quiet_turn_seconds of the config; it is then
+	// acknowledged
 	Channels []string `form:"channels,omitempty" json:"channels,omitempty" xml:"channels,omitempty"`
 	// The user muted the notifications, or made them quiet for a while
 	// (quiet_until): it was kept in the history but not told

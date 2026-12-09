@@ -160,6 +160,7 @@ func (a *app) watchConfig() {
 	config.Watch(context.Background(), path, config.WatchInterval,
 		func(c *config.Config) {
 			a.svc.SetStyles(c.Styles(service.DefaultStyles()))
+			a.svc.SetQuietTurn(c.QuietTurn())
 			a.banner.seconds.Store(int64(c.BannerSeconds()))
 			a.banner.which.Store(c.BannerScreen())
 			a.forward.SetRule(c.ForwardRule())

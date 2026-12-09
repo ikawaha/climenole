@@ -80,6 +80,24 @@ func (s *Service) again(n Notice) bool {
 	return false
 }
 
+// DefaultQuietTurn is how short a turn is not told to have finished, by
+// default.
+const DefaultQuietTurn = 30 * time.Second
+
+// quick tells whether n is a success that ends a turn shorter than
+// quietTurn: the user answered in the session a moment ago, and is likely
+// still looking. A turn whose start is not known (without the hook of
+// UserPromptSubmit) is told.
+func (s *Service) quick(n Notice) bool {
+	if n.Source == "" || n.Level != Success {
+		return false
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	k := s.sessions[n.Source]
+	return s.quietTurn > 0 && k.state == Working && n.At.Sub(k.since) < s.quietTurn
+}
+
 // track keeps what n tells of the state of its session. Waiting and Failed
 // stay until the user answers in the session: the Stop hook, which tells
 // success at the end of each turn, comes after the notification of Claude

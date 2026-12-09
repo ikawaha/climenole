@@ -257,12 +257,12 @@ var listNotificationsResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("notifications"), tools.DynamicField{}, tools.FixedField("channels")},
 		JSONType:    "array",
-		Description: "How it was told; empty when the user muted the notifications, none of the channels worked, or it told nothing new of its session (from the hooks, after Claude told the same in the same turn; it is then acknowledged)",
+		Description: "How it was told; empty when the user muted the notifications, none of the channels worked, or it told nothing new of its session (from the hooks, after Claude told the same in the same turn), or it is a success that ended a turn shorter than hooks.quiet_turn_seconds of the config; it is then acknowledged",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("notifications"), tools.DynamicField{}, tools.FixedField("channels"), tools.DynamicField{}},
 		JSONType:    "string",
-		Description: "How it was told; empty when the user muted the notifications, none of the channels worked, or it told nothing new of its session (from the hooks, after Claude told the same in the same turn; it is then acknowledged)",
+		Description: "How it was told; empty when the user muted the notifications, none of the channels worked, or it told nothing new of its session (from the hooks, after Claude told the same in the same turn), or it is a success that ended a turn shorter than hooks.quiet_turn_seconds of the config; it is then acknowledged",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("notifications"), tools.DynamicField{}, tools.FixedField("muted")},
@@ -433,12 +433,12 @@ var notifyResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("channels")},
 		JSONType:    "array",
-		Description: "How it was told; empty when the user muted the notifications, none of the channels worked, or it told nothing new of its session (from the hooks, after Claude told the same in the same turn; it is then acknowledged)",
+		Description: "How it was told; empty when the user muted the notifications, none of the channels worked, or it told nothing new of its session (from the hooks, after Claude told the same in the same turn), or it is a success that ended a turn shorter than hooks.quiet_turn_seconds of the config; it is then acknowledged",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("channels"), tools.DynamicField{}},
 		JSONType:    "string",
-		Description: "How it was told; empty when the user muted the notifications, none of the channels worked, or it told nothing new of its session (from the hooks, after Claude told the same in the same turn; it is then acknowledged)",
+		Description: "How it was told; empty when the user muted the notifications, none of the channels worked, or it told nothing new of its session (from the hooks, after Claude told the same in the same turn), or it is a success that ended a turn shorter than hooks.quiet_turn_seconds of the config; it is then acknowledged",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("muted")},
@@ -1590,7 +1590,7 @@ func validateNotifyResultJSONValue(path string, value any, description string) e
 		case "channels":
 			if err := validateNotifyPayloadRootChannelsJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "How it was told; empty when the user muted the notifications, none of the channels worked, or it told nothing new of its session (from the hooks, after Claude told the same in the same turn; it is then acknowledged)",
+				typed[key], "How it was told; empty when the user muted the notifications, none of the channels worked, or it told nothing new of its session (from the hooks, after Claude told the same in the same turn), or it is a success that ended a turn shorter than hooks.quiet_turn_seconds of the config; it is then acknowledged",
 			); err != nil {
 				return err
 			}

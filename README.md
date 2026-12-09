@@ -212,6 +212,13 @@ To be told on the events of Claude Code as well, add hooks to `~/.claude/setting
 
 With both the MCP tool and the hooks, a turn is told once: when Claude told that it finished, waits or failed, the `Stop` hook at the end of the turn is kept in the history but not told, and while a session waits, the reminder of the `Notification` hook ("Claude is waiting for your input") is not told again nor made a TODO of its own. A permission asked is told, as only the hook can tell it. The hooks are there for when Claude forgets the tool, and for what it cannot tell.
 
+A turn that ends within 30 seconds of your answer is not told to have finished either: you are likely still looking. Its `success` is kept in the history, and the session shows as finished; attention, errors and permissions are told all the same. It needs `UserPromptSubmit` (or `PostToolUse`, for a permission allowed) to tell when the turn began; without them every turn is told. Change the 30 seconds in the [configuration](#configuration), 0 to tell every turn:
+
+```yaml
+hooks:
+  quiet_turn_seconds: 30
+```
+
 A session is told by its `source` (the name of the working directory). With `UserPromptSubmit` and `PostToolUse`, a banner does not stay after you answered, and a snoozed notification does not come back. Giving a permission does not run `UserPromptSubmit`, so `PostToolUse` is needed to take away the notification of a permission (it runs `climenole hook` once for each tool).
 
 The hooks also tell the git branch of the session, shown with the source ("climenole · feat/todo") on banners, notifications and the TODO list, with a color for each source; the TODO list groups its items by source. They tell which app the session runs in (the terminal, from `__CFBundleIdentifier`), and climenole keeps it for the source: click a banner, or a notification in the notification center, and that app comes to the front, also for the notifications Claude sends by the tool: in Herdr, Terminal and iTerm2, the very terminal or tab of the session (the hooks tell `HC_TERMINAL_ID` of Herdr, or the terminal device of Claude Code). Terminal and iTerm2 ask once to let climenole control them. The × of a banner only closes it.

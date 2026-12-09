@@ -224,3 +224,28 @@ func TestForwardErrors(t *testing.T) {
 		})
 	}
 }
+
+func TestQuietTurn(t *testing.T) {
+	tests := []struct {
+		yaml string
+		want time.Duration
+	}{
+		{"", 30 * time.Second},
+		{"hooks:\n  quiet_turn_seconds: 0\n", 0},
+		{"hooks:\n  quiet_turn_seconds: 90\n", 90 * time.Second},
+	}
+	for _, tt := range tests {
+		c, err := Parse([]byte(tt.yaml))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := c.QuietTurn(); got != tt.want {
+			t.Errorf("%q: QuietTurn = %s, want %s", tt.yaml, got, tt.want)
+		}
+	}
+	for _, y := range []string{"hooks:\n  quiet_turn_seconds: -1\n", "hooks:\n  quiet_turn_seconds: 3601\n"} {
+		if _, err := Parse([]byte(y)); err == nil || !strings.Contains(err.Error(), "hooks.quiet_turn_seconds") {
+			t.Errorf("%q: err %v, want hooks.quiet_turn_seconds", y, err)
+		}
+	}
+}
