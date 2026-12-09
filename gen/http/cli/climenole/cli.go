@@ -290,7 +290,7 @@ func notifyAckUsage() {
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "notify ack --body '{\n      \"id\": 8041198868594122729,\n      \"source\": \"a6q\"\n   }'")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "notify ack --body '{\n      \"app\": \"com.apple.Terminal\",\n      \"branch\": \"feat/todo\",\n      \"id\": 8041198868594122729,\n      \"source\": \"a6q\",\n      \"terminal\": \"herdr:t1k\"\n   }'")
 }
 
 func notifySnoozeUsage() {

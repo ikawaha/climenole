@@ -17,6 +17,17 @@ type (
 		ID *int64 `json:"id,omitempty"`
 		// Acknowledge all the open notifications of this source
 		Source *string `json:"source,omitempty"`
+		// Leave it out: the hooks of Claude Code set it, with source, when the user
+		// answers in the session. The bundle identifier of the app the session runs
+		// in, kept for the session
+		App *string `json:"app,omitempty"`
+		// Leave it out: the hooks of Claude Code set it, with source. The git branch
+		// the session works on, kept for the session
+		Branch *string `json:"branch,omitempty"`
+		// Leave it out: the hooks of Claude Code set it, with source. Where the
+		// session runs in its terminal app (herdr:<terminal>, tty:<device>), kept for
+		// the session
+		Terminal *string `json:"terminal,omitempty"`
 	}
 	// AcknowledgeNotificationResultTransport is the internal JSON transport type for AcknowledgeNotificationResult.
 	// It lives in the toolset-local http package and is used only for JSON

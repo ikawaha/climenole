@@ -221,12 +221,15 @@ var _ = Service("notify", func() {
 				MinLength(1)
 				MaxLength(100)
 			})
+			Attribute("app", String, "Leave it out: the hooks of Claude Code set it, with source, when the user answers in the session. The bundle identifier of the app the session runs in, kept for the session", appDSL)
+			Attribute("branch", String, "Leave it out: the hooks of Claude Code set it, with source. The git branch the session works on, kept for the session", branchDSL)
+			Attribute("terminal", String, "Leave it out: the hooks of Claude Code set it, with source. Where the session runs in its terminal app (herdr:<terminal>, tty:<device>), kept for the session", terminalDSL)
 		})
 		Result(func() {
 			RequiredAttribute("acknowledged", ArrayOf(Int64), "IDs of the notifications acknowledged now; empty when there were none open")
 		})
 		Error("not_found", ErrorResult, "No notification has the id")
-		Error("bad_request", ErrorResult, "Neither id nor source is given, or both are")
+		Error("bad_request", ErrorResult, "Neither id nor source is given, or both are, or app, branch or terminal is given with id")
 		HTTP(func() {
 			POST("/api/notifications/ack")
 			Response("not_found", StatusNotFound)
