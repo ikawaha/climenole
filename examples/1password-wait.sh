@@ -19,7 +19,9 @@ watch() {
 	i=0
 	while [ "$i" -lt 60 ]; do
 		i=$((i + 1))
-		if pid=$(pgrep -f op-ssh-sign | head -n 1) && [ -n "$pid" ]; then
+		# By the name of the process: -f would also match the pgrep of
+		# another watcher, whose command line has op-ssh-sign.
+		if pid=$(pgrep -x op-ssh-sign | head -n 1) && [ -n "$pid" ]; then
 			seen=$((seen + 1))
 			# One watcher tells of a wait: the one that takes its lock.
 			if [ "$seen" -eq 2 ] && [ -z "$id" ] && mkdir "$lock.$pid" 2>/dev/null; then
