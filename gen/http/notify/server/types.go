@@ -96,6 +96,13 @@ type SetQuietRequestBody struct {
 	Minutes *int `form:"minutes,omitempty" json:"minutes,omitempty" xml:"minutes,omitempty"`
 }
 
+// GoBackToSessionRequestBody is the type of the "notify" service
+// "go_back_to_session" endpoint HTTP request body.
+type GoBackToSessionRequestBody struct {
+	// The source of the session
+	Source *string `form:"source,omitempty" json:"source,omitempty" xml:"source,omitempty"`
+}
+
 // SendResponseBody is the type of the "notify" service "send" endpoint HTTP
 // response body.
 type SendResponseBody struct {
@@ -254,6 +261,21 @@ type GoBackResponseBody struct {
 	Went bool `form:"went" json:"went" xml:"went"`
 }
 
+// ListSessionsResponseBody is the type of the "notify" service "list_sessions"
+// endpoint HTTP response body.
+type ListSessionsResponseBody struct {
+	// The sessions
+	Sessions []*SessionResponseBody `form:"sessions" json:"sessions" xml:"sessions"`
+}
+
+// GoBackToSessionResponseBody is the type of the "notify" service
+// "go_back_to_session" endpoint HTTP response body.
+type GoBackToSessionResponseBody struct {
+	// Whether it went back; false when the app of the session is not known, or
+	// climenole runs without the app
+	Went bool `form:"went" json:"went" xml:"went"`
+}
+
 // ListResponseBody is the type of the "notify" service "list" endpoint HTTP
 // response body.
 type ListResponseBody struct {
@@ -350,6 +372,24 @@ type GoBackNotFoundResponseBody struct {
 	Fault bool `form:"fault" json:"fault" xml:"fault"`
 }
 
+// GoBackToSessionNotFoundResponseBody is the type of the "notify" service
+// "go_back_to_session" endpoint HTTP response body for the "not_found" error.
+type GoBackToSessionNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
 // NotificationResponseBody is used to define fields on response body types.
 type NotificationResponseBody struct {
 	// ID of the notification
@@ -406,6 +446,26 @@ type NotificationResponseBody struct {
 	// Until when it is told again, every every_minutes of repeat, while it is
 	// open; left out when it does not repeat, or no longer
 	RepeatUntil *string `form:"repeat_until,omitempty" json:"repeat_until,omitempty" xml:"repeat_until,omitempty"`
+}
+
+// SessionResponseBody is used to define fields on response body types.
+type SessionResponseBody struct {
+	// The source of the session: the name of its working directory
+	Source string `form:"source" json:"source" xml:"source"`
+	// The git branch of the session
+	Branch *string `form:"branch,omitempty" json:"branch,omitempty" xml:"branch,omitempty"`
+	// waiting (Claude waits for the user), failed (a task failed), working (the
+	// user answered, and Claude works) or finished (Claude finished its turn)
+	State string `form:"state" json:"state" xml:"state"`
+	// When it came to its state
+	Since string `form:"since" json:"since" xml:"since"`
+	// What it waits for, or what to do about its failure: the todo of the
+	// notification that told it
+	Todo *string `form:"todo,omitempty" json:"todo,omitempty" xml:"todo,omitempty"`
+	// The message of the notification that told it waits or failed
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// The last time the session was told of
+	Updated string `form:"updated" json:"updated" xml:"updated"`
 }
 
 // RepeatRequestBody is used to define fields on request body types.
@@ -545,6 +605,34 @@ func NewGoBackResponseBody(res *notify.GoBackResult) *GoBackResponseBody {
 	return body
 }
 
+// NewListSessionsResponseBody builds the HTTP response body from the result of
+// the "list_sessions" endpoint of the "notify" service.
+func NewListSessionsResponseBody(res *notify.ListSessionsResult) *ListSessionsResponseBody {
+	body := &ListSessionsResponseBody{}
+	if res.Sessions != nil {
+		body.Sessions = make([]*SessionResponseBody, len(res.Sessions))
+		for i, val := range res.Sessions {
+			if val == nil {
+				body.Sessions[i] = nil
+				continue
+			}
+			body.Sessions[i] = marshalNotifySessionToSessionResponseBody(val)
+		}
+	} else {
+		body.Sessions = []*SessionResponseBody{}
+	}
+	return body
+}
+
+// NewGoBackToSessionResponseBody builds the HTTP response body from the result
+// of the "go_back_to_session" endpoint of the "notify" service.
+func NewGoBackToSessionResponseBody(res *notify.GoBackToSessionResult) *GoBackToSessionResponseBody {
+	body := &GoBackToSessionResponseBody{
+		Went: res.Went,
+	}
+	return body
+}
+
 // NewListResponseBody builds the HTTP response body from the result of the
 // "list" endpoint of the "notify" service.
 func NewListResponseBody(res *notify.NotificationList) *ListResponseBody {
@@ -634,6 +722,20 @@ func NewGoBackNotFoundResponseBody(res *goa.ServiceError) *GoBackNotFoundRespons
 	return body
 }
 
+// NewGoBackToSessionNotFoundResponseBody builds the HTTP response body from
+// the result of the "go_back_to_session" endpoint of the "notify" service.
+func NewGoBackToSessionNotFoundResponseBody(res *goa.ServiceError) *GoBackToSessionNotFoundResponseBody {
+	body := &GoBackToSessionNotFoundResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
 // NewSendPayload builds a notify service send endpoint payload.
 func NewSendPayload(body *SendRequestBody) *notify.SendPayload {
 	v := &notify.SendPayload{
@@ -698,6 +800,16 @@ func NewSetQuietPayload(body *SetQuietRequestBody) *notify.SetQuietPayload {
 func NewGoBackPayload(id int64) *notify.GoBackPayload {
 	v := &notify.GoBackPayload{}
 	v.ID = id
+
+	return v
+}
+
+// NewGoBackToSessionPayload builds a notify service go_back_to_session
+// endpoint payload.
+func NewGoBackToSessionPayload(body *GoBackToSessionRequestBody) *notify.GoBackToSessionPayload {
+	v := &notify.GoBackToSessionPayload{
+		Source: *body.Source,
+	}
 
 	return v
 }
@@ -819,6 +931,23 @@ func ValidateSetQuietRequestBody(body *SetQuietRequestBody) (err error) {
 		}
 		if *body.Minutes > 2880 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.minutes", *body.Minutes, 2880, false))
+		}
+	}
+	return
+}
+
+// ValidateGoBackToSessionRequestBody runs the validations defined on
+// GoBackToSessionRequestBody
+func ValidateGoBackToSessionRequestBody(body *GoBackToSessionRequestBody) (err error) {
+	if body.Source == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source", "body"))
+	}
+	if body.Source != nil {
+		if utf8.RuneCountInString(*body.Source) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.source", *body.Source, utf8.RuneCountInString(*body.Source), 1, true))
+		}
+		if utf8.RuneCountInString(*body.Source) > 100 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.source", *body.Source, utf8.RuneCountInString(*body.Source), 100, false))
 		}
 	}
 	return

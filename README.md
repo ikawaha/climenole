@@ -114,13 +114,13 @@ Above the TODOs, the window shows each session of Claude by its state: the ones 
 
 The MCP instructions ask Claude to give `todo` with them: what it wants you to do, as a short sentence you can check off ("Approve the migration plan"). It heads the item, and the banner, with `message` (what happened) below it. Notifications from the hooks have none, and show the message.
 
-**From Raycast**: the extension in [`raycast/`](raycast) lists the open TODOs by source. Enter goes back to the session, as a click on the notification does; ⌘D marks one as done, ⌘S snoozes it. It is not in the Raycast Store; import it from the checkout (Node.js 22 or later):
+**From Raycast**: the extension in [`raycast/`](raycast) has two commands. **TODOs** lists the open TODOs by source: Enter goes back to the session, as a click on the notification does; ⌘D marks one as done, ⌘S snoozes it. **Sessions** lists the sessions of Claude by their state, as the TODO window does: Enter goes back to one. It is not in the Raycast Store; import it from the checkout (Node.js 22 or later):
 
 ```sh
 cd raycast && npm install && npm run dev   # imports it into Raycast; stop it with Ctrl-C, and the command stays
 ```
 
-It uses `GET /api/todos` and `POST /api/notifications/{id}/go-back` of the REST API. Going back needs the app of climenole (not `climenole serve`), and where the session runs, which the hooks tell.
+It uses `GET /api/todos`, `POST /api/notifications/{id}/go-back`, `GET /api/sessions` and `POST /api/sessions/go-back` of the REST API. Going back needs the app of climenole (not `climenole serve`), and where the session runs, which the hooks tell.
 
 ### Forward to your phone while you are away
 

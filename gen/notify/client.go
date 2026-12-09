@@ -15,27 +15,31 @@ import (
 
 // Client is the "notify" service client.
 type Client struct {
-	SendEndpoint      goa.Endpoint
-	AckEndpoint       goa.Endpoint
-	SnoozeEndpoint    goa.Endpoint
-	SetQuietEndpoint  goa.Endpoint
-	GetQuietEndpoint  goa.Endpoint
-	ListTodosEndpoint goa.Endpoint
-	GoBackEndpoint    goa.Endpoint
-	ListEndpoint      goa.Endpoint
+	SendEndpoint            goa.Endpoint
+	AckEndpoint             goa.Endpoint
+	SnoozeEndpoint          goa.Endpoint
+	SetQuietEndpoint        goa.Endpoint
+	GetQuietEndpoint        goa.Endpoint
+	ListTodosEndpoint       goa.Endpoint
+	GoBackEndpoint          goa.Endpoint
+	ListSessionsEndpoint    goa.Endpoint
+	GoBackToSessionEndpoint goa.Endpoint
+	ListEndpoint            goa.Endpoint
 }
 
 // NewClient initializes a "notify" service client given the endpoints.
-func NewClient(send, ack, snooze, setQuiet, getQuiet, listTodos, goBack, list goa.Endpoint) *Client {
+func NewClient(send, ack, snooze, setQuiet, getQuiet, listTodos, goBack, listSessions, goBackToSession, list goa.Endpoint) *Client {
 	return &Client{
-		SendEndpoint:      send,
-		AckEndpoint:       ack,
-		SnoozeEndpoint:    snooze,
-		SetQuietEndpoint:  setQuiet,
-		GetQuietEndpoint:  getQuiet,
-		ListTodosEndpoint: listTodos,
-		GoBackEndpoint:    goBack,
-		ListEndpoint:      list,
+		SendEndpoint:            send,
+		AckEndpoint:             ack,
+		SnoozeEndpoint:          snooze,
+		SetQuietEndpoint:        setQuiet,
+		GetQuietEndpoint:        getQuiet,
+		ListTodosEndpoint:       listTodos,
+		GoBackEndpoint:          goBack,
+		ListSessionsEndpoint:    listSessions,
+		GoBackToSessionEndpoint: goBackToSession,
+		ListEndpoint:            list,
 	}
 }
 
@@ -120,6 +124,30 @@ func (c *Client) GoBack(ctx context.Context, p *GoBackPayload) (res *GoBackResul
 		return
 	}
 	return ires.(*GoBackResult), nil
+}
+
+// ListSessions calls the "list_sessions" endpoint of the "notify" service.
+func (c *Client) ListSessions(ctx context.Context) (res *ListSessionsResult, err error) {
+	var ires any
+	ires, err = c.ListSessionsEndpoint(ctx, nil)
+	if err != nil {
+		return
+	}
+	return ires.(*ListSessionsResult), nil
+}
+
+// GoBackToSession calls the "go_back_to_session" endpoint of the "notify"
+// service.
+// GoBackToSession may return the following errors:
+//   - "not_found" (type *goa.ServiceError): No session has the source
+//   - error: internal error
+func (c *Client) GoBackToSession(ctx context.Context, p *GoBackToSessionPayload) (res *GoBackToSessionResult, err error) {
+	var ires any
+	ires, err = c.GoBackToSessionEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*GoBackToSessionResult), nil
 }
 
 // List calls the "list" endpoint of the "notify" service.

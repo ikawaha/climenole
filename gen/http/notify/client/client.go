@@ -41,6 +41,14 @@ type Client struct {
 	// GoBack Doer is the HTTP client used to make requests to the go_back endpoint.
 	GoBackDoer goahttp.Doer
 
+	// ListSessions Doer is the HTTP client used to make requests to the
+	// list_sessions endpoint.
+	ListSessionsDoer goahttp.Doer
+
+	// GoBackToSession Doer is the HTTP client used to make requests to the
+	// go_back_to_session endpoint.
+	GoBackToSessionDoer goahttp.Doer
+
 	// List Doer is the HTTP client used to make requests to the list endpoint.
 	ListDoer goahttp.Doer
 
@@ -71,6 +79,8 @@ func NewClient(
 		GetQuietDoer:        doer,
 		ListTodosDoer:       doer,
 		GoBackDoer:          doer,
+		ListSessionsDoer:    doer,
+		GoBackToSessionDoer: doer,
 		ListDoer:            doer,
 		RestoreResponseBody: restoreBody,
 		scheme:              scheme,
@@ -228,6 +238,49 @@ func (c *Client) GoBack() goa.Endpoint {
 		resp, err := c.GoBackDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("notify", "go_back", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// ListSessions returns an endpoint that makes HTTP requests to the notify
+// service list_sessions server.
+func (c *Client) ListSessions() goa.Endpoint {
+	var (
+		decodeResponse = DecodeListSessionsResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildListSessionsRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.ListSessionsDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("notify", "list_sessions", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// GoBackToSession returns an endpoint that makes HTTP requests to the notify
+// service go_back_to_session server.
+func (c *Client) GoBackToSession() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeGoBackToSessionRequest(c.encoder)
+		decodeResponse = DecodeGoBackToSessionResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildGoBackToSessionRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.GoBackToSessionDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("notify", "go_back_to_session", err)
 		}
 		return decodeResponse(resp)
 	}

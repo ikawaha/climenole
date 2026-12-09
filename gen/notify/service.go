@@ -44,6 +44,13 @@ type Service interface {
 	// bring its app to the front, and its terminal (the pane of Herdr, the tab of
 	// Terminal or iTerm2). It does not acknowledge the notification.
 	GoBack(context.Context, *GoBackPayload) (res *GoBackResult, err error)
+	// List the sessions of Claude told of in the last 12 hours, by their state:
+	// the waiting ones first, the one that waits the longest first; then the
+	// failed, the working and the finished ones, the latest first.
+	ListSessions(context.Context) (res *ListSessionsResult, err error)
+	// Go back to a session of Claude, as a click on it in the TODO window does:
+	// bring its app to the front, and its terminal.
+	GoBackToSession(context.Context, *GoBackToSessionPayload) (res *GoBackToSessionResult, err error)
 	// List the notifications sent, the newest first.
 	List(context.Context, *ListPayload) (res *NotificationList, err error)
 }
@@ -62,7 +69,7 @@ const ServiceName = "notify"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [8]string{"send", "ack", "snooze", "set_quiet", "get_quiet", "list_todos", "go_back", "list"}
+var MethodNames = [10]string{"send", "ack", "snooze", "set_quiet", "get_quiet", "list_todos", "go_back", "list_sessions", "go_back_to_session", "list"}
 
 // AckPayload is the payload type of the notify service ack method.
 type AckPayload struct {
@@ -91,10 +98,32 @@ type GoBackResult struct {
 	Went bool
 }
 
+// GoBackToSessionPayload is the payload type of the notify service
+// go_back_to_session method.
+type GoBackToSessionPayload struct {
+	// The source of the session
+	Source string
+}
+
+// GoBackToSessionResult is the result type of the notify service
+// go_back_to_session method.
+type GoBackToSessionResult struct {
+	// Whether it went back; false when the app of the session is not known, or
+	// climenole runs without the app
+	Went bool
+}
+
 // ListPayload is the payload type of the notify service list method.
 type ListPayload struct {
 	// Maximum number of notifications
 	Limit int
+}
+
+// ListSessionsResult is the result type of the notify service list_sessions
+// method.
+type ListSessionsResult struct {
+	// The sessions
+	Sessions []*Session
 }
 
 // ListTodosResult is the result type of the notify service list_todos method.
@@ -239,6 +268,26 @@ type SendPayload struct {
 	// message below it tells what happened. Leave it out when nothing is asked of
 	// the user
 	Todo *string
+}
+
+// The state of a session of Claude, as its notifications and the hooks tell
+type Session struct {
+	// The source of the session: the name of its working directory
+	Source string
+	// The git branch of the session
+	Branch *string
+	// waiting (Claude waits for the user), failed (a task failed), working (the
+	// user answered, and Claude works) or finished (Claude finished its turn)
+	State string
+	// When it came to its state
+	Since string
+	// What it waits for, or what to do about its failure: the todo of the
+	// notification that told it
+	Todo *string
+	// The message of the notification that told it waits or failed
+	Message *string
+	// The last time the session was told of
+	Updated string
 }
 
 // SetQuietPayload is the payload type of the notify service set_quiet method.
@@ -493,6 +542,57 @@ func validatejsonRepeatTransport(value *jsonRepeatTransport) (err error) {
 	return err
 }
 
+// jsonSessionTransport stores JSON fields until they have been validated.
+type jsonSessionTransport struct {
+	// The source of the session: the name of its working directory
+	Source *string `json:"source"`
+	// The git branch of the session
+	Branch *string `json:"branch,omitempty"`
+	// waiting (Claude waits for the user), failed (a task failed), working (the
+	// user answered, and Claude works) or finished (Claude finished its turn)
+	State *string `json:"state"`
+	// When it came to its state
+	Since *string `json:"since"`
+	// What it waits for, or what to do about its failure: the todo of the
+	// notification that told it
+	Todo *string `json:"todo,omitempty"`
+	// The message of the notification that told it waits or failed
+	Message *string `json:"message,omitempty"`
+	// The last time the session was told of
+	Updated *string `json:"updated"`
+}
+
+// validatejsonSessionTransport checks decoded JSON before it becomes a service value.
+func validatejsonSessionTransport(value *jsonSessionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Source == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source", "body"))
+	}
+	if value.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if value.Since == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("since", "body"))
+	}
+	if value.Updated == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("updated", "body"))
+	}
+	if value.State != nil {
+		if !(*value.State == "waiting" || *value.State == "failed" || *value.State == "working" || *value.State == "finished") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"waiting", "failed", "working", "finished"}))
+		}
+	}
+	if value.Since != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.since", *value.Since, goa.FormatDateTime))
+	}
+	if value.Updated != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.updated", *value.Updated, goa.FormatDateTime))
+	}
+	return err
+}
+
 // notificationInt64Transport stores JSON fields until they have been validated.
 type notificationInt64Transport int64
 
@@ -644,6 +744,16 @@ func validateRepeatOriginal(value *Repeat) (err error) {
 	if value.ForMinutes > 120 {
 		err = goa.MergeErrors(err, goa.InvalidRangeError("value.for_minutes", value.ForMinutes, 120, false))
 	}
+	return err
+}
+
+// validateSessionOriginal checks the original typed value before JSON conversion.
+func validateSessionOriginal(value *Session) (err error) {
+	if !(value.State == "waiting" || value.State == "failed" || value.State == "working" || value.State == "finished") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.state", value.State, []any{"waiting", "failed", "working", "finished"}))
+	}
+	err = goa.MergeErrors(err, goa.ValidateFormat("value.since", value.Since, goa.FormatDateTime))
+	err = goa.MergeErrors(err, goa.ValidateFormat("value.updated", value.Updated, goa.FormatDateTime))
 	return err
 }
 
@@ -1064,6 +1174,107 @@ func DecodeRepeat(data []byte) (out *Repeat, err error) {
 		out = &Repeat{
 			EveryMinutes: int(*body.EveryMinutes),
 			ForMinutes:   int(*body.ForMinutes),
+		}
+	}
+	return out, nil
+}
+
+// EncodeSession turns a service value into JSON using the field names in the Goa design.
+func EncodeSession(in *Session) ([]byte, error) {
+	if err := checkSessionValue(in); err != nil {
+		return nil, fmt.Errorf("encode Session JSON: %w", err)
+	}
+	if err := validateSessionOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate Session value: %w", err)
+	}
+	var body *jsonSessionTransport
+	{
+		body = &jsonSessionTransport{
+			Source:  &in.Source,
+			Branch:  in.Branch,
+			State:   &in.State,
+			Since:   &in.Since,
+			Todo:    in.Todo,
+			Message: in.Message,
+			Updated: &in.Updated,
+		}
+	}
+	if err := validatejsonSessionTransport(body); err != nil {
+		return nil, fmt.Errorf("validate Session JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode Session JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateSessionValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateSessionValue(in *Session) error {
+	if err := checkSessionValue(in); err != nil {
+		return fmt.Errorf("validate Session value: %w", err)
+	}
+	if err := validateSessionOriginal(in); err != nil {
+		return fmt.Errorf("validate Session value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "Session")
+	}
+
+	var body *jsonSessionTransport
+	{
+		body = &jsonSessionTransport{
+			Source:  &in.Source,
+			Branch:  in.Branch,
+			State:   &in.State,
+			Since:   &in.Since,
+			Todo:    in.Todo,
+			Message: in.Message,
+			Updated: &in.Updated,
+		}
+	}
+	if err := validatejsonSessionTransport(body); err != nil {
+		return fmt.Errorf("validate Session value: %w", err)
+	}
+	return nil
+}
+
+// DecodeSession checks JSON field names from the Goa design and returns a service value.
+func DecodeSession(data []byte) (out *Session, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode Session JSON: %w", err)
+	}
+	if err := validateSessionJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode Session JSON: %w", err)
+	}
+	var body *jsonSessionTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode Session JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode Session JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode Session JSON after first value: %w", err)
+	}
+	if err := validatejsonSessionTransport(body); err != nil {
+		return out, fmt.Errorf("validate Session JSON: %w", err)
+	}
+	{
+		out = &Session{
+			Source:  *body.Source,
+			Branch:  body.Branch,
+			State:   *body.State,
+			Since:   *body.Since,
+			Todo:    body.Todo,
+			Message: body.Message,
+			Updated: *body.Updated,
 		}
 	}
 	return out, nil
@@ -1538,6 +1749,90 @@ func validateRepeatJSONValue(path string, value any, description string) error {
 	return nil
 }
 
+// validateSessionJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateSessionJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "branch":
+			if err := validateNotificationJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The git branch of the session",
+			); err != nil {
+				return err
+			}
+		case "message":
+			if err := validateNotificationJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The message of the notification that told it waits or failed",
+			); err != nil {
+				return err
+			}
+		case "since":
+			if err := validateNotificationJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "When it came to its state",
+			); err != nil {
+				return err
+			}
+		case "source":
+			if err := validateNotificationJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The source of the session: the name of its working directory",
+			); err != nil {
+				return err
+			}
+		case "state":
+			if err := validateNotificationJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "waiting (Claude waits for the user), failed (a task failed), working (the user answered, and Claude works) or finished (Claude finished its turn)",
+			); err != nil {
+				return err
+			}
+		case "todo":
+			if err := validateNotificationJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "What it waits for, or what to do about its failure: the todo of the notification that told it",
+			); err != nil {
+				return err
+			}
+		case "updated":
+			if err := validateNotificationJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The last time the session was told of",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"branch",
+				"message",
+				"since",
+				"source",
+				"state",
+				"todo",
+				"updated",
+			})
+		}
+	}
+	return nil
+}
+
 // readStrictJSON checks the complete JSON document for malformed text and
 // duplicate members, then returns values with their original number text.
 func readStrictJSON(data []byte) (any, error) {
@@ -1878,6 +2173,60 @@ func checkRepeatRepeatValue(in *Repeat, field string, active map[any]bool) error
 	active[in] = true
 	defer delete(active, in)
 	if in != nil {
+	}
+	return nil
+}
+
+// checkSessionValue checks text and cycles before conversion.
+func checkSessionValue(in *Session) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkSessionSessionValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkSessionSessionValue checks one generated value on the active path.
+func checkSessionSessionValue(in *Session, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.Source)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "source", false))
+		}
+		if in.Branch != nil {
+			if !utf8.ValidString(string(*in.Branch)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "branch", false))
+			}
+		}
+		if !utf8.ValidString(string(in.State)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "state", false))
+		}
+		if !utf8.ValidString(string(in.Since)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "since", false))
+		}
+		if in.Todo != nil {
+			if !utf8.ValidString(string(*in.Todo)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "todo", false))
+			}
+		}
+		if in.Message != nil {
+			if !utf8.ValidString(string(*in.Message)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "message", false))
+			}
+		}
+		if !utf8.ValidString(string(in.Updated)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "updated", false))
+		}
 	}
 	return nil
 }
