@@ -3,7 +3,7 @@
 # one installed before, with the climenole command, until the app is
 # distributed signed:
 #
-#   app/install.sh [-user] [-no-open] [ref]
+#   app/install.sh [-user] [-no-open] [-raycast | -no-raycast] [ref]
 #
 # In a checkout, it builds the checkout. Run from curl, or given a ref (a tag
 # or a branch), it clones climenole at the ref, the latest release by
@@ -16,6 +16,10 @@
 # climenole command, which the hooks of Claude Code run, is installed by go
 # install, from the same source. -user installs the app in ~/Applications;
 # an app installed before is replaced where it is.
+#
+# When Raycast is installed, it asks whether to import the extension of
+# climenole (TODOs, Sessions) into Raycast, which needs Node.js 22 or later:
+# -raycast imports it without asking, -no-raycast does not ask.
 set -eu
 
 repo=https://github.com/ikawaha/climenole.git
@@ -23,15 +27,18 @@ id=io.github.ikawaha.climenole
 dest=
 open=yes
 ref=
+raycast=ask
 
 usage() {
-	sed -n '2,18s/^# \{0,1\}//p' "$0" 2>/dev/null || echo "usage: install.sh [-user] [-no-open] [ref]"
+	sed -n '2,22s/^# \{0,1\}//p' "$0" 2>/dev/null || echo "usage: install.sh [-user] [-no-open] [-raycast | -no-raycast] [ref]"
 }
 
 while [ $# -gt 0 ]; do
 	case $1 in
 	-user) dest=$HOME/Applications ;;
 	-no-open) open= ;;
+	-raycast) raycast=yes ;;
+	-no-raycast) raycast=no ;;
 	-h | -help | --help)
 		usage
 		exit 0
@@ -119,6 +126,86 @@ mv "$staged" "$installed"
 
 if [ -n "$open" ] || [ -n "$was_running" ]; then
 	open "$installed"
+fi
+
+# The extension of Raycast, when Raycast is installed.
+raycast_installed() {
+	[ -d /Applications/Raycast.app ] || [ -d "$HOME/Applications/Raycast.app" ]
+}
+
+# node22 prints the directory of a node of version 22 or later: the one in
+# PATH, or one of nodebrew, nvm or Homebrew.
+node22() {
+	for n in "$(command -v node 2>/dev/null || true)" $(ls -d "$HOME"/.nodebrew/node/v*/bin/node "$HOME"/.nvm/versions/node/v*/bin/node /opt/homebrew/opt/node*/bin/node /usr/local/opt/node*/bin/node 2>/dev/null | sort -rV); do
+		[ -x "$n" ] || continue
+		major=$("$n" -p 'process.versions.node.split(".")[0]' 2>/dev/null) || continue
+		if [ "$major" -ge 22 ] 2>/dev/null; then
+			dirname "$n"
+			return 0
+		fi
+	done
+	return 1
+}
+
+# import_raycast imports the extension into Raycast by ray develop, stopped
+# once it is imported: Raycast keeps it, built, in ~/.config/raycast.
+import_raycast() {
+	ext=$src/../raycast
+	if [ ! -f "$ext/package.json" ]; then
+		echo "This version of climenole has no extension of Raycast."
+		return 0
+	fi
+	if ! bindir=$(node22); then
+		echo "The extension of Raycast needs Node.js 22 or later; install it, and run this again with -raycast."
+		return 0
+	fi
+	echo "Importing the extension into Raycast..."
+	if ! (cd "$ext" && PATH=$bindir:$PATH npm install --no-audit --no-fund --silent >/dev/null 2>&1); then
+		echo "npm install failed in $ext; the extension of Raycast is not imported." >&2
+		return 0
+	fi
+	log=$(mktemp)
+	set -m # ray develop in a process group of its own, to stop it whole
+	(cd "$ext" && PATH=$bindir:$PATH exec npx ray develop -I) >"$log" 2>&1 &
+	pid=$!
+	set +m
+	i=0
+	while ! grep -q "built extension successfully" "$log" && kill -0 "$pid" 2>/dev/null && [ "$i" -lt 120 ]; do
+		i=$((i + 1))
+		sleep 1
+	done
+	sleep 2 # let Raycast take it
+	kill -TERM -"$pid" 2>/dev/null || kill "$pid" 2>/dev/null || true
+	wait "$pid" 2>/dev/null || true
+	if grep -q "built extension successfully" "$log"; then
+		echo "Imported the extension into Raycast: open TODOs or Sessions there."
+	else
+		echo "The extension of Raycast was not imported:" >&2
+		tail -n 5 "$log" >&2
+	fi
+	rm -f "$log"
+}
+
+if [ "$raycast" = ask ]; then
+	raycast=no
+	if raycast_installed; then
+		# Asked on the terminal: run from curl, the standard input is the
+		# script.
+		if [ -t 1 ] && (: </dev/tty) 2>/dev/null; then
+			printf "Raycast is installed. Import the extension of climenole (TODOs, Sessions) into Raycast? [y/N] " >/dev/tty
+			answer=
+			read -r answer </dev/tty || true
+			case $answer in
+			[yY]*) raycast=yes ;;
+			*) echo "Import it later by running this again with -raycast." ;;
+			esac
+		else
+			echo "To import the extension of climenole into Raycast, run this again with -raycast."
+		fi
+	fi
+fi
+if [ "$raycast" = yes ]; then
+	import_raycast
 fi
 
 echo "Installed: $installed ($(plutil -extract CFBundleShortVersionString raw "$installed/Contents/Info.plist") build $(plutil -extract CFBundleVersion raw "$installed/Contents/Info.plist")), and $bin/climenole"
