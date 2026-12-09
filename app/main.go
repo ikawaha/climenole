@@ -97,7 +97,7 @@ func main() {
 	})
 	a.banner = newBannerWindow(a.wails, a.texts)
 	a.flash = newFlashWindow(a.wails)
-	a.todo = newTodoWindow(a.wails, a.texts)
+	a.todo = newTodoWindow(a.wails, a.texts, a.svc, a.set.TodoOnTop)
 	a.tray = a.wails.SystemTray.New()
 	setTrayIcon(a.tray)
 	a.tray.SetTooltip("climenole")
@@ -110,12 +110,12 @@ func main() {
 			a.banner.remove(n.ID)
 		}
 		if service.IsTodo(n.Level) {
-			todos := a.svc.Todos()
-			a.todos.save(todos, time.Now())
-			a.todo.render(todos)
+			a.todos.save(a.svc.Todos(), time.Now())
+			a.todo.render()
 		}
 		a.updateMenu()
 	})
+	a.svc.WatchSessions(a.todo.render)
 	a.svc.WatchQuiet(func(q *notify.Quiet) {
 		var until time.Time
 		if q.QuietUntil != nil {
@@ -243,6 +243,14 @@ func (a *app) onMessage(w application.Window, msg string, _ *application.OriginI
 		if _, err := fmt.Sscan(strings.TrimPrefix(msg, "climenole:todo:go:"), &id); err == nil {
 			go goBack(a.svc.Origin(id))
 		}
+	case strings.HasPrefix(msg, "climenole:session:go:"):
+		if k, ok := a.svc.SessionOf(strings.TrimPrefix(msg, "climenole:session:go:")); ok {
+			go goBack(k.App, k.Terminal)
+		}
+	case msg == "climenole:todo:ontop:on", msg == "climenole:todo:ontop:off":
+		on := msg == "climenole:todo:ontop:on"
+		a.todo.setOnTop(on)
+		a.set.setTodoOnTop(on)
 	case strings.HasPrefix(msg, "climenole:ack:"):
 		var id int64
 		if _, err := fmt.Sscan(strings.TrimPrefix(msg, "climenole:ack:"), &id); err == nil {
@@ -323,7 +331,7 @@ func (a *app) updateMenu() {
 	m.AddSeparator()
 
 	m.Add(fmt.Sprintf(tx.todoMenu, openTodos(a.svc.Todos()))).OnClick(func(*application.Context) {
-		a.todo.show(a.svc.Todos())
+		a.todo.show()
 	})
 	m.AddSeparator()
 

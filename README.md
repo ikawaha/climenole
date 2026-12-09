@@ -110,6 +110,8 @@ A config with a mistake (a field it does not know, a channel or a sound that doe
 
 The notifications of `error` and `attention`, for which you have something to do, are your TODOs until you acknowledge them. **TODO (N)…** in the menu opens a window of them: check one off when it is done, or click it to go back to the app it came from. The menu bar shows how many are open next to the balloon. They are kept in `~/.local/state/climenole/todos.json` across restarts; done ones stay below for 3 days.
 
+Above the TODOs, the window shows each session of Claude by its state: the ones waiting for you (the one that has waited the longest first), the failed, the working and the finished ones. A waiting one tells what it waits for (the `todo` of Claude, or the message of the hook) and for how long. Click one to go back to its terminal. The states come from the hooks, so add the [hooks](#hooks). A session told of nothing for 12 hours goes. 📌 at the top right keeps the window on top of the other apps.
+
 The MCP instructions ask Claude to give `todo` with them: what it wants you to do, as a short sentence you can check off ("Approve the migration plan"). It heads the item, and the banner, with `message` (what happened) below it. Notifications from the hooks have none, and show the message.
 
 ### Forward to your phone while you are away
@@ -208,7 +210,7 @@ To be told on the events of Claude Code as well, add hooks to `~/.claude/setting
 
 A session is told by its `source` (the name of the working directory). With `UserPromptSubmit` and `PostToolUse`, a banner does not stay after you answered, and a snoozed notification does not come back. Giving a permission does not run `UserPromptSubmit`, so `PostToolUse` is needed to take away the notification of a permission (it runs `climenole hook` once for each tool).
 
-The hooks also tell the git branch of the session, shown with the source ("climenole · feat/todo") on banners, notifications and the list of things to do, with a color for each source; the list groups its items by source. They tell which app the session runs in (the terminal, from `__CFBundleIdentifier`), and climenole keeps it for the source: click a banner, or a notification in the notification center, and that app comes to the front, also for the notifications Claude sends by the tool: in Herdr, Terminal and iTerm2, the very terminal or tab of the session (the hooks tell `HC_TERMINAL_ID` of Herdr, or the terminal device of Claude Code). Terminal and iTerm2 ask once to let climenole control them. The × of a banner only closes it.
+The hooks also tell the git branch of the session, shown with the source ("climenole · feat/todo") on banners, notifications and the TODO list, with a color for each source; the TODO list groups its items by source. They tell which app the session runs in (the terminal, from `__CFBundleIdentifier`), and climenole keeps it for the source: click a banner, or a notification in the notification center, and that app comes to the front, also for the notifications Claude sends by the tool: in Herdr, Terminal and iTerm2, the very terminal or tab of the session (the hooks tell `HC_TERMINAL_ID` of Herdr, or the terminal device of Claude Code). Terminal and iTerm2 ask once to let climenole control them. The × of a banner only closes it.
 
 `climenole hook` never fails (exit code 0), even when climenole is not running, so it never stops Claude. `-level`, `-message` and `-channel` override the event.
 

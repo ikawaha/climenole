@@ -372,7 +372,7 @@ var notifyPayloadFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("todo")},
 		JSONType:    "string",
-		Description: "What you want the user to do, as a short imperative sentence the user can check off, in the language of the conversation, such as \"Approve the migration plan\" or \"Choose the name of the package\". Give it with level attention and error: it heads the item in the user's list of things to do, and message below it tells what happened. Leave it out when nothing is asked of the user",
+		Description: "What you want the user to do, as a short imperative sentence the user can check off, in the language of the conversation, such as \"Approve the migration plan\" or \"Choose the name of the package\". Give it with level attention and error: it heads the item in the TODO list of the user, and message below it tells what happened. Leave it out when nothing is asked of the user",
 	},
 }
 var notifyResultFields = []tools.FieldMetadata{
@@ -1413,7 +1413,7 @@ func validateNotifyPayloadJSONValue(path string, value any, description string) 
 		case "todo":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "What you want the user to do, as a short imperative sentence the user can check off, in the language of the conversation, such as \"Approve the migration plan\" or \"Choose the name of the package\". Give it with level attention and error: it heads the item in the user's list of things to do, and message below it tells what happened. Leave it out when nothing is asked of the user",
+				typed[key], "What you want the user to do, as a short imperative sentence the user can check off, in the language of the conversation, such as \"Approve the migration plan\" or \"Choose the name of the package\". Give it with level attention and error: it heads the item in the TODO list of the user, and message below it tells what happened. Leave it out when nothing is asked of the user",
 			); err != nil {
 				return err
 			}

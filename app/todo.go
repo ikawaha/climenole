@@ -133,18 +133,23 @@ func kept(todos []*notify.Notification, now time.Time) []*notify.Notification {
 type todoWindow struct {
 	win *application.WebviewWindow
 	tx  texts
+	svc *service.Service
+	mu  sync.Mutex
+	// onTop is whether the window keeps on top of the others.
+	onTop bool
 }
 
-func newTodoWindow(w *application.App, tx texts) *todoWindow {
+func newTodoWindow(w *application.App, tx texts, svc *service.Service, onTop bool) *todoWindow {
 	win := w.Window.NewWithOptions(application.WebviewWindowOptions{
-		Name:      "todo",
-		Title:     tx.todoTitle,
-		URL:       "/todo.html",
-		Width:     420,
-		Height:    540,
-		MinWidth:  320,
-		MinHeight: 240,
-		Hidden:    true,
+		Name:        "todo",
+		Title:       tx.todoTitle,
+		URL:         "/todo.html",
+		Width:       420,
+		Height:      540,
+		MinWidth:    320,
+		MinHeight:   240,
+		Hidden:      true,
+		AlwaysOnTop: onTop,
 		Mac: application.MacWindow{
 			// Shown on the Space the user is on, also over a full-screen app.
 			CollectionBehavior: application.MacWindowCollectionBehaviorMoveToActiveSpace | application.MacWindowCollectionBehaviorFullScreenAuxiliary,
@@ -154,7 +159,7 @@ func newTodoWindow(w *application.App, tx texts) *todoWindow {
 		win.Hide()
 		e.Cancel()
 	})
-	return &todoWindow{win: win, tx: tx}
+	return &todoWindow{win: win, tx: tx, svc: svc, onTop: onTop}
 }
 
 // todoItem is what todo.html shows of a TODO.
@@ -172,25 +177,59 @@ type todoItem struct {
 
 // todoView is what todo.html shows.
 type todoView struct {
-	Open  []todoItem `json:"open"`
-	Done  []todoItem `json:"done"`
-	Texts todoTexts  `json:"texts"`
+	Sessions []sessionItem `json:"sessions"`
+	Open     []todoItem    `json:"open"`
+	Done     []todoItem    `json:"done"`
+	OnTop    bool          `json:"on_top"`
+	Texts    todoTexts     `json:"texts"`
+}
+
+// sessionItem is a session of Claude in the window: its state, since when,
+// and what it waits for.
+type sessionItem struct {
+	Source  string `json:"source"`
+	Branch  string `json:"branch,omitempty"`
+	State   string `json:"state"`
+	Since   string `json:"since"` // RFC 3339, for how long, counted in the page
+	Time    string `json:"time"`  // the clock time of Since
+	Todo    string `json:"todo,omitempty"`
+	Message string `json:"message,omitempty"`
+	Go      bool   `json:"go"`
 }
 
 type todoTexts struct {
-	Title string `json:"title"`
-	Empty string `json:"empty"`
-	Done  string `json:"done"`
-	Check string `json:"check"`
-	Go    string `json:"go"`
+	Title    string            `json:"title"`
+	Empty    string            `json:"empty"`
+	Done     string            `json:"done"`
+	Check    string            `json:"check"`
+	Go       string            `json:"go"`
+	Sessions string            `json:"sessions"`
+	States   map[string]string `json:"states"`
+	JustNow  string            `json:"just_now"`
+	Minute   string            `json:"minute"`
+	Hour     string            `json:"hour"`
+	OnTop    string            `json:"on_top"`
 }
 
-// viewOf is the view of todos at now: the open ones the newest first, and
-// the ones done within keepDone, the latest done first.
-func viewOf(todos []*notify.Notification, now time.Time, tx texts) todoView {
-	v := todoView{Open: []todoItem{}, Done: []todoItem{}, Texts: todoTexts{
+// viewOf is the view at now of the sessions, in their order, and of todos:
+// the open ones the newest first, and the ones done within keepDone, the
+// latest done first.
+func viewOf(todos []*notify.Notification, sessions []service.Session, now time.Time, tx texts) todoView {
+	v := todoView{Sessions: []sessionItem{}, Open: []todoItem{}, Done: []todoItem{}, Texts: todoTexts{
 		Title: tx.todoTitle, Empty: tx.todoEmpty, Done: tx.todoDone, Check: tx.todoCheck, Go: tx.todoGo,
+		Sessions: tx.sessions,
+		States: map[string]string{
+			service.Waiting: tx.waiting, service.Working: tx.working, service.Finished: tx.finished, service.Failed: tx.failed,
+		},
+		JustNow: tx.justNow, Minute: tx.minute, Hour: tx.hour, OnTop: tx.keepOnTop,
 	}}
+	for _, k := range sessions {
+		v.Sessions = append(v.Sessions, sessionItem{
+			Source: k.Source, Branch: k.Branch, State: k.State,
+			Since: k.Since.Format(time.RFC3339), Time: shortTime(k.Since.Format(time.RFC3339), now),
+			Todo: k.Todo, Message: k.Message, Go: k.App != "" || k.Terminal != "",
+		})
+	}
 	var done []*notify.Notification
 	for _, n := range slices.Backward(kept(todos, now)) {
 		if n.Status != service.Open {
@@ -199,7 +238,6 @@ func viewOf(todos []*notify.Notification, now time.Time, tx texts) todoView {
 		}
 		v.Open = append(v.Open, itemOf(n, n.At, now))
 	}
-	// RFC 3339 times of one zone sort as strings.
 	slices.SortStableFunc(done, func(a, b *notify.Notification) int {
 		return strings.Compare(deref(b.AcknowledgedAt), deref(a.AcknowledgedAt))
 	})
@@ -209,7 +247,6 @@ func viewOf(todos []*notify.Notification, now time.Time, tx texts) todoView {
 	return v
 }
 
-// itemOf is the item of n, with the time at.
 func itemOf(n *notify.Notification, at string, now time.Time) todoItem {
 	it := todoItem{ID: n.ID, Title: n.Title, Message: n.Message, Level: n.Level, App: n.App != nil, Time: shortTime(at, now)}
 	if n.Source != nil {
@@ -244,18 +281,30 @@ func shortTime(at string, now time.Time) string {
 	return t.Format("1/2 15:04")
 }
 
-// render shows todos in the window.
-func (t *todoWindow) render(todos []*notify.Notification) {
-	b, err := json.Marshal(viewOf(todos, time.Now(), t.tx))
+// render shows the sessions and the TODOs of the service in the window.
+func (t *todoWindow) render() {
+	v := viewOf(t.svc.Todos(), t.svc.Sessions(), time.Now(), t.tx)
+	t.mu.Lock()
+	v.OnTop = t.onTop
+	t.mu.Unlock()
+	b, err := json.Marshal(v)
 	if err != nil {
 		return
 	}
 	t.win.ExecJS("window.climenole.render(" + string(b) + ")")
 }
 
-// show brings the window to the front, with todos.
-func (t *todoWindow) show(todos []*notify.Notification) {
-	t.render(todos)
+// show brings the window to the front.
+func (t *todoWindow) show() {
+	t.render()
 	t.win.Show()
 	t.win.Focus()
+}
+
+// setOnTop keeps the window on top of the others, or not.
+func (t *todoWindow) setOnTop(on bool) {
+	t.mu.Lock()
+	t.onTop = on
+	t.mu.Unlock()
+	t.win.SetAlwaysOnTop(on)
 }

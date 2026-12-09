@@ -20,7 +20,7 @@ const (
 	sourceDesc   = "What the notification is about, shown with the title: the name of the directory of the project (the last element of the working directory), so that the user knows which session it came from. When the user answers in that session, the hooks of Claude Code acknowledge the open notifications of the same source"
 )
 
-const todoDesc = "What you want the user to do, as a short imperative sentence the user can check off, in the language of the conversation, such as \"Approve the migration plan\" or \"Choose the name of the package\". Give it with level attention and error: it heads the item in the user's list of things to do, and message below it tells what happened. Leave it out when nothing is asked of the user"
+const todoDesc = "What you want the user to do, as a short imperative sentence the user can check off, in the language of the conversation, such as \"Approve the migration plan\" or \"Choose the name of the package\". Give it with level attention and error: it heads the item in the TODO list of the user, and message below it tells what happened. Leave it out when nothing is asked of the user"
 
 // todoDSL is the form of todo.
 var todoDSL = func() {
@@ -136,7 +136,7 @@ var NotificationList = Type("NotificationList", func() {
 const mcpInstructions = `climenole is the flapper of the user: it taps the user on the shoulder on this Mac, with a notification, a banner, a flash of the screen, a sound or a voice, so that the user can do other things while you work.
 Call notify when the user would want to come back to this session: a long task (a build, tests, a migration, a long investigation) is finished or failed, or you wait for the user (a question, a choice, a permission, a review). Use level attention when you wait for the user, error when a task failed, success when it is done, and info for the rest.
 Do not notify for each step, nor when the user is clearly watching the conversation and answers at once: one notification at the end of a task, or when you start to wait, is enough. Keep the message short (one sentence that tells what happened), and give source (the name of the directory of the project) so that the user knows which session it came from.
-With level attention and error, the notification goes into the user's list of things to do until it is acknowledged: give todo, what you want the user to do, as a short imperative sentence the user can check off (such as "Approve the migration plan" or "Look at the 2 failing tests in auth"), in the language of the conversation. The message tells what happened; the todo tells what to do about it.
+With level attention and error, the notification goes into the TODO list of the user until it is acknowledged: give todo, what you want the user to do, as a short imperative sentence the user can check off (such as "Approve the migration plan" or "Look at the 2 failing tests in auth"), in the language of the conversation. The message tells what happened; the todo tells what to do about it.
 Use repeat only when you cannot go on without the decision of the user and it is urgent; never for a finished task.
 When you no longer wait for what a notification asked (the user answered in another way, or the task went on without it), acknowledge it with acknowledge_notification and its id, so that it is not told again. When the user answers in the session, the hooks of Claude Code acknowledge it.`
 

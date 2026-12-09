@@ -142,11 +142,18 @@ type Service struct {
 	// sessions are the app and the branch of the session of each source,
 	// as the hooks told last, for the notifications of the source that do
 	// not tell.
-	sessions map[string]session
+	sessions        map[string]session
+	sessionWatchers []func()
 }
 
-// session is what the hooks tell of the session of a source.
-type session struct{ app, branch, terminal string }
+// session is what the hooks tell of the session of a source, and its
+// state (sessions.go).
+type session struct {
+	app, branch, terminal string
+	state                 string
+	since, updated        time.Time
+	todo, message         string
+}
 
 // maxSessions is how many sources sessions keeps; it is emptied past that.
 const maxSessions = 100
@@ -352,6 +359,7 @@ func (s *Service) Watch(f func(*notify.Notification)) {
 // Send tells the user the notification of p.
 func (s *Service) Send(ctx context.Context, p *notify.SendPayload) (*notify.Notification, error) {
 	n := s.noticeOf(p)
+	s.track(n)
 	var every, span time.Duration
 	if r := p.Repeat; r != nil {
 		every, span = time.Duration(r.EveryMinutes)*time.Minute, time.Duration(r.ForMinutes)*time.Minute
@@ -588,6 +596,11 @@ func (s *Service) Ack(_ context.Context, p *notify.AckPayload) (*notify.AckResul
 		}
 	}
 	s.mu.Unlock()
+	// The open ones of a source are acknowledged by the hooks when the user
+	// answers in the session.
+	if p.Source != nil && *p.Source != "" {
+		s.answered(*p.Source, s.now())
+	}
 	res := &notify.AckResult{Acknowledged: []int64{}}
 	for _, n := range done {
 		res.Acknowledged = append(res.Acknowledged, n.ID)
@@ -780,10 +793,7 @@ func (s *Service) sessionOf(source string, app, branch, terminal *string) (strin
 		kept.terminal = *terminal
 	}
 	if source != "" && kept != s.sessions[source] {
-		if _, ok := s.sessions[source]; !ok && len(s.sessions) >= maxSessions {
-			clear(s.sessions)
-		}
-		s.sessions[source] = kept
+		s.keepLocked(source, kept)
 	}
 	if source == "" { // nothing kept: only what it tells
 		kept = session{}
