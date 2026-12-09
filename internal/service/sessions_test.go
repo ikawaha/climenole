@@ -1,0 +1,123 @@
+package service
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	notify "github.com/ikawaha/climenole/gen/notify"
+)
+
+func TestSessions(t *testing.T) {
+	s := New(&recorder{})
+	at := time.Date(2026, 12, 9, 10, 0, 0, 0, time.UTC)
+	s.now = func() time.Time { return at }
+	calls := 0
+	s.WatchSessions(func() { calls++ })
+	send := func(source, level, message, todo string) {
+		t.Helper()
+		p := &notify.SendPayload{Message: message, Level: level, Source: ptr(source)}
+		if todo != "" {
+			p.Todo = ptr(todo)
+		}
+		if _, err := s.Send(context.Background(), p); err != nil {
+			t.Fatal(err)
+		}
+	}
+	answer := func(source string) {
+		t.Helper()
+		if _, err := s.Ack(context.Background(), &notify.AckPayload{Source: ptr(source)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	state := func(source string) Session {
+		t.Helper()
+		k, _ := s.SessionOf(source)
+		return k
+	}
+
+	// Claude asks, then the turn ends: it still waits, with the todo it
+	// gave, and the message of the hook that came after.
+	send("a", Attention, "Pick a name", "Choose the name of the package")
+	at = at.Add(time.Second)
+	send("a", Attention, "Claude is waiting for your input", "")
+	at = at.Add(time.Second)
+	send("a", Success, "Claude finished", "")
+	if k := state("a"); k.State != Waiting || k.Todo != "Choose the name of the package" ||
+		k.Message != "Claude is waiting for your input" || !k.Since.Equal(at.Add(-2*time.Second)) {
+		t.Errorf("a = %+v, want waiting since the first, with the todo of Claude", k)
+	}
+
+	// The user answers: it works; the end of the turn finishes it.
+	at = at.Add(time.Minute)
+	answer("a")
+	if k := state("a"); k.State != Working || k.Todo != "" || !k.Since.Equal(at) {
+		t.Errorf("a = %+v, want working", k)
+	}
+	at = at.Add(time.Minute)
+	send("a", Success, "Claude finished", "")
+	if k := state("a"); k.State != Finished {
+		t.Errorf("a = %+v, want finished", k)
+	}
+
+	// A failure stays through the end of the turn.
+	send("b", Error, "2 tests failed", "Look at the tests")
+	send("b", Success, "Claude finished", "")
+	if k := state("b"); k.State != Failed || k.Message != "2 tests failed" {
+		t.Errorf("b = %+v, want failed", k)
+	}
+
+	// info tells nothing of the state.
+	send("c", Info, "A subagent finished", "")
+	if k := state("c"); k.State != "" {
+		t.Errorf("c = %+v, want no state", k)
+	}
+
+	at = at.Add(time.Minute)
+	send("d", Attention, "Allow Bash", "")
+	at = at.Add(time.Minute)
+	answer("e")
+	var got []string
+	for _, k := range s.Sessions() {
+		got = append(got, k.Source+":"+k.State)
+	}
+	// The waiting first, then the failed, the working and the finished.
+	want := []string{"d:waiting", "b:failed", "e:working", "a:finished"}
+	if len(got) != len(want) {
+		t.Fatalf("Sessions = %v, want %v", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("Sessions = %v, want %v", got, want)
+		}
+	}
+	if calls == 0 {
+		t.Error("no watcher was called")
+	}
+
+	// Answering again while it works tells no watcher.
+	n := calls
+	answer("e")
+	if calls != n {
+		t.Errorf("watchers called %d times for no change", calls-n)
+	}
+
+	// A session told of no more goes from the list.
+	at = at.Add(sessionTTL + time.Minute)
+	if l := s.Sessions(); len(l) != 0 {
+		t.Errorf("Sessions = %v after the TTL, want none", l)
+	}
+}
+
+func TestSessionsWaitingOrder(t *testing.T) {
+	s := New(&recorder{})
+	at := time.Date(2026, 12, 9, 10, 0, 0, 0, time.UTC)
+	s.now = func() time.Time { return at }
+	s.Send(context.Background(), &notify.SendPayload{Message: "x", Level: Attention, Source: ptr("first")})
+	at = at.Add(time.Minute)
+	s.Send(context.Background(), &notify.SendPayload{Message: "y", Level: Attention, Source: ptr("second")})
+	l := s.Sessions()
+	if len(l) != 2 || l[0].Source != "first" || l[1].Source != "second" {
+		t.Errorf("Sessions = %+v, want the one that waits the longest first", l)
+	}
+}

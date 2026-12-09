@@ -17,6 +17,9 @@ type settings struct {
 	Muted bool `json:"muted"`
 	// QuietUntil is until when the notifications are quiet; zero for not.
 	QuietUntil time.Time `json:"quiet_until,omitzero"`
+	// TodoOnTop is whether the window of the TODOs keeps on top of the
+	// others.
+	TodoOnTop bool `json:"todo_on_top,omitempty"`
 
 	path string
 	mu   sync.Mutex // the fields, and the file
@@ -34,6 +37,14 @@ func (s *settings) setMuted(on bool) {
 func (s *settings) setQuiet(until time.Time) {
 	s.mu.Lock()
 	s.QuietUntil = until
+	s.mu.Unlock()
+	s.save()
+}
+
+// setTodoOnTop keeps whether the window of the TODOs keeps on top.
+func (s *settings) setTodoOnTop(on bool) {
+	s.mu.Lock()
+	s.TodoOnTop = on
 	s.mu.Unlock()
 	s.save()
 }

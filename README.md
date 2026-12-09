@@ -110,6 +110,8 @@ A config with a mistake (a field it does not know, a channel or a sound that doe
 
 The notifications of `error` and `attention`, for which you have something to do, are your TODOs until you acknowledge them. **TODO (N)…** in the menu opens a window of them: check one off when it is done, or click it to go back to the app it came from. The menu bar shows how many are open next to the balloon. They are kept in `~/.local/state/climenole/todos.json` across restarts; done ones stay below for 3 days.
 
+Above the TODOs, the window shows each session of Claude by its state: the ones waiting for you (the one that has waited the longest first), the failed, the working and the finished ones. A waiting one tells what it waits for (the `todo` of Claude, or the message of the hook) and for how long. Click one to go back to its terminal. The states come from the hooks, so add the [hooks](#hooks). A session told of nothing for 12 hours goes. 📌 at the top right keeps the window on top of the other apps.
+
 The MCP instructions ask Claude to give `todo` with them: what it wants you to do, as a short sentence you can check off ("Approve the migration plan"). It heads the item, and the banner, with `message` (what happened) below it. Notifications from the hooks have none, and show the message.
 
 ### Forward to your phone while you are away
