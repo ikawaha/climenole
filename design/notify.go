@@ -260,6 +260,33 @@ var _ = Service("notify", func() {
 		})
 	})
 
+	// list_todos and go_back are for the user (launchers such as Raycast), not
+	// tools.
+	Method("list_todos", func() {
+		Description("List the TODOs of the user that are open: the notifications of error and attention not acknowledged, the oldest first.")
+		Result(func() {
+			RequiredAttribute("todos", ArrayOf(NotificationType), "The open TODOs, the oldest first")
+		})
+		HTTP(func() {
+			GET("/api/todos")
+		})
+	})
+
+	Method("go_back", func() {
+		Description("Go back to the session a notification came from, as a click on it does: bring its app to the front, and its terminal (the pane of Herdr, the tab of Terminal or iTerm2). It does not acknowledge the notification.")
+		Payload(func() {
+			RequiredAttribute("id", Int64, "ID of the notification")
+		})
+		Result(func() {
+			RequiredAttribute("went", Boolean, "Whether it went back; false when the app of the session is not known, or climenole runs without the app")
+		})
+		Error("not_found", ErrorResult, "No notification has the id")
+		HTTP(func() {
+			POST("/api/notifications/{id}/go-back")
+			Response("not_found", StatusNotFound)
+		})
+	})
+
 	Method("list", func() {
 		Description("List the notifications sent, the newest first.")
 		Payload(func() {

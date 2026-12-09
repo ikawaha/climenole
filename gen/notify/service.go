@@ -37,6 +37,13 @@ type Service interface {
 	SetQuiet(context.Context, *SetQuietPayload) (res *Quiet, err error)
 	// Tell whether the notifications are muted or quiet now.
 	GetQuiet(context.Context) (res *Quiet, err error)
+	// List the TODOs of the user that are open: the notifications of error and
+	// attention not acknowledged, the oldest first.
+	ListTodos(context.Context) (res *ListTodosResult, err error)
+	// Go back to the session a notification came from, as a click on it does:
+	// bring its app to the front, and its terminal (the pane of Herdr, the tab of
+	// Terminal or iTerm2). It does not acknowledge the notification.
+	GoBack(context.Context, *GoBackPayload) (res *GoBackResult, err error)
 	// List the notifications sent, the newest first.
 	List(context.Context, *ListPayload) (res *NotificationList, err error)
 }
@@ -55,7 +62,7 @@ const ServiceName = "notify"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [6]string{"send", "ack", "snooze", "set_quiet", "get_quiet", "list"}
+var MethodNames = [8]string{"send", "ack", "snooze", "set_quiet", "get_quiet", "list_todos", "go_back", "list"}
 
 // AckPayload is the payload type of the notify service ack method.
 type AckPayload struct {
@@ -71,10 +78,29 @@ type AckResult struct {
 	Acknowledged []int64
 }
 
+// GoBackPayload is the payload type of the notify service go_back method.
+type GoBackPayload struct {
+	// ID of the notification
+	ID int64
+}
+
+// GoBackResult is the result type of the notify service go_back method.
+type GoBackResult struct {
+	// Whether it went back; false when the app of the session is not known, or
+	// climenole runs without the app
+	Went bool
+}
+
 // ListPayload is the payload type of the notify service list method.
 type ListPayload struct {
 	// Maximum number of notifications
 	Limit int
+}
+
+// ListTodosResult is the result type of the notify service list_todos method.
+type ListTodosResult struct {
+	// The open TODOs, the oldest first
+	Todos []*Notification
 }
 
 // Notification is the result type of the notify service send method.

@@ -239,6 +239,21 @@ type GetQuietResponseBody struct {
 	QuietUntil *string `form:"quiet_until,omitempty" json:"quiet_until,omitempty" xml:"quiet_until,omitempty"`
 }
 
+// ListTodosResponseBody is the type of the "notify" service "list_todos"
+// endpoint HTTP response body.
+type ListTodosResponseBody struct {
+	// The open TODOs, the oldest first
+	Todos []*NotificationResponseBody `form:"todos" json:"todos" xml:"todos"`
+}
+
+// GoBackResponseBody is the type of the "notify" service "go_back" endpoint
+// HTTP response body.
+type GoBackResponseBody struct {
+	// Whether it went back; false when the app of the session is not known, or
+	// climenole runs without the app
+	Went bool `form:"went" json:"went" xml:"went"`
+}
+
 // ListResponseBody is the type of the "notify" service "list" endpoint HTTP
 // response body.
 type ListResponseBody struct {
@@ -302,6 +317,24 @@ type AckBadRequestResponseBody struct {
 // SnoozeNotFoundResponseBody is the type of the "notify" service "snooze"
 // endpoint HTTP response body for the "not_found" error.
 type SnoozeNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GoBackNotFoundResponseBody is the type of the "notify" service "go_back"
+// endpoint HTTP response body for the "not_found" error.
+type GoBackNotFoundResponseBody struct {
 	// Name is the name of this class of errors.
 	Name string `form:"name" json:"name" xml:"name"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -484,6 +517,34 @@ func NewGetQuietResponseBody(res *notify.Quiet) *GetQuietResponseBody {
 	return body
 }
 
+// NewListTodosResponseBody builds the HTTP response body from the result of
+// the "list_todos" endpoint of the "notify" service.
+func NewListTodosResponseBody(res *notify.ListTodosResult) *ListTodosResponseBody {
+	body := &ListTodosResponseBody{}
+	if res.Todos != nil {
+		body.Todos = make([]*NotificationResponseBody, len(res.Todos))
+		for i, val := range res.Todos {
+			if val == nil {
+				body.Todos[i] = nil
+				continue
+			}
+			body.Todos[i] = marshalNotifyNotificationToNotificationResponseBody(val)
+		}
+	} else {
+		body.Todos = []*NotificationResponseBody{}
+	}
+	return body
+}
+
+// NewGoBackResponseBody builds the HTTP response body from the result of the
+// "go_back" endpoint of the "notify" service.
+func NewGoBackResponseBody(res *notify.GoBackResult) *GoBackResponseBody {
+	body := &GoBackResponseBody{
+		Went: res.Went,
+	}
+	return body
+}
+
 // NewListResponseBody builds the HTTP response body from the result of the
 // "list" endpoint of the "notify" service.
 func NewListResponseBody(res *notify.NotificationList) *ListResponseBody {
@@ -559,6 +620,20 @@ func NewSnoozeNotFoundResponseBody(res *goa.ServiceError) *SnoozeNotFoundRespons
 	return body
 }
 
+// NewGoBackNotFoundResponseBody builds the HTTP response body from the result
+// of the "go_back" endpoint of the "notify" service.
+func NewGoBackNotFoundResponseBody(res *goa.ServiceError) *GoBackNotFoundResponseBody {
+	body := &GoBackNotFoundResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
 // NewSendPayload builds a notify service send endpoint payload.
 func NewSendPayload(body *SendRequestBody) *notify.SendPayload {
 	v := &notify.SendPayload{
@@ -615,6 +690,14 @@ func NewSetQuietPayload(body *SetQuietRequestBody) *notify.SetQuietPayload {
 	v := &notify.SetQuietPayload{
 		Minutes: *body.Minutes,
 	}
+
+	return v
+}
+
+// NewGoBackPayload builds a notify service go_back endpoint payload.
+func NewGoBackPayload(id int64) *notify.GoBackPayload {
+	v := &notify.GoBackPayload{}
+	v.ID = id
 
 	return v
 }

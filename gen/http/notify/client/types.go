@@ -239,6 +239,21 @@ type GetQuietResponseBody struct {
 	QuietUntil *string `form:"quiet_until,omitempty" json:"quiet_until,omitempty" xml:"quiet_until,omitempty"`
 }
 
+// ListTodosResponseBody is the type of the "notify" service "list_todos"
+// endpoint HTTP response body.
+type ListTodosResponseBody struct {
+	// The open TODOs, the oldest first
+	Todos []*NotificationResponseBody `form:"todos,omitempty" json:"todos,omitempty" xml:"todos,omitempty"`
+}
+
+// GoBackResponseBody is the type of the "notify" service "go_back" endpoint
+// HTTP response body.
+type GoBackResponseBody struct {
+	// Whether it went back; false when the app of the session is not known, or
+	// climenole runs without the app
+	Went *bool `form:"went,omitempty" json:"went,omitempty" xml:"went,omitempty"`
+}
+
 // ListResponseBody is the type of the "notify" service "list" endpoint HTTP
 // response body.
 type ListResponseBody struct {
@@ -302,6 +317,24 @@ type AckBadRequestResponseBody struct {
 // SnoozeNotFoundResponseBody is the type of the "notify" service "snooze"
 // endpoint HTTP response body for the "not_found" error.
 type SnoozeNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// GoBackNotFoundResponseBody is the type of the "notify" service "go_back"
+// endpoint HTTP response body for the "not_found" error.
+type GoBackNotFoundResponseBody struct {
 	// Name is the name of this class of errors.
 	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -593,6 +626,46 @@ func NewGetQuietQuietOK(body *GetQuietResponseBody) *notify.Quiet {
 	return v
 }
 
+// NewListTodosResultOK builds a "notify" service "list_todos" endpoint result
+// from a HTTP "OK" response.
+func NewListTodosResultOK(body *ListTodosResponseBody) *notify.ListTodosResult {
+	v := &notify.ListTodosResult{}
+	v.Todos = make([]*notify.Notification, len(body.Todos))
+	for i, val := range body.Todos {
+		if val == nil {
+			v.Todos[i] = nil
+			continue
+		}
+		v.Todos[i] = unmarshalNotificationResponseBodyToNotifyNotification(val)
+	}
+
+	return v
+}
+
+// NewGoBackResultOK builds a "notify" service "go_back" endpoint result from a
+// HTTP "OK" response.
+func NewGoBackResultOK(body *GoBackResponseBody) *notify.GoBackResult {
+	v := &notify.GoBackResult{
+		Went: *body.Went,
+	}
+
+	return v
+}
+
+// NewGoBackNotFound builds a notify service go_back endpoint not_found error.
+func NewGoBackNotFound(body *GoBackNotFoundResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
 // NewListNotificationListOK builds a "notify" service "list" endpoint result
 // from a HTTP "OK" response.
 func NewListNotificationListOK(body *ListResponseBody) *notify.NotificationList {
@@ -809,6 +882,30 @@ func ValidateGetQuietResponseBody(body *GetQuietResponseBody) (err error) {
 	return
 }
 
+// ValidateListTodosResponseBody runs the validations defined on
+// ListTodosResponseBody
+func ValidateListTodosResponseBody(body *ListTodosResponseBody) (err error) {
+	if body.Todos == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("todos", "body"))
+	}
+	for _, e := range body.Todos {
+		if e != nil {
+			if err2 := validateNotificationResponseBody(e, "body.todos[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// ValidateGoBackResponseBody runs the validations defined on GoBackResponseBody
+func ValidateGoBackResponseBody(body *GoBackResponseBody) (err error) {
+	if body.Went == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("went", "body"))
+	}
+	return
+}
+
 // ValidateListResponseBody runs the validations defined on ListResponseBody
 func ValidateListResponseBody(body *ListResponseBody) (err error) {
 	if body.Notifications == nil {
@@ -899,6 +996,30 @@ func ValidateAckBadRequestResponseBody(body *AckBadRequestResponseBody) (err err
 // ValidateSnoozeNotFoundResponseBody runs the validations defined on
 // SnoozeNotFoundResponseBody
 func ValidateSnoozeNotFoundResponseBody(body *SnoozeNotFoundResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateGoBackNotFoundResponseBody runs the validations defined on
+// GoBackNotFoundResponseBody
+func ValidateGoBackNotFoundResponseBody(body *GoBackNotFoundResponseBody) (err error) {
 	if body.Name == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
 	}

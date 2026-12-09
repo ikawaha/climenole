@@ -588,3 +588,59 @@ func TestOrigin(t *testing.T) {
 		t.Errorf("no such: %q %q", app, term)
 	}
 }
+
+func TestListTodosAndGoBack(t *testing.T) {
+	ctx := context.Background()
+	s := New(&recorder{})
+	send := func(p *notify.SendPayload) int64 {
+		t.Helper()
+		n, err := s.Send(ctx, p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return n.ID
+	}
+	a := send(&notify.SendPayload{Message: "Pick a name", Level: Attention, Source: ptr("proj"),
+		App: ptr("com.apple.Terminal"), Terminal: ptr("tty:/dev/ttys001")})
+	send(&notify.SendPayload{Message: "Done", Level: Success, Source: ptr("proj")})
+	b := send(&notify.SendPayload{Message: "2 tests failed", Level: Error, Source: ptr("proj")})
+	c := send(&notify.SendPayload{Message: "Allow Bash", Level: Attention})
+	s.Ack(ctx, &notify.AckPayload{ID: &c})
+
+	res, err := s.ListTodos(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ids []int64
+	for _, n := range res.Todos {
+		ids = append(ids, n.ID)
+	}
+	if len(ids) != 2 || ids[0] != a || ids[1] != b {
+		t.Errorf("ListTodos = %v, want the open ones, the oldest first: %d, %d", ids, a, b)
+	}
+
+	// Without the app, it does not go back.
+	if r, err := s.GoBack(ctx, &notify.GoBackPayload{ID: a}); err != nil || r.Went {
+		t.Errorf("GoBack without the app = %+v, %v; want not went", r, err)
+	}
+	went := make(chan [2]string, 1)
+	s.SetGoBack(func(app, terminal string) { went <- [2]string{app, terminal} })
+	// b did not tell its app: the one of its session.
+	if r, err := s.GoBack(ctx, &notify.GoBackPayload{ID: b}); err != nil || !r.Went {
+		t.Fatalf("GoBack = %+v, %v; want went", r, err)
+	}
+	if got := <-went; got != [2]string{"com.apple.Terminal", "tty:/dev/ttys001"} {
+		t.Errorf("went to %v", got)
+	}
+	// c has no session nor app.
+	if r, _ := s.GoBack(ctx, &notify.GoBackPayload{ID: c}); r.Went {
+		t.Error("GoBack went for a notification of no app")
+	}
+	if _, err := s.GoBack(ctx, &notify.GoBackPayload{ID: 999}); err == nil {
+		t.Error("GoBack of no notification: no error")
+	}
+	// It does not acknowledge.
+	if res, _ := s.ListTodos(ctx); len(res.Todos) != 2 {
+		t.Errorf("%d open after GoBack, want 2", len(res.Todos))
+	}
+}

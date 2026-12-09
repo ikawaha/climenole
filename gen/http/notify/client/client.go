@@ -34,6 +34,13 @@ type Client struct {
 	// endpoint.
 	GetQuietDoer goahttp.Doer
 
+	// ListTodos Doer is the HTTP client used to make requests to the list_todos
+	// endpoint.
+	ListTodosDoer goahttp.Doer
+
+	// GoBack Doer is the HTTP client used to make requests to the go_back endpoint.
+	GoBackDoer goahttp.Doer
+
 	// List Doer is the HTTP client used to make requests to the list endpoint.
 	ListDoer goahttp.Doer
 
@@ -62,6 +69,8 @@ func NewClient(
 		SnoozeDoer:          doer,
 		SetQuietDoer:        doer,
 		GetQuietDoer:        doer,
+		ListTodosDoer:       doer,
+		GoBackDoer:          doer,
 		ListDoer:            doer,
 		RestoreResponseBody: restoreBody,
 		scheme:              scheme,
@@ -181,6 +190,44 @@ func (c *Client) GetQuiet() goa.Endpoint {
 		resp, err := c.GetQuietDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("notify", "get_quiet", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// ListTodos returns an endpoint that makes HTTP requests to the notify service
+// list_todos server.
+func (c *Client) ListTodos() goa.Endpoint {
+	var (
+		decodeResponse = DecodeListTodosResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildListTodosRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.ListTodosDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("notify", "list_todos", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// GoBack returns an endpoint that makes HTTP requests to the notify service
+// go_back server.
+func (c *Client) GoBack() goa.Endpoint {
+	var (
+		decodeResponse = DecodeGoBackResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildGoBackRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.GoBackDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("notify", "go_back", err)
 		}
 		return decodeResponse(resp)
 	}

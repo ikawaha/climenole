@@ -115,6 +115,14 @@ TODO の窓の上には、Claude のセッションごとの状態が出ます�
 
 MCP の instructions で、Claude にはこれらの通知に `todo`（ユーザーにしてほしいことを、チェックを付けられる短い文で。例:「マイグレーションの計画を見て承認する」）を付けるよう頼んでいます。`todo` は TODO の項目とバナーの見出しになり、その下に `message`（何が起きたか）が出ます。フックから来る通知には `todo` がないので、message を出します。
 
+**Raycast から**: [`raycast/`](raycast) の拡張で、残っている TODO を source ごとに一覧できます。Enter で、通知をクリックしたときと同じようにセッションに戻り、⌘D で済みにし、⌘S でスヌーズします。Raycast Store にはないので、チェックアウトから読み込みます（Node.js 22 以上）:
+
+```sh
+cd raycast && npm install && npm run dev   # Raycast に読み込む。Ctrl-C で止めても、コマンドは残る
+```
+
+REST API の `GET /api/todos` と `POST /api/notifications/{id}/go-back` を使います。セッションに戻るには、climenole のアプリ（`climenole serve` ではなく）と、フックが知らせるセッションの居場所が要ります。
+
 ### 離席中はスマホへ転送する
 
 climenole は自分では Mac の外に何も送りません。コマンドを書いておくと、Mac が 5 分使われていないときに、`error` と `attention` の通知でそのコマンドを実行します。転送先は [ntfy](https://ntfy.sh)、Pushover、Slack の Webhook など、コマンドで送れるものなら何でも使えます。

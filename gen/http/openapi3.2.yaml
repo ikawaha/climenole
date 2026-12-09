@@ -149,6 +149,46 @@ paths:
                                 name: bad_request
                                 temporary: false
                                 timeout: false
+    /api/notifications/{id}/go-back:
+        post:
+            tags:
+                - notify
+            summary: go_back notify
+            description: 'Go back to the session a notification came from, as a click on it does: bring its app to the front, and its terminal (the pane of Herdr, the tab of Terminal or iTerm2). It does not acknowledge the notification.'
+            operationId: notify#go_back
+            parameters:
+                - name: id
+                  in: path
+                  description: ID of the notification
+                  required: true
+                  schema:
+                    type: integer
+                    description: ID of the notification
+                    example: 844826167081919568
+                    format: int64
+                  example: 844826167081919568
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/GoBackResponseBody'
+                            example:
+                                went: false
+                "404":
+                    description: 'not_found: No notification has the id'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: not_found
+                                temporary: false
+                                timeout: false
     /api/notifications/{id}/snooze:
         post:
             tags:
@@ -314,6 +354,64 @@ paths:
                             example:
                                 muted: false
                                 quiet_until: "2001-02-12T18:03:44Z"
+    /api/todos:
+        get:
+            tags:
+                - notify
+            summary: list_todos notify
+            description: 'List the TODOs of the user that are open: the notifications of error and attention not acknowledged, the oldest first.'
+            operationId: notify#list_todos
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ListTodosResponseBody'
+                            example:
+                                todos:
+                                    - acknowledged_at: "1977-03-07T16:36:56Z"
+                                      app: com.apple.Terminal
+                                      at: "2026-12-08T15:00:00+09:00"
+                                      branch: feat/todo
+                                      channels:
+                                        - sound
+                                        - banner
+                                        - speech
+                                      id: 5445618049471150047
+                                      level: success
+                                      message: All 128 tests passed.
+                                      muted: true
+                                      quiet_until: "2003-07-01T06:11:00Z"
+                                      reminded: 1268773427421564157
+                                      repeat_until: "1999-05-11T17:15:54Z"
+                                      snoozed_until: "1981-05-22T18:37:22Z"
+                                      source: climenole
+                                      status: open
+                                      terminal: herdr:t1k
+                                      title: Build finished
+                                      todo: Approve the migration plan
+                                    - acknowledged_at: "1977-03-07T16:36:56Z"
+                                      app: com.apple.Terminal
+                                      at: "2026-12-08T15:00:00+09:00"
+                                      branch: feat/todo
+                                      channels:
+                                        - sound
+                                        - banner
+                                        - speech
+                                      id: 5445618049471150047
+                                      level: success
+                                      message: All 128 tests passed.
+                                      muted: true
+                                      quiet_until: "2003-07-01T06:11:00Z"
+                                      reminded: 1268773427421564157
+                                      repeat_until: "1999-05-11T17:15:54Z"
+                                      snoozed_until: "1981-05-22T18:37:22Z"
+                                      source: climenole
+                                      status: open
+                                      terminal: herdr:t1k
+                                      title: Build finished
+                                      todo: Approve the migration plan
 components:
     schemas:
         AckRequestBody:
@@ -397,6 +495,114 @@ components:
                 - temporary
                 - timeout
                 - fault
+        GoBackResponseBody:
+            type: object
+            properties:
+                went:
+                    type: boolean
+                    description: Whether it went back; false when the app of the session is not known, or climenole runs without the app
+                    example: false
+            example:
+                went: false
+            required:
+                - went
+        ListTodosResponseBody:
+            type: object
+            properties:
+                todos:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/Notification'
+                    description: The open TODOs, the oldest first
+                    example:
+                        - acknowledged_at: "1977-03-07T16:36:56Z"
+                          app: com.apple.Terminal
+                          at: "2026-12-08T15:00:00+09:00"
+                          branch: feat/todo
+                          channels:
+                            - sound
+                            - banner
+                            - speech
+                          id: 5445618049471150047
+                          level: success
+                          message: All 128 tests passed.
+                          muted: true
+                          quiet_until: "2003-07-01T06:11:00Z"
+                          reminded: 1268773427421564157
+                          repeat_until: "1999-05-11T17:15:54Z"
+                          snoozed_until: "1981-05-22T18:37:22Z"
+                          source: climenole
+                          status: open
+                          terminal: herdr:t1k
+                          title: Build finished
+                          todo: Approve the migration plan
+                        - acknowledged_at: "1977-03-07T16:36:56Z"
+                          app: com.apple.Terminal
+                          at: "2026-12-08T15:00:00+09:00"
+                          branch: feat/todo
+                          channels:
+                            - sound
+                            - banner
+                            - speech
+                          id: 5445618049471150047
+                          level: success
+                          message: All 128 tests passed.
+                          muted: true
+                          quiet_until: "2003-07-01T06:11:00Z"
+                          reminded: 1268773427421564157
+                          repeat_until: "1999-05-11T17:15:54Z"
+                          snoozed_until: "1981-05-22T18:37:22Z"
+                          source: climenole
+                          status: open
+                          terminal: herdr:t1k
+                          title: Build finished
+                          todo: Approve the migration plan
+            example:
+                todos:
+                    - acknowledged_at: "1977-03-07T16:36:56Z"
+                      app: com.apple.Terminal
+                      at: "2026-12-08T15:00:00+09:00"
+                      branch: feat/todo
+                      channels:
+                        - sound
+                        - banner
+                        - speech
+                      id: 5445618049471150047
+                      level: success
+                      message: All 128 tests passed.
+                      muted: true
+                      quiet_until: "2003-07-01T06:11:00Z"
+                      reminded: 1268773427421564157
+                      repeat_until: "1999-05-11T17:15:54Z"
+                      snoozed_until: "1981-05-22T18:37:22Z"
+                      source: climenole
+                      status: open
+                      terminal: herdr:t1k
+                      title: Build finished
+                      todo: Approve the migration plan
+                    - acknowledged_at: "1977-03-07T16:36:56Z"
+                      app: com.apple.Terminal
+                      at: "2026-12-08T15:00:00+09:00"
+                      branch: feat/todo
+                      channels:
+                        - sound
+                        - banner
+                        - speech
+                      id: 5445618049471150047
+                      level: success
+                      message: All 128 tests passed.
+                      muted: true
+                      quiet_until: "2003-07-01T06:11:00Z"
+                      reminded: 1268773427421564157
+                      repeat_until: "1999-05-11T17:15:54Z"
+                      snoozed_until: "1981-05-22T18:37:22Z"
+                      source: climenole
+                      status: open
+                      terminal: herdr:t1k
+                      title: Build finished
+                      todo: Approve the migration plan
+            required:
+                - todos
         Notification:
             type: object
             properties:

@@ -15,23 +15,27 @@ import (
 
 // Client is the "notify" service client.
 type Client struct {
-	SendEndpoint     goa.Endpoint
-	AckEndpoint      goa.Endpoint
-	SnoozeEndpoint   goa.Endpoint
-	SetQuietEndpoint goa.Endpoint
-	GetQuietEndpoint goa.Endpoint
-	ListEndpoint     goa.Endpoint
+	SendEndpoint      goa.Endpoint
+	AckEndpoint       goa.Endpoint
+	SnoozeEndpoint    goa.Endpoint
+	SetQuietEndpoint  goa.Endpoint
+	GetQuietEndpoint  goa.Endpoint
+	ListTodosEndpoint goa.Endpoint
+	GoBackEndpoint    goa.Endpoint
+	ListEndpoint      goa.Endpoint
 }
 
 // NewClient initializes a "notify" service client given the endpoints.
-func NewClient(send, ack, snooze, setQuiet, getQuiet, list goa.Endpoint) *Client {
+func NewClient(send, ack, snooze, setQuiet, getQuiet, listTodos, goBack, list goa.Endpoint) *Client {
 	return &Client{
-		SendEndpoint:     send,
-		AckEndpoint:      ack,
-		SnoozeEndpoint:   snooze,
-		SetQuietEndpoint: setQuiet,
-		GetQuietEndpoint: getQuiet,
-		ListEndpoint:     list,
+		SendEndpoint:      send,
+		AckEndpoint:       ack,
+		SnoozeEndpoint:    snooze,
+		SetQuietEndpoint:  setQuiet,
+		GetQuietEndpoint:  getQuiet,
+		ListTodosEndpoint: listTodos,
+		GoBackEndpoint:    goBack,
+		ListEndpoint:      list,
 	}
 }
 
@@ -93,6 +97,29 @@ func (c *Client) GetQuiet(ctx context.Context) (res *Quiet, err error) {
 		return
 	}
 	return ires.(*Quiet), nil
+}
+
+// ListTodos calls the "list_todos" endpoint of the "notify" service.
+func (c *Client) ListTodos(ctx context.Context) (res *ListTodosResult, err error) {
+	var ires any
+	ires, err = c.ListTodosEndpoint(ctx, nil)
+	if err != nil {
+		return
+	}
+	return ires.(*ListTodosResult), nil
+}
+
+// GoBack calls the "go_back" endpoint of the "notify" service.
+// GoBack may return the following errors:
+//   - "not_found" (type *goa.ServiceError): No notification has the id
+//   - error: internal error
+func (c *Client) GoBack(ctx context.Context, p *GoBackPayload) (res *GoBackResult, err error) {
+	var ires any
+	ires, err = c.GoBackEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*GoBackResult), nil
 }
 
 // List calls the "list" endpoint of the "notify" service.

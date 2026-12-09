@@ -213,6 +213,26 @@ func BuildSetQuietPayload(notifySetQuietBody *string) (*notify.SetQuietPayload, 
 	return v, nil
 }
 
+// BuildGoBackPayload builds the payload for the notify go_back endpoint from
+// CLI flags.
+func BuildGoBackPayload(notifyGoBackID *string) (*notify.GoBackPayload, error) {
+	var err error
+	var id int64
+	{
+		if notifyGoBackID == nil {
+			return nil, fmt.Errorf("missing required flag --id")
+		}
+		id, err = strconv.ParseInt(*notifyGoBackID, 10, 64)
+		if err != nil {
+			return nil, fmt.Errorf("invalid value for id, must be INT64")
+		}
+	}
+	v := &notify.GoBackPayload{}
+	v.ID = id
+
+	return v, nil
+}
+
 // BuildListPayload builds the payload for the notify list endpoint from CLI
 // flags.
 func BuildListPayload(notifyListLimit string) (*notify.ListPayload, error) {

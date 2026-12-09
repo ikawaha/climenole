@@ -147,6 +147,9 @@ type Service struct {
 	// quietTurn is how short a turn is not told to have finished; 0 for
 	// every turn told.
 	quietTurn time.Duration
+	// goBack goes back to the app and the terminal of a session; nil
+	// without the app (SetGoBack).
+	goBack func(app, terminal string)
 }
 
 // session is what the hooks tell of the session of a source, and its
@@ -516,6 +519,51 @@ func (s *Service) Todos() []*notify.Notification {
 		}
 	}
 	return out
+}
+
+// ListTodos lists the open TODOs, the oldest first.
+func (s *Service) ListTodos(context.Context) (*notify.ListTodosResult, error) {
+	res := &notify.ListTodosResult{Todos: []*notify.Notification{}}
+	for _, n := range s.Todos() {
+		if n.Status == Open {
+			res.Todos = append(res.Todos, n)
+		}
+	}
+	return res, nil
+}
+
+// SetGoBack sets how to go back to the app and the terminal of a session:
+// the app does it as for a click on a notification.
+func (s *Service) SetGoBack(f func(app, terminal string)) {
+	s.mu.Lock()
+	s.goBack = f
+	s.mu.Unlock()
+}
+
+// GoBack goes back to the session the notification of p came from, without
+// waiting, and without acknowledging it.
+func (s *Service) GoBack(_ context.Context, p *notify.GoBackPayload) (*notify.GoBackResult, error) {
+	s.mu.Lock()
+	e := s.find(p.ID)
+	f := s.goBack
+	var app, terminal string
+	if e != nil {
+		app, terminal = e.notice.App, e.notice.Terminal
+		// What the hooks told last of its session, when it did not tell.
+		if k, ok := s.sessions[e.notice.Source]; ok && e.notice.Source != "" {
+			app = cmp.Or(app, k.app)
+			terminal = cmp.Or(terminal, k.terminal)
+		}
+	}
+	s.mu.Unlock()
+	if e == nil {
+		return nil, notify.MakeNotFound(fmt.Errorf("no notification has the id %d", p.ID))
+	}
+	if f == nil || app == "" {
+		return &notify.GoBackResult{Went: false}, nil
+	}
+	go f(app, terminal)
+	return &notify.GoBackResult{Went: true}, nil
 }
 
 // Restore puts the TODOs of an earlier run back into the history, before
