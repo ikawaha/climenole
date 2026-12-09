@@ -321,7 +321,7 @@ var _ = Service("notify", func() {
 	})
 
 	Method("go_back_to_session", func() {
-		Description("Go back to a session of Claude, as a click on it in the TODO window does: bring its app to the front, and its terminal.")
+		Description("Go back to a session of Claude, as a click on one of its notifications does: bring its app to the front, and its terminal.")
 		Payload(func() {
 			RequiredAttribute("source", String, "The source of the session", func() {
 				MinLength(1)

@@ -251,7 +251,7 @@ func notifyUsage() {
 	fmt.Fprintln(os.Stderr, `    list-todos: List the TODOs of the user that are open: the notifications of error and attention not acknowledged, the oldest first.`)
 	fmt.Fprintln(os.Stderr, `    go-back: Go back to the session a notification came from, as a click on it does: bring its app to the front, and its terminal (the pane of Herdr, the tab of Terminal or iTerm2). It does not acknowledge the notification.`)
 	fmt.Fprintln(os.Stderr, `    list-sessions: List the sessions of Claude told of in the last 12 hours, by their state: the waiting ones first, the one that waits the longest first; then the failed, the working and the finished ones, the latest first.`)
-	fmt.Fprintln(os.Stderr, `    go-back-to-session: Go back to a session of Claude, as a click on it in the TODO window does: bring its app to the front, and its terminal.`)
+	fmt.Fprintln(os.Stderr, `    go-back-to-session: Go back to a session of Claude, as a click on one of its notifications does: bring its app to the front, and its terminal.`)
 	fmt.Fprintln(os.Stderr, `    list: List the notifications sent, the newest first.`)
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Additional help:")
@@ -405,7 +405,7 @@ func notifyGoBackToSessionUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Go back to a session of Claude, as a click on it in the TODO window does: bring its app to the front, and its terminal.`)
+	fmt.Fprintln(os.Stderr, `Go back to a session of Claude, as a click on one of its notifications does: bring its app to the front, and its terminal.`)
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -body JSON: `)

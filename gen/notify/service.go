@@ -48,7 +48,7 @@ type Service interface {
 	// the waiting ones first, the one that waits the longest first; then the
 	// failed, the working and the finished ones, the latest first.
 	ListSessions(context.Context) (res *ListSessionsResult, err error)
-	// Go back to a session of Claude, as a click on it in the TODO window does:
+	// Go back to a session of Claude, as a click on one of its notifications does:
 	// bring its app to the front, and its terminal.
 	GoBackToSession(context.Context, *GoBackToSessionPayload) (res *GoBackToSessionResult, err error)
 	// List the notifications sent, the newest first.

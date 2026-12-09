@@ -177,59 +177,28 @@ type todoItem struct {
 
 // todoView is what todo.html shows.
 type todoView struct {
-	Sessions []sessionItem `json:"sessions"`
-	Open     []todoItem    `json:"open"`
-	Done     []todoItem    `json:"done"`
-	OnTop    bool          `json:"on_top"`
-	Texts    todoTexts     `json:"texts"`
-}
-
-// sessionItem is a session of Claude in the window: its state, since when,
-// and what it waits for.
-type sessionItem struct {
-	Source  string `json:"source"`
-	Branch  string `json:"branch,omitempty"`
-	State   string `json:"state"`
-	Since   string `json:"since"` // RFC 3339, for how long, counted in the page
-	Time    string `json:"time"`  // the clock time of Since
-	Todo    string `json:"todo,omitempty"`
-	Message string `json:"message,omitempty"`
-	Go      bool   `json:"go"`
+	Open  []todoItem `json:"open"`
+	Done  []todoItem `json:"done"`
+	OnTop bool       `json:"on_top"`
+	Texts todoTexts  `json:"texts"`
 }
 
 type todoTexts struct {
-	Title    string            `json:"title"`
-	Empty    string            `json:"empty"`
-	Done     string            `json:"done"`
-	Check    string            `json:"check"`
-	Go       string            `json:"go"`
-	Sessions string            `json:"sessions"`
-	States   map[string]string `json:"states"`
-	JustNow  string            `json:"just_now"`
-	Minute   string            `json:"minute"`
-	Hour     string            `json:"hour"`
-	OnTop    string            `json:"on_top"`
+	Title string `json:"title"`
+	Empty string `json:"empty"`
+	Done  string `json:"done"`
+	Check string `json:"check"`
+	Go    string `json:"go"`
+	OnTop string `json:"on_top"`
 }
 
-// viewOf is the view at now of the sessions, in their order, and of todos:
-// the open ones the newest first, and the ones done within keepDone, the
-// latest done first.
-func viewOf(todos []*notify.Notification, sessions []service.Session, now time.Time, tx texts) todoView {
-	v := todoView{Sessions: []sessionItem{}, Open: []todoItem{}, Done: []todoItem{}, Texts: todoTexts{
+// viewOf is the view at now of todos: the open ones the newest first, and
+// the ones done within keepDone, the latest done first.
+func viewOf(todos []*notify.Notification, now time.Time, tx texts) todoView {
+	v := todoView{Open: []todoItem{}, Done: []todoItem{}, Texts: todoTexts{
 		Title: tx.todoTitle, Empty: tx.todoEmpty, Done: tx.todoDone, Check: tx.todoCheck, Go: tx.todoGo,
-		Sessions: tx.sessions,
-		States: map[string]string{
-			service.Waiting: tx.waiting, service.Working: tx.working, service.Finished: tx.finished, service.Failed: tx.failed,
-		},
-		JustNow: tx.justNow, Minute: tx.minute, Hour: tx.hour, OnTop: tx.keepOnTop,
+		OnTop: tx.keepOnTop,
 	}}
-	for _, k := range sessions {
-		v.Sessions = append(v.Sessions, sessionItem{
-			Source: k.Source, Branch: k.Branch, State: k.State,
-			Since: k.Since.Format(time.RFC3339), Time: shortTime(k.Since.Format(time.RFC3339), now),
-			Todo: k.Todo, Message: k.Message, Go: k.App != "" || k.Terminal != "",
-		})
-	}
 	var done []*notify.Notification
 	for _, n := range slices.Backward(kept(todos, now)) {
 		if n.Status != service.Open {
@@ -281,9 +250,9 @@ func shortTime(at string, now time.Time) string {
 	return t.Format("1/2 15:04")
 }
 
-// render shows the sessions and the TODOs of the service in the window.
+// render shows the TODOs of the service in the window.
 func (t *todoWindow) render() {
-	v := viewOf(t.svc.Todos(), t.svc.Sessions(), time.Now(), t.tx)
+	v := viewOf(t.svc.Todos(), time.Now(), t.tx)
 	t.mu.Lock()
 	v.OnTop = t.onTop
 	t.mu.Unlock()
