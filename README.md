@@ -225,6 +225,21 @@ The hooks also tell the git branch of the session, shown with the source ("clime
 
 `climenole hook` never fails (exit code 0), even when climenole is not running, so it never stops Claude. `-level`, `-message` and `-channel` override the event.
 
+### When 1Password waits to sign a commit
+
+When git signs commits with 1Password (`gpg.ssh.program` is `op-ssh-sign`), a commit Claude makes waits for you to approve it in 1Password, often without your noticing. [`examples/1password-wait.sh`](examples/1password-wait.sh) is a `PreToolUse` hook that tells you: when a command of Claude runs git, it watches in the background, and when `op-ssh-sign` waits for 2 seconds, it sends an `attention` with a banner, a sound and a voice ("Approve the signature in 1Password"), and acknowledges it when the signature is over. One notification for each wait; nothing when 1Password signs at once. It needs `jq`.
+
+```sh
+mkdir -p ~/.claude/hooks
+curl -fsSL https://raw.githubusercontent.com/ikawaha/climenole/main/examples/1password-wait.sh -o ~/.claude/hooks/1password-wait.sh
+```
+
+```json
+"PreToolUse": [
+  { "matcher": "Bash", "hooks": [{ "type": "command", "command": "sh \"$HOME/.claude/hooks/1password-wait.sh\"", "timeout": 5 }] }
+]
+```
+
 ## CLI
 
 ```sh

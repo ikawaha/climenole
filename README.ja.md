@@ -226,6 +226,21 @@ hooks:
 
 `climenole hook` は、climenole が動いていなくても失敗せず（終了コード 0）、Claude を止めません。`-level`・`-message`・`-channel` で上書きできます。
 
+### 1Password がコミットの署名を待っているとき
+
+git のコミットを 1Password で署名している（`gpg.ssh.program` が `op-ssh-sign`）と、Claude のコミットが 1Password の承認を待ったまま、気づかずに止まっていることがあります。[`examples/1password-wait.sh`](examples/1password-wait.sh) は、それを知らせる `PreToolUse` のフックです。Claude のコマンドが git を使うとき、裏で見張り、`op-ssh-sign` が 2 秒待っていれば、バナー・音・読み上げ（「Approve the signature in 1Password」）つきの `attention` を送ります。署名が終われば確認済みにします。承認待ち 1 回に 1 件で、1Password がすぐ署名したときは何も知らせません。`jq` が要ります。
+
+```sh
+mkdir -p ~/.claude/hooks
+curl -fsSL https://raw.githubusercontent.com/ikawaha/climenole/main/examples/1password-wait.sh -o ~/.claude/hooks/1password-wait.sh
+```
+
+```json
+"PreToolUse": [
+  { "matcher": "Bash", "hooks": [{ "type": "command", "command": "sh \"$HOME/.claude/hooks/1password-wait.sh\"", "timeout": 5 }] }
+]
+```
+
 ## CLI
 
 ```sh
