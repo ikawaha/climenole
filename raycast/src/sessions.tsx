@@ -1,5 +1,5 @@
-// The sessions of Claude by their state, as the TODO window of climenole
-// shows them: Enter goes back to the session.
+// The sessions of Claude by their state, as climenole keeps them: Enter
+// goes back to the session.
 import { Action, ActionPanel, closeMainWindow, Color, Icon, List } from "@raycast/api";
 import { useFetch } from "@raycast/utils";
 import { ago, attempt, base, notKnown, post } from "./api";

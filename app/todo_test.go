@@ -29,18 +29,7 @@ func TestTodoView(t *testing.T) {
 		todoAt(4, "2026-12-07T20:00:00+09:00", "2026-12-08T21:00:00+09:00"), // done later today
 		todoAt(5, "2026-12-08T21:30:00+09:00", ""),                          // open, today
 	}
-	sessions := []service.Session{
-		{Source: "acron", Branch: "main", State: service.Waiting, Since: now.Add(-12 * time.Minute), Todo: "Approve it", Terminal: "herdr:t1"},
-		{Source: "ebira", State: service.Finished, Since: now.Add(-time.Hour)},
-	}
-	v := viewOf(todos, sessions, now, textsFor("ja"))
-	if len(v.Sessions) != 2 || v.Sessions[0].Source != "acron" || v.Sessions[0].State != service.Waiting ||
-		v.Sessions[0].Time != "21:48" || v.Sessions[0].Since != "2026-12-08T21:48:00+09:00" || !v.Sessions[0].Go || v.Sessions[1].Go {
-		t.Errorf("sessions: %+v", v.Sessions)
-	}
-	if v.Texts.States[service.Waiting] != "待っています" {
-		t.Errorf("states: %+v", v.Texts.States)
-	}
+	v := viewOf(todos, now, textsFor("ja"))
 	if len(v.Open) != 2 || v.Open[0].ID != 5 || v.Open[1].ID != 1 {
 		t.Fatalf("open: %+v", v.Open)
 	}

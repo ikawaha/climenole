@@ -39,27 +39,6 @@
     color: color-mix(in srgb, CanvasText 40%, transparent); }
   .pin:hover { background: color-mix(in srgb, CanvasText 8%, transparent); }
   .pin.on { color: var(--attention); background: color-mix(in srgb, var(--attention) 14%, transparent); }
-  section.sessions { padding: 4px 8px 6px; border-bottom: .5px solid color-mix(in srgb, CanvasText 15%, transparent); }
-  h3 { margin: 6px 8px 2px; font-size: 11px; font-weight: 600; letter-spacing: .02em;
-    color: color-mix(in srgb, CanvasText 50%, transparent); }
-  .ss { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; }
-  main > h3 { margin: 10px 16px 0; }
-  .s { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 8px; padding: 6px 8px 6px 12px; border-radius: 8px; position: relative; }
-  .s.go { cursor: pointer; }
-  .s.go:hover { background: color-mix(in srgb, CanvasText 6%, transparent); }
-  .s::before { content: ""; position: absolute; left: 2px; top: 8px; bottom: 8px; width: 3px; border-radius: 2px; background: var(--c, transparent); }
-  .s.waiting { --c: var(--attention); background: color-mix(in srgb, var(--attention) 8%, transparent); }
-  .s.failed { --c: var(--error); }
-  .s .source { color: CanvasText; font-weight: 600; }
-  .s.finished .source, .s.working .source { font-weight: 500; }
-  .state { white-space: nowrap; font-size: 12px; text-align: right; font-variant-numeric: tabular-nums; }
-  .s.waiting .state { color: var(--attention); font-weight: 600; }
-  .s.failed .state { color: var(--error); font-weight: 600; }
-  .s.working .state, .s.finished .state { color: color-mix(in srgb, CanvasText 50%, transparent); }
-  .s .what { grid-column: 1 / 3; overflow-wrap: anywhere; font-size: 13px; }
-  .s .what.todo { font-weight: 600; }
-  .s .what.msg { color: color-mix(in srgb, CanvasText 70%, transparent); font-size: 12px; }
-  .s.finished { opacity: .65; }
   .empty { padding: 40px 16px; text-align: center; color: color-mix(in srgb, CanvasText 50%, transparent); }
   .empty .balloon { font-size: 28px; display: block; margin-bottom: 6px; }
   details { margin: 4px 8px 12px; }
@@ -71,7 +50,6 @@
 </head>
 <body>
 <header><h1><span id="title"></span><span class="count" id="count"></span></h1><button class="pin" id="pin">📌</button></header>
-<section class="sessions" id="sessions" hidden></section>
 <main id="main"></main>
 <script>
   const post = m => (window.webkit?.messageHandlers?.external ?? window.chrome?.webview)?.postMessage(m);
@@ -91,50 +69,6 @@
     return e;
   };
   let open = false; // whether the list of the done ones was open
-  let view = null;   // the last view, to count the times again
-
-  // ago is how long since iso, in the words of texts: "12 分", "1 時間 5 分".
-  const ago = (iso, t) => {
-    const m = Math.floor((Date.now() - Date.parse(iso)) / 60000);
-    if (!(m >= 1)) return t.just_now;
-    if (m < 60) return `${m} ${t.minute}`;
-    const h = Math.floor(m / 60), r = m % 60;
-    return r ? `${h} ${t.hour} ${r} ${t.minute}` : `${h} ${t.hour}`;
-  };
-
-  // session is the row of a session: where, its state and since when, and
-  // what it waits for, or why it failed. A click goes to its terminal.
-  function session(k, t) {
-    const li = el("li", `s ${k.state}`);
-    li.append(where(k.source, k.branch));
-    const state = el("span", "state");
-    const label = t.states[k.state] ?? k.state;
-    // How long it waits, or works, counts; when it finished or failed, the
-    // clock time tells.
-    state.textContent = k.state === "waiting" || k.state === "working"
-      ? `${label} · ${ago(k.since, t)}` : `${label} · ${k.time}`;
-    state.title = k.time;
-    li.append(state);
-    if (k.todo) li.append(el("div", "what todo", k.todo));
-    if (k.message && (k.state === "waiting" || k.state === "failed")) li.append(el("div", "what msg", k.message));
-    if (k.go) {
-      li.classList.add("go");
-      li.title = t.go;
-      li.addEventListener("click", () => post(`climenole:session:go:${k.source}`));
-    }
-    return li;
-  }
-
-  function sessions(v) {
-    const sec = document.getElementById("sessions");
-    sec.replaceChildren();
-    sec.hidden = !v.sessions.length;
-    if (!v.sessions.length) return;
-    sec.append(el("h3", "", v.texts.sessions));
-    const ul = el("ul", "ss");
-    for (const k of v.sessions) ul.append(session(k, v.texts));
-    sec.append(ul);
-  }
 
   const pin = document.getElementById("pin");
   pin.addEventListener("click", () => {
@@ -142,8 +76,6 @@
     pin.classList.toggle("on", on);
     post(`climenole:todo:ontop:${on ? "on" : "off"}`);
   });
-  // The times of the sessions count on while the window is open.
-  setInterval(() => { if (view) sessions(view); }, 30000);
 
   // item is the row of a TODO; done ones are checked, and cannot be
   // unchecked.
@@ -174,14 +106,11 @@
   }
 
   window.climenole = {
-    // render shows the sessions, then the TODOs: v.open, the newest first,
-    // and v.done below.
+    // render shows the TODOs: v.open, the newest first, and v.done below.
     render(v) {
-      view = v;
       const t = v.texts;
       pin.classList.toggle("on", !!v.on_top);
       pin.title = t.on_top;
-      sessions(v);
       document.title = t.title;
       document.getElementById("title").textContent = t.title;
       document.getElementById("count").textContent = v.open.length || "";
@@ -189,8 +118,6 @@
       const details = main.querySelector("details");
       if (details) open = details.open;
       main.replaceChildren();
-      // With the sessions above, the TODOs have their heading too.
-      if (v.sessions.length) main.append(el("h3", "", t.title));
       if (v.open.length) {
         // The open ones by their source, the source of the newest first,
         // when they come from more than one.

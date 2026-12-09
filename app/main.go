@@ -116,7 +116,6 @@ func main() {
 		}
 		a.updateMenu()
 	})
-	a.svc.WatchSessions(a.todo.render)
 	a.svc.WatchQuiet(func(q *notify.Quiet) {
 		var until time.Time
 		if q.QuietUntil != nil {
@@ -244,10 +243,6 @@ func (a *app) onMessage(w application.Window, msg string, _ *application.OriginI
 		var id int64
 		if _, err := fmt.Sscan(strings.TrimPrefix(msg, "climenole:todo:go:"), &id); err == nil {
 			go goBack(a.svc.Origin(id))
-		}
-	case strings.HasPrefix(msg, "climenole:session:go:"):
-		if k, ok := a.svc.SessionOf(strings.TrimPrefix(msg, "climenole:session:go:")); ok {
-			go goBack(k.App, k.Terminal)
 		}
 	case msg == "climenole:todo:ontop:on", msg == "climenole:todo:ontop:off":
 		on := msg == "climenole:todo:ontop:on"

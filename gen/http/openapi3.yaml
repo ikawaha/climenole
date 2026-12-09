@@ -388,7 +388,7 @@ paths:
             tags:
                 - notify
             summary: go_back_to_session notify
-            description: 'Go back to a session of Claude, as a click on it in the TODO window does: bring its app to the front, and its terminal.'
+            description: 'Go back to a session of Claude, as a click on one of its notifications does: bring its app to the front, and its terminal.'
             operationId: notify#go_back_to_session
             requestBody:
                 description: Request body for go_back_to_session.
