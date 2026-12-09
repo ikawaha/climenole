@@ -105,8 +105,15 @@ func TestExampleIsValid(t *testing.T) {
 
 func TestWatch(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.yaml")
+	// Written whole, by a rename: Watch would apply the empty file that
+	// os.WriteFile leaves for a moment, were it the same at two checks
+	// (as under -race, with checks every 10ms).
 	write := func(s string) {
-		if err := os.WriteFile(path, []byte(s), 0o600); err != nil {
+		tmp := path + ".tmp"
+		if err := os.WriteFile(tmp, []byte(s), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Rename(tmp, path); err != nil {
 			t.Fatal(err)
 		}
 	}
