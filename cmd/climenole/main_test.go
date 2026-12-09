@@ -18,7 +18,8 @@ func TestHookAction(t *testing.T) {
 		{hookInput{HookEventName: "Stop", StopHookActive: true}, "", "", "", ""},
 		{hookInput{HookEventName: "Notification"}, "attention", "Claude is waiting for you", "", ""},
 		{hookInput{HookEventName: "UserPromptSubmit", Cwd: "/a/proj"}, "", "", "", "proj"},
-		{hookInput{HookEventName: "PostToolUse", Cwd: "/a/proj"}, "", "", "", "proj"},
+		{hookInput{HookEventName: "PostToolUse", Cwd: "/a/proj", ToolName: "Bash"}, "", "", "", "proj"},
+		{hookInput{HookEventName: "PostToolUse", Cwd: "/a/proj", ToolName: "mcp__climenole__notify"}, "", "", "", ""},
 		{hookInput{HookEventName: "UserPromptSubmit"}, "", "", "", ""},
 	}
 	for _, tt := range tests {

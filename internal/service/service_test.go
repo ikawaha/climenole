@@ -187,7 +187,7 @@ func TestAck(t *testing.T) {
 	ctx := context.Background()
 	s, r, ft, seen := newTestService()
 	a, _ := s.Send(ctx, &notify.SendPayload{Message: "a", Level: Attention, Source: ptr("proj")})
-	b, _ := s.Send(ctx, &notify.SendPayload{Message: "b", Level: Success, Source: ptr("proj")})
+	b, _ := s.Send(ctx, &notify.SendPayload{Message: "b", Level: Warning, Source: ptr("proj")})
 	c, _ := s.Send(ctx, &notify.SendPayload{Message: "c", Level: Success, Source: ptr("other")})
 
 	// A snoozed notification acknowledged is not told again.

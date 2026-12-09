@@ -45,6 +45,59 @@ func (s *Service) WatchSessions(f func()) {
 	s.mu.Unlock()
 }
 
+// turnGuess is how long a turn is taken to last when the session has not
+// told when it began: without the hook of UserPromptSubmit.
+const turnGuess = 2 * time.Minute
+
+// again tells whether n tells nothing new of its session, which the hooks
+// send after Claude told it by the tool:
+//
+//   - a success when something more than info was told in the same turn
+//     (the Stop hook at the end of each turn, after Claude told that it
+//     finished, waits or failed);
+//   - an attention without todo while the session waits already (the
+//     Notification hook of Claude Code, after Claude told what it waits
+//     for).
+func (s *Service) again(n Notice) bool {
+	if n.Source == "" {
+		return false
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	k := s.sessions[n.Source]
+	switch n.Level {
+	case Success:
+		if k.told.IsZero() {
+			return false
+		}
+		if k.turn.IsZero() {
+			return n.At.Sub(k.told) < turnGuess
+		}
+		return !k.told.Before(k.turn)
+	case Attention:
+		return n.Todo == "" && k.state == Waiting
+	}
+	return false
+}
+
+// DefaultQuietTurn is how short a turn is not told to have finished, by
+// default.
+const DefaultQuietTurn = 30 * time.Second
+
+// quick tells whether n is a success that ends a turn shorter than
+// quietTurn: the user answered in the session a moment ago, and is likely
+// still looking. A turn whose start is not known (without the hook of
+// UserPromptSubmit) is told.
+func (s *Service) quick(n Notice) bool {
+	if n.Source == "" || n.Level != Success {
+		return false
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	k := s.sessions[n.Source]
+	return s.quietTurn > 0 && k.state == Working && n.At.Sub(k.since) < s.quietTurn
+}
+
 // track keeps what n tells of the state of its session. Waiting and Failed
 // stay until the user answers in the session: the Stop hook, which tells
 // success at the end of each turn, comes after the notification of Claude
@@ -78,6 +131,9 @@ func (s *Service) track(n Notice) {
 		}
 	}
 	k.updated = n.At
+	if n.Level != Info {
+		k.told = n.At
+	}
 	s.keepLocked(n.Source, k)
 	changed := k.state != before.state || k.todo != before.todo || k.message != before.message
 	s.mu.Unlock()
@@ -95,7 +151,7 @@ func (s *Service) answered(source string, at time.Time) {
 	if changed {
 		k.state, k.since, k.todo, k.message = Working, at, "", ""
 	}
-	k.updated = at
+	k.updated, k.turn = at, at
 	s.keepLocked(source, k)
 	s.mu.Unlock()
 	if changed {

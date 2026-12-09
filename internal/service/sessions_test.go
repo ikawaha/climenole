@@ -121,3 +121,159 @@ func TestSessionsWaitingOrder(t *testing.T) {
 		t.Errorf("Sessions = %+v, want the one that waits the longest first", l)
 	}
 }
+
+func TestOnceATurn(t *testing.T) {
+	ctx := context.Background()
+	r := &recorder{}
+	s := New(r)
+	s.SetQuietTurn(0) // the turns here are short
+	at := time.Date(2026, 12, 9, 10, 0, 0, 0, time.UTC)
+	s.now = func() time.Time { return at }
+	send := func(level, message, todo string) *notify.Notification {
+		t.Helper()
+		p := &notify.SendPayload{Message: message, Level: level, Source: ptr("proj")}
+		if todo != "" {
+			p.Todo = ptr(todo)
+		}
+		n, err := s.Send(ctx, p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		at = at.Add(5 * time.Second)
+		return n
+	}
+	told := func(want int) {
+		t.Helper()
+		if len(r.got) != want {
+			t.Fatalf("told %d, want %d: %+v", len(r.got), want, r.got)
+		}
+	}
+	s.Ack(ctx, &notify.AckPayload{Source: ptr("proj")}) // the user asks
+
+	// Claude tells it finished; the Stop hook tells nothing new.
+	send(Success, "The build passed", "")
+	stop := send(Success, "Claude finished", "")
+	told(1)
+	if len(stop.Channels) != 0 || stop.Status != Acknowledged {
+		t.Errorf("the Stop hook = %+v, want kept, not told", stop)
+	}
+
+	// The next turn: nothing from Claude, so the Stop hook tells.
+	s.Ack(ctx, &notify.AckPayload{Source: ptr("proj")})
+	send(Success, "Claude finished", "")
+	told(2)
+
+	// Claude asks; the end of the turn and the reminder of the hook that
+	// it waits tell nothing new, and are no TODOs of their own.
+	s.Ack(ctx, &notify.AckPayload{Source: ptr("proj")})
+	send(Attention, "Pick a name", "Choose the name")
+	send(Success, "Claude finished", "")
+	idle := send(Attention, "Claude is waiting for your input", "")
+	told(3)
+	if idle.Status != Acknowledged {
+		t.Errorf("the reminder of the hook = %+v, want no TODO", idle)
+	}
+	open := 0
+	for _, n := range s.Todos() {
+		if n.Status == Open {
+			open++
+		}
+	}
+	if open != 1 {
+		t.Errorf("%d TODOs open, want the one of Claude", open)
+	}
+
+	// A permission asked while it works is told: it waits for the user.
+	s.Ack(ctx, &notify.AckPayload{Source: ptr("proj")})
+	send(Attention, "Claude needs your permission to use Bash", "")
+	told(4)
+}
+
+func TestOnceATurnWithoutTheTurn(t *testing.T) {
+	// Without the hook of UserPromptSubmit, a turn is taken to last
+	// turnGuess.
+	ctx := context.Background()
+	r := &recorder{}
+	s := New(r)
+	at := time.Date(2026, 12, 9, 10, 0, 0, 0, time.UTC)
+	s.now = func() time.Time { return at }
+	s.Send(ctx, &notify.SendPayload{Message: "The build passed", Level: Success, Source: ptr("proj")})
+	at = at.Add(10 * time.Second)
+	s.Send(ctx, &notify.SendPayload{Message: "Claude finished", Level: Success, Source: ptr("proj")})
+	at = at.Add(turnGuess)
+	s.Send(ctx, &notify.SendPayload{Message: "Claude finished", Level: Success, Source: ptr("proj")})
+	if len(r.got) != 2 || r.got[1].Message != "Claude finished" {
+		t.Errorf("told %+v, want the first and the last", r.got)
+	}
+}
+
+func TestQuietTurn(t *testing.T) {
+	ctx := context.Background()
+	r := &recorder{}
+	s := New(r)
+	at := time.Date(2026, 12, 9, 10, 0, 0, 0, time.UTC)
+	s.now = func() time.Time { return at }
+	send := func(level, message string) *notify.Notification {
+		t.Helper()
+		n, err := s.Send(ctx, &notify.SendPayload{Message: message, Level: level, Source: ptr("proj")})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	answer := func() {
+		t.Helper()
+		if _, err := s.Ack(ctx, &notify.AckPayload{Source: ptr("proj")}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// Without the hook of UserPromptSubmit, the start of the turn is not
+	// known: told.
+	send(Success, "Claude finished")
+	if len(r.got) != 1 {
+		t.Fatalf("told %d, want 1: the start of the turn is not known", len(r.got))
+	}
+
+	// A short turn: kept, not told, and the session finished.
+	answer()
+	at = at.Add(10 * time.Second)
+	if n := send(Success, "Claude finished"); len(n.Channels) != 0 || n.Status != Acknowledged {
+		t.Errorf("a short turn = %+v, want kept, not told", n)
+	}
+	if k, _ := s.SessionOf("proj"); k.State != Finished {
+		t.Errorf("session = %+v, want finished", k)
+	}
+
+	// The tools used in the turn do not move its start.
+	answer()
+	for range 4 {
+		at = at.Add(10 * time.Second)
+		answer() // PostToolUse
+	}
+	send(Success, "Claude finished")
+	if len(r.got) != 2 {
+		t.Errorf("told %d, want 2: the turn lasted 40 seconds", len(r.got))
+	}
+
+	// A short turn still tells that Claude waits or failed.
+	answer()
+	at = at.Add(time.Second)
+	send(Attention, "Claude needs your permission to use Bash")
+	answer() // allowed
+	at = at.Add(time.Second)
+	send(Error, "2 tests failed")
+	if len(r.got) != 4 {
+		t.Errorf("told %d, want 4: attention and error are told", len(r.got))
+	}
+
+	// 0 tells every turn.
+	s.SetQuietTurn(0)
+	at = at.Add(time.Minute)
+	answer()
+	at = at.Add(time.Second)
+	send(Success, "Claude finished")
+	if len(r.got) != 5 {
+		t.Errorf("told %d, want 5 with no quiet turn", len(r.got))
+	}
+}

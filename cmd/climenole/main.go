@@ -120,6 +120,7 @@ func cmdServe(args []string) error {
 	config.Watch(ctx, path, config.WatchInterval,
 		func(c *config.Config) {
 			svc.SetStyles(c.Styles(service.DefaultStyles()))
+			svc.SetQuietTurn(c.QuietTurn())
 			fw.SetRule(c.ForwardRule())
 			slog.Info("config applied", "path", path)
 		},
@@ -230,6 +231,7 @@ type hookInput struct {
 	NotificationType string `json:"notification_type"`
 	Cwd              string `json:"cwd"`
 	StopHookActive   bool   `json:"stop_hook_active"`
+	ToolName         string `json:"tool_name"`
 }
 
 // cmdHook tells climenole the event of a hook of Claude Code. Notification
@@ -381,7 +383,9 @@ func hookAction(in hookInput) action {
 	p := sendPayload{Source: source}
 	switch in.HookEventName {
 	case "UserPromptSubmit", "PostToolUse":
-		if source == "" {
+		// The tools of climenole are no answer of the user: notify, run by
+		// Claude, would acknowledge the very notification it sent.
+		if source == "" || strings.HasPrefix(in.ToolName, "mcp__climenole__") {
 			return action{}
 		}
 		return action{ack: source}
@@ -523,6 +527,11 @@ func cmdConfig(args []string, out io.Writer) error {
 		fmt.Fprintf(out, "%-10s %-16s %-36s %s\n", level, st.Title, channels, sound)
 	}
 	fmt.Fprintf(out, "\nbanner: %d seconds, on the screen of the %s\n", c.BannerSeconds(), map[string]string{config.ScreenMouse: "mouse pointer", config.ScreenPrimary: "menu bar"}[c.BannerScreen()])
+	if q := c.QuietTurn(); q > 0 {
+		fmt.Fprintf(out, "hooks: a turn shorter than %s is not told to have finished\n", q)
+	} else {
+		fmt.Fprintln(out, "hooks: every turn is told to have finished")
+	}
 	switch r := c.ForwardRule(); {
 	case r.Command == "":
 		fmt.Fprintln(out, "forward: none")

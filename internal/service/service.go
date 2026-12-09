@@ -144,6 +144,9 @@ type Service struct {
 	// not tell.
 	sessions        map[string]session
 	sessionWatchers []func()
+	// quietTurn is how short a turn is not told to have finished; 0 for
+	// every turn told.
+	quietTurn time.Duration
 }
 
 // session is what the hooks tell of the session of a source, and its
@@ -153,6 +156,9 @@ type session struct {
 	state                 string
 	since, updated        time.Time
 	todo, message         string
+	// turn is when the user last answered in the session, and told when
+	// it was last told of something more than info: once a turn is enough.
+	turn, told time.Time
 }
 
 // maxSessions is how many sources sessions keeps; it is emptied past that.
@@ -190,7 +196,8 @@ var _ notify.Service = (*Service)(nil)
 func New(p Presenter) *Service {
 	return &Service{
 		presenter: p, styles: DefaultStyles(), now: time.Now, nextID: 1, sessions: map[string]session{},
-		after: func(d time.Duration, f func()) Timer { return time.AfterFunc(d, f) },
+		quietTurn: DefaultQuietTurn,
+		after:     func(d time.Duration, f func()) Timer { return time.AfterFunc(d, f) },
 		summary: func(n int) Notice {
 			return Notice{Title: "climenole", Message: fmt.Sprintf("%d notifications came while it was quiet", n),
 				Level: Info, Channels: []string{Banner}}
@@ -341,6 +348,14 @@ func (s *Service) SetStyles(styles map[string]Style) {
 	s.styles = next
 }
 
+// SetQuietTurn sets how short a turn is not told to have finished; 0 tells
+// every turn.
+func (s *Service) SetQuietTurn(d time.Duration) {
+	s.mu.Lock()
+	s.quietTurn = d
+	s.mu.Unlock()
+}
+
 // Styles are the styles of the levels in use.
 func (s *Service) Styles() map[string]Style {
 	s.mu.Lock()
@@ -359,6 +374,10 @@ func (s *Service) Watch(f func(*notify.Notification)) {
 // Send tells the user the notification of p.
 func (s *Service) Send(ctx context.Context, p *notify.SendPayload) (*notify.Notification, error) {
 	n := s.noticeOf(p)
+	// What the session told already, or the end of a turn so short that
+	// the user is likely still looking: kept in the history, but not told,
+	// and not a TODO of its own.
+	again := s.again(n) || s.quick(n)
 	s.track(n)
 	var every, span time.Duration
 	if r := p.Repeat; r != nil {
@@ -397,7 +416,7 @@ func (s *Service) Send(ctx context.Context, p *notify.SendPayload) (*notify.Noti
 	s.mu.Unlock()
 
 	told := []string{}
-	if !muted && !dup {
+	if !muted && !dup && !again {
 		if c := s.presenter.Present(ctx, n); c != nil {
 			told = c
 		}
@@ -412,6 +431,10 @@ func (s *Service) Send(ctx context.Context, p *notify.SendPayload) (*notify.Noti
 		Muted:      muted,
 		QuietUntil: quietUntil,
 		Status:     Open,
+	}
+	if again {
+		at := n.At.Format(time.RFC3339)
+		res.Status, res.AcknowledgedAt = Acknowledged, &at
 	}
 	if n.Source != "" {
 		res.Source = &n.Source

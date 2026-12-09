@@ -153,8 +153,11 @@ type ListResultNotificationTransport struct {
 	Branch *string `json:"branch,omitempty"`
 	// Where the session runs in its terminal app, to go back to it on a click
 	Terminal *string `json:"terminal,omitempty"`
-	// How it was told; empty when the user muted the notifications or none of the
-	// channels worked
+	// How it was told; empty when the user muted the notifications, none of the
+	// channels worked, or it told nothing new of its session (from the hooks,
+	// after Claude told the same in the same turn), or it is a success that ended
+	// a turn shorter than hooks.quiet_turn_seconds of the config; it is then
+	// acknowledged
 	Channels []string `json:"channels"`
 	// The user muted the notifications, or made them quiet for a while
 	// (quiet_until): it was kept in the history but not told
@@ -505,8 +508,11 @@ type SendResultTransport struct {
 	Branch *string `json:"branch,omitempty"`
 	// Where the session runs in its terminal app, to go back to it on a click
 	Terminal *string `json:"terminal,omitempty"`
-	// How it was told; empty when the user muted the notifications or none of the
-	// channels worked
+	// How it was told; empty when the user muted the notifications, none of the
+	// channels worked, or it told nothing new of its session (from the hooks,
+	// after Claude told the same in the same turn), or it is a success that ended
+	// a turn shorter than hooks.quiet_turn_seconds of the config; it is then
+	// acknowledged
 	Channels []string `json:"channels"`
 	// The user muted the notifications, or made them quiet for a while
 	// (quiet_until): it was kept in the history but not told

@@ -131,19 +131,21 @@ forward:
 
 ## Getting started
 
-**1. Build and open the app**
+**1. Install the app**
+
+The app is not distributed yet: an install script builds it from the source, installs it in `/Applications` with the `climenole` command, and opens it. Running it again updates both. It needs Go 1.27 or later, git, and the Xcode Command Line Tools.
 
 ```sh
-./app/build.sh
-open app/build/climenole.app
+curl -fsSL https://raw.githubusercontent.com/ikawaha/climenole/main/app/install.sh | sh
 ```
+
+Or, in a clone, read the script and run `./app/install.sh` there. `-user` installs the app in `~/Applications`; a ref (`sh -s -- main`) chooses what to build, the latest release by default, or `main` while there is none.
 
 The flapper appears in the menu bar and serves MCP on `127.0.0.1:7320`. Its menu has the latest news, mute, a test notification, a copy of the registration command, and start at login. To use the notification center, allow climenole in System Settings › Notifications.
 
 **2. Register it with Claude Code**
 
 ```sh
-go install ./cmd/climenole
 climenole mcp -add
 # = claude mcp add --transport http --scope user climenole http://127.0.0.1:7320/mcp
 ```
@@ -207,6 +209,15 @@ To be told on the events of Claude Code as well, add hooks to `~/.claude/setting
 | `SubagentStop` | `info` | A subagent finished |
 | `UserPromptSubmit` (you answered) | — | acknowledges the open notifications of the session |
 | `PostToolUse` (a tool ran, as after you gave a permission) | — | the same |
+
+With both the MCP tool and the hooks, a turn is told once: when Claude told that it finished, waits or failed, the `Stop` hook at the end of the turn is kept in the history but not told, and while a session waits, the reminder of the `Notification` hook ("Claude is waiting for your input") is not told again nor made a TODO of its own. A permission asked is told, as only the hook can tell it. The hooks are there for when Claude forgets the tool, and for what it cannot tell.
+
+A turn that ends within 30 seconds of your answer is not told to have finished either: you are likely still looking. Its `success` is kept in the history, and the session shows as finished; attention, errors and permissions are told all the same. It needs `UserPromptSubmit` (or `PostToolUse`, for a permission allowed) to tell when the turn began; without them every turn is told. Change the 30 seconds in the [configuration](#configuration), 0 to tell every turn:
+
+```yaml
+hooks:
+  quiet_turn_seconds: 30
+```
 
 A session is told by its `source` (the name of the working directory). With `UserPromptSubmit` and `PostToolUse`, a banner does not stay after you answered, and a snoozed notification does not come back. Giving a permission does not run `UserPromptSubmit`, so `PostToolUse` is needed to take away the notification of a permission (it runs `climenole hook` once for each tool).
 

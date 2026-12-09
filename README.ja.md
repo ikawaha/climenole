@@ -132,19 +132,21 @@ forward:
 
 ## はじめかた
 
-**1. アプリを作って起動する**
+**1. アプリを入れる**
+
+アプリはまだ配布していません。インストールスクリプトがソースからビルドし、`climenole` コマンドと一緒に `/Applications` に入れて起動します。もう一度実行すれば、両方を更新します。Go 1.27 以上、git、Xcode Command Line Tools が要ります。
 
 ```sh
-./app/build.sh
-open app/build/climenole.app
+curl -fsSL https://raw.githubusercontent.com/ikawaha/climenole/main/app/install.sh | sh
 ```
+
+クローンしたリポジトリで、スクリプトを読んでから `./app/install.sh` を実行してもかまいません。`-user` を付けると `~/Applications` に入れます。ref を渡すと（`sh -s -- main`）ビルドするものを選べます。既定は最新のリリースで、リリースがまだないうちは `main` です。
 
 メニューバーに叩き役が現れ、`127.0.0.1:7320` で MCP サーバーを開きます。メニューには、最近の通知、ミュート、試しの通知、登録コマンドのコピー、ログイン時の起動があります。通知センターを使うには、システム設定 › 通知 で climenole を許可してください。
 
 **2. Claude Code に登録する**
 
 ```sh
-go install ./cmd/climenole
 climenole mcp -add
 # = claude mcp add --transport http --scope user climenole http://127.0.0.1:7320/mcp
 ```
@@ -208,6 +210,15 @@ Claude Code のイベントで確実に知らせたいときは、`~/.claude/set
 | `SubagentStop` | `info` | A subagent finished |
 | `UserPromptSubmit`（返事をした） | — | そのセッションの未確認の通知を確認済みにする |
 | `PostToolUse`（ツールが動いた。権限を許可したあとなど） | — | 同上 |
+
+MCP の道具とフックを両方使っても、1 つのターンでは 1 回だけ知らせます。Claude が終わった・待っている・失敗したと送ったあと、ターンの終わりの `Stop` フックは履歴に残すだけで知らせません。セッションが待っている間は、`Notification` フックの催促（「Claude is waiting for your input」）を知らせ直さず、別の TODO にもしません。権限の確認はフックにしか知らせられないので、知らせます。フックは、Claude が道具を呼び忘れたときと、Claude には知らせられないときのためのものです。
+
+返事をしてから 30 秒以内に終わったターンも、終わったことを知らせません。まだ画面を見ているはずだからです。その `success` は履歴に残し、セッションは「終わりました」になります。待っている・失敗した・権限の確認は、短いターンでも知らせます。ターンの始まりを知るのに `UserPromptSubmit`（権限を許可したときは `PostToolUse`）が要り、なければこれまでどおり毎回知らせます。30 秒は[設定](#設定)で変えられ、0 にすると毎回知らせます:
+
+```yaml
+hooks:
+  quiet_turn_seconds: 30
+```
 
 セッションは `source`（作業ディレクトリの名前）で見分けます。`UserPromptSubmit` と `PostToolUse` があれば、返事をしたのにバナーが残ったり、スヌーズした通知が鳴り直したりしません。権限の確認を許可しても `UserPromptSubmit` は動かないので、許可待ちの通知を消すには `PostToolUse` も要ります（ツールのたびに動くので、`climenole hook` が 1 回ずつ起動します）。
 
