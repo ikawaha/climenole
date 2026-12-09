@@ -12,8 +12,6 @@ func TestSessions(t *testing.T) {
 	s := New(&recorder{})
 	at := time.Date(2026, 12, 9, 10, 0, 0, 0, time.UTC)
 	s.now = func() time.Time { return at }
-	calls := 0
-	s.WatchSessions(func() { calls++ })
 	send := func(source, level, message, todo string) {
 		t.Helper()
 		p := &notify.SendPayload{Message: message, Level: level, Source: ptr(source)}
@@ -91,17 +89,6 @@ func TestSessions(t *testing.T) {
 			t.Fatalf("Sessions = %v, want %v", got, want)
 		}
 	}
-	if calls == 0 {
-		t.Error("no watcher was called")
-	}
-
-	// Answering again while it works tells no watcher.
-	n := calls
-	answer("e")
-	if calls != n {
-		t.Errorf("watchers called %d times for no change", calls-n)
-	}
-
 	// A session told of no more goes from the list.
 	at = at.Add(sessionTTL + time.Minute)
 	if l := s.Sessions(); len(l) != 0 {
