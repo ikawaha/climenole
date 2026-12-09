@@ -233,6 +233,36 @@ func BuildGoBackPayload(notifyGoBackID *string) (*notify.GoBackPayload, error) {
 	return v, nil
 }
 
+// BuildGoBackToSessionPayload builds the payload for the notify
+// go_back_to_session endpoint from CLI flags.
+func BuildGoBackToSessionPayload(notifyGoBackToSessionBody *string) (*notify.GoBackToSessionPayload, error) {
+	var err error
+	var body GoBackToSessionRequestBody
+	{
+		if notifyGoBackToSessionBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*notifyGoBackToSessionBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"source\": \"jc\"\n   }'")
+		}
+		if utf8.RuneCountInString(body.Source) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.source", body.Source, utf8.RuneCountInString(body.Source), 1, true))
+		}
+		if utf8.RuneCountInString(body.Source) > 100 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.source", body.Source, utf8.RuneCountInString(body.Source), 100, false))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &notify.GoBackToSessionPayload{
+		Source: body.Source,
+	}
+
+	return v, nil
+}
+
 // BuildListPayload builds the payload for the notify list endpoint from CLI
 // flags.
 func BuildListPayload(notifyListLimit string) (*notify.ListPayload, error) {

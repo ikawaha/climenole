@@ -15,27 +15,31 @@ import (
 
 // Endpoints wraps the "notify" service endpoints.
 type Endpoints struct {
-	Send      goa.Endpoint
-	Ack       goa.Endpoint
-	Snooze    goa.Endpoint
-	SetQuiet  goa.Endpoint
-	GetQuiet  goa.Endpoint
-	ListTodos goa.Endpoint
-	GoBack    goa.Endpoint
-	List      goa.Endpoint
+	Send            goa.Endpoint
+	Ack             goa.Endpoint
+	Snooze          goa.Endpoint
+	SetQuiet        goa.Endpoint
+	GetQuiet        goa.Endpoint
+	ListTodos       goa.Endpoint
+	GoBack          goa.Endpoint
+	ListSessions    goa.Endpoint
+	GoBackToSession goa.Endpoint
+	List            goa.Endpoint
 }
 
 // NewEndpoints wraps the methods of the "notify" service with endpoints.
 func NewEndpoints(s Service) *Endpoints {
 	return &Endpoints{
-		Send:      NewSendEndpoint(s),
-		Ack:       NewAckEndpoint(s),
-		Snooze:    NewSnoozeEndpoint(s),
-		SetQuiet:  NewSetQuietEndpoint(s),
-		GetQuiet:  NewGetQuietEndpoint(s),
-		ListTodos: NewListTodosEndpoint(s),
-		GoBack:    NewGoBackEndpoint(s),
-		List:      NewListEndpoint(s),
+		Send:            NewSendEndpoint(s),
+		Ack:             NewAckEndpoint(s),
+		Snooze:          NewSnoozeEndpoint(s),
+		SetQuiet:        NewSetQuietEndpoint(s),
+		GetQuiet:        NewGetQuietEndpoint(s),
+		ListTodos:       NewListTodosEndpoint(s),
+		GoBack:          NewGoBackEndpoint(s),
+		ListSessions:    NewListSessionsEndpoint(s),
+		GoBackToSession: NewGoBackToSessionEndpoint(s),
+		List:            NewListEndpoint(s),
 	}
 }
 
@@ -48,6 +52,8 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.GetQuiet = m(e.GetQuiet)
 	e.ListTodos = m(e.ListTodos)
 	e.GoBack = m(e.GoBack)
+	e.ListSessions = m(e.ListSessions)
+	e.GoBackToSession = m(e.GoBackToSession)
 	e.List = m(e.List)
 }
 
@@ -109,6 +115,23 @@ func NewGoBackEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
 		p := req.(*GoBackPayload)
 		return s.GoBack(ctx, p)
+	}
+}
+
+// NewListSessionsEndpoint returns an endpoint function that calls the method
+// "list_sessions" of service "notify".
+func NewListSessionsEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		return s.ListSessions(ctx)
+	}
+}
+
+// NewGoBackToSessionEndpoint returns an endpoint function that calls the
+// method "go_back_to_session" of service "notify".
+func NewGoBackToSessionEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*GoBackToSessionPayload)
+		return s.GoBackToSession(ctx, p)
 	}
 }
 

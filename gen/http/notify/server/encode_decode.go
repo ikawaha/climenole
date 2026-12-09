@@ -397,6 +397,89 @@ func EncodeGoBackError(encoder func(context.Context, http.ResponseWriter) goahtt
 	}
 }
 
+// EncodeListSessionsResponse returns an encoder for responses returned by the
+// notify list_sessions endpoint.
+func EncodeListSessionsResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*notify.ListSessionsResult)
+		enc := encoder(ctx, w)
+		body := NewListSessionsResponseBody(res)
+		w.WriteHeader(http.StatusOK)
+		return enc.Encode(body)
+	}
+}
+
+// EncodeGoBackToSessionResponse returns an encoder for responses returned by
+// the notify go_back_to_session endpoint.
+func EncodeGoBackToSessionResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*notify.GoBackToSessionResult)
+		enc := encoder(ctx, w)
+		body := NewGoBackToSessionResponseBody(res)
+		w.WriteHeader(http.StatusOK)
+		return enc.Encode(body)
+	}
+}
+
+// DecodeGoBackToSessionRequest returns a decoder for requests sent to the
+// notify go_back_to_session endpoint.
+func DecodeGoBackToSessionRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*notify.GoBackToSessionPayload, error) {
+	return func(r *http.Request) (*notify.GoBackToSessionPayload, error) {
+		var payload *notify.GoBackToSessionPayload
+		var (
+			body GoBackToSessionRequestBody
+			err  error
+		)
+		err = decoder(r).Decode(&body)
+		if err != nil {
+			if errors.Is(err, io.EOF) {
+				return payload, goa.MissingPayloadError()
+			}
+			var gerr *goa.ServiceError
+			if errors.As(err, &gerr) {
+				return payload, gerr
+			}
+			return payload, goa.DecodePayloadError(err.Error())
+		}
+		err = ValidateGoBackToSessionRequestBody(&body)
+		if err != nil {
+			return payload, err
+		}
+		payload = NewGoBackToSessionPayload(&body)
+
+		return payload, nil
+	}
+}
+
+// EncodeGoBackToSessionError returns an encoder for errors returned by the
+// go_back_to_session notify endpoint.
+func EncodeGoBackToSessionError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "not_found":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGoBackToSessionNotFoundResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusNotFound)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
 // EncodeListResponse returns an encoder for responses returned by the notify
 // list endpoint.
 func EncodeListResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
@@ -485,6 +568,22 @@ func marshalNotifyNotificationToNotificationResponseBody(v *notify.Notification)
 		}
 	} else {
 		res.Channels = []string{}
+	}
+
+	return res
+}
+
+// marshalNotifySessionToSessionResponseBody builds a value of type
+// *SessionResponseBody from a value of type *notify.Session.
+func marshalNotifySessionToSessionResponseBody(v *notify.Session) *SessionResponseBody {
+	res := &SessionResponseBody{
+		Source:  v.Source,
+		Branch:  v.Branch,
+		State:   v.State,
+		Since:   v.Since,
+		Todo:    v.Todo,
+		Message: v.Message,
+		Updated: v.Updated,
 	}
 
 	return res

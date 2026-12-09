@@ -18,15 +18,17 @@ import (
 
 // Server lists the notify service endpoint HTTP handlers.
 type Server struct {
-	Mounts    []*MountPoint
-	Send      http.Handler
-	Ack       http.Handler
-	Snooze    http.Handler
-	SetQuiet  http.Handler
-	GetQuiet  http.Handler
-	ListTodos http.Handler
-	GoBack    http.Handler
-	List      http.Handler
+	Mounts          []*MountPoint
+	Send            http.Handler
+	Ack             http.Handler
+	Snooze          http.Handler
+	SetQuiet        http.Handler
+	GetQuiet        http.Handler
+	ListTodos       http.Handler
+	GoBack          http.Handler
+	ListSessions    http.Handler
+	GoBackToSession http.Handler
+	List            http.Handler
 }
 
 // MountPoint holds information about the mounted endpoints.
@@ -63,16 +65,20 @@ func New(
 			{"GetQuiet", "GET", "/api/quiet"},
 			{"ListTodos", "GET", "/api/todos"},
 			{"GoBack", "POST", "/api/notifications/{id}/go-back"},
+			{"ListSessions", "GET", "/api/sessions"},
+			{"GoBackToSession", "POST", "/api/sessions/go-back"},
 			{"List", "GET", "/api/notifications"},
 		},
-		Send:      NewSendHandler(e.Send, mux, decoder, encoder, errhandler, formatter),
-		Ack:       NewAckHandler(e.Ack, mux, decoder, encoder, errhandler, formatter),
-		Snooze:    NewSnoozeHandler(e.Snooze, mux, decoder, encoder, errhandler, formatter),
-		SetQuiet:  NewSetQuietHandler(e.SetQuiet, mux, decoder, encoder, errhandler, formatter),
-		GetQuiet:  NewGetQuietHandler(e.GetQuiet, mux, decoder, encoder, errhandler, formatter),
-		ListTodos: NewListTodosHandler(e.ListTodos, mux, decoder, encoder, errhandler, formatter),
-		GoBack:    NewGoBackHandler(e.GoBack, mux, decoder, encoder, errhandler, formatter),
-		List:      NewListHandler(e.List, mux, decoder, encoder, errhandler, formatter),
+		Send:            NewSendHandler(e.Send, mux, decoder, encoder, errhandler, formatter),
+		Ack:             NewAckHandler(e.Ack, mux, decoder, encoder, errhandler, formatter),
+		Snooze:          NewSnoozeHandler(e.Snooze, mux, decoder, encoder, errhandler, formatter),
+		SetQuiet:        NewSetQuietHandler(e.SetQuiet, mux, decoder, encoder, errhandler, formatter),
+		GetQuiet:        NewGetQuietHandler(e.GetQuiet, mux, decoder, encoder, errhandler, formatter),
+		ListTodos:       NewListTodosHandler(e.ListTodos, mux, decoder, encoder, errhandler, formatter),
+		GoBack:          NewGoBackHandler(e.GoBack, mux, decoder, encoder, errhandler, formatter),
+		ListSessions:    NewListSessionsHandler(e.ListSessions, mux, decoder, encoder, errhandler, formatter),
+		GoBackToSession: NewGoBackToSessionHandler(e.GoBackToSession, mux, decoder, encoder, errhandler, formatter),
+		List:            NewListHandler(e.List, mux, decoder, encoder, errhandler, formatter),
 	}
 }
 
@@ -88,6 +94,8 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.GetQuiet = m(s.GetQuiet)
 	s.ListTodos = m(s.ListTodos)
 	s.GoBack = m(s.GoBack)
+	s.ListSessions = m(s.ListSessions)
+	s.GoBackToSession = m(s.GoBackToSession)
 	s.List = m(s.List)
 }
 
@@ -103,6 +111,8 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountGetQuietHandler(mux, h.GetQuiet)
 	MountListTodosHandler(mux, h.ListTodos)
 	MountGoBackHandler(mux, h.GoBack)
+	MountListSessionsHandler(mux, h.ListSessions)
+	MountGoBackToSessionHandler(mux, h.GoBackToSession)
 	MountListHandler(mux, h.List)
 }
 
@@ -445,6 +455,105 @@ func NewGoBackHandler(
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
 		ctx = context.WithValue(ctx, goa.MethodKey, "go_back")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "notify")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountListSessionsHandler configures the mux to serve the "notify" service
+// "list_sessions" endpoint.
+func MountListSessionsHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("GET", "/api/sessions", f)
+}
+
+// NewListSessionsHandler creates a HTTP handler which loads the HTTP request
+// and calls the "notify" service "list_sessions" endpoint.
+func NewListSessionsHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		encodeResponse = EncodeListSessionsResponse(encoder)
+		encodeError    = goahttp.ErrorEncoder(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "list_sessions")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "notify")
+		var err error
+		res, err := endpoint(ctx, nil)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountGoBackToSessionHandler configures the mux to serve the "notify" service
+// "go_back_to_session" endpoint.
+func MountGoBackToSessionHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/api/sessions/go-back", f)
+}
+
+// NewGoBackToSessionHandler creates a HTTP handler which loads the HTTP
+// request and calls the "notify" service "go_back_to_session" endpoint.
+func NewGoBackToSessionHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeGoBackToSessionRequest(mux, decoder)
+		encodeResponse = EncodeGoBackToSessionResponse(encoder)
+		encodeError    = EncodeGoBackToSessionError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "go_back_to_session")
 		ctx = context.WithValue(ctx, goa.ServiceKey, "notify")
 		payload, err := decodeRequest(r)
 		if err != nil {

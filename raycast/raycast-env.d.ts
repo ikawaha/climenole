@@ -18,10 +18,14 @@ declare type Preferences = ExtensionPreferences
 declare namespace Preferences {
   /** Preferences accessible in the `todos` command */
   export type Todos = ExtensionPreferences & {}
+  /** Preferences accessible in the `sessions` command */
+  export type Sessions = ExtensionPreferences & {}
 }
 
 declare namespace Arguments {
   /** Arguments passed to the `todos` command */
   export type Todos = {}
+  /** Arguments passed to the `sessions` command */
+  export type Sessions = {}
 }
 

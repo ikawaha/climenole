@@ -115,13 +115,13 @@ TODO の窓の上には、Claude のセッションごとの状態が出ます�
 
 MCP の instructions で、Claude にはこれらの通知に `todo`（ユーザーにしてほしいことを、チェックを付けられる短い文で。例:「マイグレーションの計画を見て承認する」）を付けるよう頼んでいます。`todo` は TODO の項目とバナーの見出しになり、その下に `message`（何が起きたか）が出ます。フックから来る通知には `todo` がないので、message を出します。
 
-**Raycast から**: [`raycast/`](raycast) の拡張で、残っている TODO を source ごとに一覧できます。Enter で、通知をクリックしたときと同じようにセッションに戻り、⌘D で済みにし、⌘S でスヌーズします。Raycast Store にはないので、チェックアウトから読み込みます（Node.js 22 以上）:
+**Raycast から**: [`raycast/`](raycast) の拡張には 2 つのコマンドがあります。**TODOs** は残っている TODO を source ごとに一覧し、Enter で通知をクリックしたときと同じようにセッションに戻り、⌘D で済みにし、⌘S でスヌーズします。**Sessions** は TODO の窓と同じように Claude のセッションを状態ごとに一覧し、Enter でそのセッションに戻ります。Raycast Store にはないので、チェックアウトから読み込みます（Node.js 22 以上）:
 
 ```sh
 cd raycast && npm install && npm run dev   # Raycast に読み込む。Ctrl-C で止めても、コマンドは残る
 ```
 
-REST API の `GET /api/todos` と `POST /api/notifications/{id}/go-back` を使います。セッションに戻るには、climenole のアプリ（`climenole serve` ではなく）と、フックが知らせるセッションの居場所が要ります。
+REST API の `GET /api/todos`・`POST /api/notifications/{id}/go-back`・`GET /api/sessions`・`POST /api/sessions/go-back` を使います。セッションに戻るには、climenole のアプリ（`climenole serve` ではなく）と、フックが知らせるセッションの居場所が要ります。
 
 ### 離席中はスマホへ転送する
 

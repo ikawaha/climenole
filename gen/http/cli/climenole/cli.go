@@ -23,7 +23,7 @@ import (
 //	command (subcommand1|subcommand2|...)
 func UsageCommands() []string {
 	return []string{
-		"notify (send|ack|snooze|set-quiet|get-quiet|list-todos|go-back|list)",
+		"notify (send|ack|snooze|set-quiet|get-quiet|list-todos|go-back|list-sessions|go-back-to-session|list)",
 	}
 }
 
@@ -84,6 +84,11 @@ func ParseEndpoint(
 		notifyGoBackFlags  = flag.NewFlagSet("go-back", flag.ExitOnError)
 		notifyGoBackIDFlag = new(cliStringFlag)
 
+		notifyListSessionsFlags = flag.NewFlagSet("list-sessions", flag.ExitOnError)
+
+		notifyGoBackToSessionFlags    = flag.NewFlagSet("go-back-to-session", flag.ExitOnError)
+		notifyGoBackToSessionBodyFlag = new(cliStringFlag)
+
 		notifyListFlags     = flag.NewFlagSet("list", flag.ExitOnError)
 		notifyListLimitFlag = notifyListFlags.String("limit", "20", "")
 	)
@@ -93,6 +98,7 @@ func ParseEndpoint(
 	notifySnoozeFlags.Var(notifySnoozeIDFlag, "id", "ID of the notification")
 	notifySetQuietFlags.Var(notifySetQuietBodyFlag, "body", "")
 	notifyGoBackFlags.Var(notifyGoBackIDFlag, "id", "ID of the notification")
+	notifyGoBackToSessionFlags.Var(notifyGoBackToSessionBodyFlag, "body", "")
 
 	notifyFlags.Usage = notifyUsage
 	notifySendFlags.Usage = notifySendUsage
@@ -102,6 +108,8 @@ func ParseEndpoint(
 	notifyGetQuietFlags.Usage = notifyGetQuietUsage
 	notifyListTodosFlags.Usage = notifyListTodosUsage
 	notifyGoBackFlags.Usage = notifyGoBackUsage
+	notifyListSessionsFlags.Usage = notifyListSessionsUsage
+	notifyGoBackToSessionFlags.Usage = notifyGoBackToSessionUsage
 	notifyListFlags.Usage = notifyListUsage
 
 	if err := flag.CommandLine.Parse(os.Args[1:]); err != nil {
@@ -159,6 +167,12 @@ func ParseEndpoint(
 			case "go-back":
 				epf = notifyGoBackFlags
 
+			case "list-sessions":
+				epf = notifyListSessionsFlags
+
+			case "go-back-to-session":
+				epf = notifyGoBackToSessionFlags
+
 			case "list":
 				epf = notifyListFlags
 
@@ -206,6 +220,11 @@ func ParseEndpoint(
 			case "go-back":
 				endpoint = c.GoBack()
 				data, err = notifyc.BuildGoBackPayload(notifyGoBackIDFlag.value)
+			case "list-sessions":
+				endpoint = c.ListSessions()
+			case "go-back-to-session":
+				endpoint = c.GoBackToSession()
+				data, err = notifyc.BuildGoBackToSessionPayload(notifyGoBackToSessionBodyFlag.value)
 			case "list":
 				endpoint = c.List()
 				data, err = notifyc.BuildListPayload(*notifyListLimitFlag)
@@ -231,6 +250,8 @@ func notifyUsage() {
 	fmt.Fprintln(os.Stderr, `    get-quiet: Tell whether the notifications are muted or quiet now.`)
 	fmt.Fprintln(os.Stderr, `    list-todos: List the TODOs of the user that are open: the notifications of error and attention not acknowledged, the oldest first.`)
 	fmt.Fprintln(os.Stderr, `    go-back: Go back to the session a notification came from, as a click on it does: bring its app to the front, and its terminal (the pane of Herdr, the tab of Terminal or iTerm2). It does not acknowledge the notification.`)
+	fmt.Fprintln(os.Stderr, `    list-sessions: List the sessions of Claude told of in the last 12 hours, by their state: the waiting ones first, the one that waits the longest first; then the failed, the working and the finished ones, the latest first.`)
+	fmt.Fprintln(os.Stderr, `    go-back-to-session: Go back to a session of Claude, as a click on it in the TODO window does: bring its app to the front, and its terminal.`)
 	fmt.Fprintln(os.Stderr, `    list: List the notifications sent, the newest first.`)
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Additional help:")
@@ -358,6 +379,40 @@ func notifyGoBackUsage() {
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
 	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "notify go-back --id 844826167081919568")
+}
+
+func notifyListSessionsUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] notify list-sessions", os.Args[0])
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `List the sessions of Claude told of in the last 12 hours, by their state: the waiting ones first, the one that waits the longest first; then the failed, the working and the finished ones, the latest first.`)
+
+	// Flags list
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "notify list-sessions")
+}
+
+func notifyGoBackToSessionUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] notify go-back-to-session", os.Args[0])
+	fmt.Fprint(os.Stderr, " -body JSON")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Go back to a session of Claude, as a click on it in the TODO window does: bring its app to the front, and its terminal.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -body JSON: `)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "notify go-back-to-session --body '{\n      \"source\": \"jc\"\n   }'")
 }
 
 func notifyListUsage() {

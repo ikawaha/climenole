@@ -640,6 +640,167 @@ func DecodeGoBackResponse(decoder func(*http.Response) goahttp.Decoder, restoreB
 	}
 }
 
+// BuildListSessionsRequest instantiates a HTTP request object with method and
+// path set to call the "notify" service "list_sessions" endpoint
+func (c *Client) BuildListSessionsRequest(ctx context.Context, v any) (*http.Request, error) {
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ListSessionsNotifyPath()}
+	req, err := http.NewRequest("GET", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("notify", "list_sessions", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// DecodeListSessionsResponse returns a decoder for responses returned by the
+// notify list_sessions endpoint. restoreBody controls whether the response
+// body should be restored after having been read.
+func DecodeListSessionsResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("notify", "list_sessions", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("notify", "list_sessions", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body ListSessionsResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("notify", "list_sessions", err)
+			}
+			err = ValidateListSessionsResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("notify", "list_sessions", err)
+			}
+			res := NewListSessionsResultOK(&body)
+			return res, nil
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("notify", "list_sessions", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("notify", "list_sessions", resp.StatusCode, string(body))
+		}
+	}
+}
+
+// BuildGoBackToSessionRequest instantiates a HTTP request object with method
+// and path set to call the "notify" service "go_back_to_session" endpoint
+func (c *Client) BuildGoBackToSessionRequest(ctx context.Context, v any) (*http.Request, error) {
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: GoBackToSessionNotifyPath()}
+	req, err := http.NewRequest("POST", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("notify", "go_back_to_session", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeGoBackToSessionRequest returns an encoder for requests sent to the
+// notify go_back_to_session server.
+func EncodeGoBackToSessionRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*notify.GoBackToSessionPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("notify", "go_back_to_session", "*notify.GoBackToSessionPayload", v)
+		}
+		body := NewGoBackToSessionRequestBody(p)
+		if err := encoder(req).Encode(&body); err != nil {
+			return goahttp.ErrEncodingError("notify", "go_back_to_session", err)
+		}
+		return nil
+	}
+}
+
+// DecodeGoBackToSessionResponse returns a decoder for responses returned by
+// the notify go_back_to_session endpoint. restoreBody controls whether the
+// response body should be restored after having been read.
+// DecodeGoBackToSessionResponse may return the following errors:
+//   - "not_found" (type *goa.ServiceError): http.StatusNotFound
+//   - error: internal error
+func DecodeGoBackToSessionResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("notify", "go_back_to_session", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("notify", "go_back_to_session", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body GoBackToSessionResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("notify", "go_back_to_session", err)
+			}
+			err = ValidateGoBackToSessionResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("notify", "go_back_to_session", err)
+			}
+			res := NewGoBackToSessionResultOK(&body)
+			return res, nil
+		case http.StatusNotFound:
+			var (
+				body GoBackToSessionNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("notify", "go_back_to_session", err)
+			}
+			err = ValidateGoBackToSessionNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("notify", "go_back_to_session", err)
+			}
+			return nil, NewGoBackToSessionNotFound(&body)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("notify", "go_back_to_session", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("notify", "go_back_to_session", resp.StatusCode, string(body))
+		}
+	}
+}
+
 // BuildListRequest instantiates a HTTP request object with method and path set
 // to call the "notify" service "list" endpoint
 func (c *Client) BuildListRequest(ctx context.Context, v any) (*http.Request, error) {
@@ -766,6 +927,22 @@ func unmarshalNotificationResponseBodyToNotifyNotification(v *NotificationRespon
 	res.Channels = make([]string, len(v.Channels))
 	for i, val := range v.Channels {
 		res.Channels[i] = val
+	}
+
+	return res
+}
+
+// unmarshalSessionResponseBodyToNotifySession builds a value of type
+// *notify.Session from a value of type *SessionResponseBody.
+func unmarshalSessionResponseBodyToNotifySession(v *SessionResponseBody) *notify.Session {
+	res := &notify.Session{
+		Source:  *v.Source,
+		Branch:  v.Branch,
+		State:   *v.State,
+		Since:   *v.Since,
+		Todo:    v.Todo,
+		Message: v.Message,
+		Updated: *v.Updated,
 	}
 
 	return res
