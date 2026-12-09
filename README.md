@@ -76,7 +76,7 @@ A click on a banner acknowledges it; its buttons "In 5 min" and "In 15 min" snoo
 
 **Quiet for a while**: in a meeting, make the notifications quiet with "Quiet for a while" in the menu (30 minutes, 1 hour, 2 hours, until 9 in the morning) or `climenole quiet 1h`. Meanwhile, the notifications are kept in the history and nothing is told, repeats and snoozes neither; when it is over, the ones still open are summed up in one ("N notifications came while it was quiet"). It goes on after a restart of the app, with a `z` beside the balloon in the menu bar. Claude learns from `muted` and `quiet_until` in the result of notify that you were not told. "Mute" stops them until you unmute.
 
-Pass `channels` (`notification`, `banner`, `flash`, `sound`, `speech`) and `sound` to choose otherwise for one notification; change the defaults of the levels in the [configuration](#configuration). When the notification center does not allow climenole, notifications are shown as banners.
+Pass `channels` (`notification`, `banner`, `flash`, `sound`, `speech`) and `sound` to choose otherwise for one notification; change the defaults of the levels in the [configuration](#configuration). When the notification center does not allow climenole, notifications are shown as banners. On macOS, `speech` reads in the voice of the system, or, for a text in another language than the system (English on a Mac in Japanese), in a voice of that language (Samantha, Kyoko).
 
 ## Configuration
 
