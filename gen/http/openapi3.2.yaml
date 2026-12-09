@@ -354,6 +354,74 @@ paths:
                             example:
                                 muted: false
                                 quiet_until: "2001-02-12T18:03:44Z"
+    /api/sessions:
+        get:
+            tags:
+                - notify
+            summary: list_sessions notify
+            description: 'List the sessions of Claude told of in the last 12 hours, by their state: the waiting ones first, the one that waits the longest first; then the failed, the working and the finished ones, the latest first.'
+            operationId: notify#list_sessions
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ListSessionsResponseBody'
+                            example:
+                                sessions:
+                                    - branch: feat/todo
+                                      message: Ullam est hic odio perferendis.
+                                      since: "1972-03-07T21:49:52Z"
+                                      source: climenole
+                                      state: failed
+                                      todo: Impedit qui quia repellat minima.
+                                      updated: "1972-04-06T00:39:37Z"
+                                    - branch: feat/todo
+                                      message: Ullam est hic odio perferendis.
+                                      since: "1972-03-07T21:49:52Z"
+                                      source: climenole
+                                      state: failed
+                                      todo: Impedit qui quia repellat minima.
+                                      updated: "1972-04-06T00:39:37Z"
+    /api/sessions/go-back:
+        post:
+            tags:
+                - notify
+            summary: go_back_to_session notify
+            description: 'Go back to a session of Claude, as a click on it in the TODO window does: bring its app to the front, and its terminal.'
+            operationId: notify#go_back_to_session
+            requestBody:
+                description: Request body for go_back_to_session.
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/GoBackToSessionRequestBody'
+                        example:
+                            source: jc
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/GoBackResponseBody'
+                            example:
+                                went: true
+                "404":
+                    description: 'not_found: No session has the source'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: not_found
+                                temporary: false
+                                timeout: false
     /api/todos:
         get:
             tags:
@@ -506,6 +574,61 @@ components:
                 went: false
             required:
                 - went
+        GoBackToSessionRequestBody:
+            type: object
+            properties:
+                source:
+                    type: string
+                    description: The source of the session
+                    example: jc
+                    minLength: 1
+                    maxLength: 100
+            description: Request body for go_back_to_session.
+            example:
+                source: jc
+            required:
+                - source
+        ListSessionsResponseBody:
+            type: object
+            properties:
+                sessions:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/Session'
+                    description: The sessions
+                    example:
+                        - branch: feat/todo
+                          message: Ullam est hic odio perferendis.
+                          since: "1972-03-07T21:49:52Z"
+                          source: climenole
+                          state: failed
+                          todo: Impedit qui quia repellat minima.
+                          updated: "1972-04-06T00:39:37Z"
+                        - branch: feat/todo
+                          message: Ullam est hic odio perferendis.
+                          since: "1972-03-07T21:49:52Z"
+                          source: climenole
+                          state: failed
+                          todo: Impedit qui quia repellat minima.
+                          updated: "1972-04-06T00:39:37Z"
+            example:
+                sessions:
+                    - branch: feat/todo
+                      message: Ullam est hic odio perferendis.
+                      since: "1972-03-07T21:49:52Z"
+                      source: climenole
+                      state: failed
+                      todo: Impedit qui quia repellat minima.
+                      updated: "1972-04-06T00:39:37Z"
+                    - branch: feat/todo
+                      message: Ullam est hic odio perferendis.
+                      since: "1972-03-07T21:49:52Z"
+                      source: climenole
+                      state: failed
+                      todo: Impedit qui quia repellat minima.
+                      updated: "1972-04-06T00:39:37Z"
+            required:
+                - sessions
         ListTodosResponseBody:
             type: object
             properties:
@@ -989,6 +1112,58 @@ components:
                 todo: Approve the migration plan
             required:
                 - message
+        Session:
+            type: object
+            properties:
+                branch:
+                    type: string
+                    description: The git branch of the session
+                    example: feat/todo
+                message:
+                    type: string
+                    description: The message of the notification that told it waits or failed
+                    example: Ullam est hic odio perferendis.
+                since:
+                    type: string
+                    description: When it came to its state
+                    example: "1972-03-07T21:49:52Z"
+                    format: date-time
+                source:
+                    type: string
+                    description: 'The source of the session: the name of its working directory'
+                    example: climenole
+                state:
+                    type: string
+                    description: waiting (Claude waits for the user), failed (a task failed), working (the user answered, and Claude works) or finished (Claude finished its turn)
+                    example: failed
+                    enum:
+                        - waiting
+                        - failed
+                        - working
+                        - finished
+                todo:
+                    type: string
+                    description: 'What it waits for, or what to do about its failure: the todo of the notification that told it'
+                    example: Impedit qui quia repellat minima.
+                updated:
+                    type: string
+                    description: The last time the session was told of
+                    example: "1972-04-06T00:39:37Z"
+                    format: date-time
+            description: The state of a session of Claude, as its notifications and the hooks tell
+            example:
+                branch: feat/todo
+                message: Ullam est hic odio perferendis.
+                since: "1972-03-07T21:49:52Z"
+                source: climenole
+                state: failed
+                todo: Impedit qui quia repellat minima.
+                updated: "1972-04-06T00:39:37Z"
+            required:
+                - source
+                - state
+                - since
+                - updated
         SetQuietRequestBody:
             type: object
             properties:

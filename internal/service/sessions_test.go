@@ -277,3 +277,46 @@ func TestQuietTurn(t *testing.T) {
 		t.Errorf("told %d, want 5 with no quiet turn", len(r.got))
 	}
 }
+
+func TestListSessionsAndGoBack(t *testing.T) {
+	ctx := context.Background()
+	s := New(&recorder{})
+	at := time.Date(2026, 12, 9, 10, 0, 0, 0, time.UTC)
+	s.now = func() time.Time { return at }
+	s.Send(ctx, &notify.SendPayload{Message: "Pick a name", Level: Attention, Todo: ptr("Choose the name"),
+		Source: ptr("a"), Branch: ptr("main"), App: ptr("com.apple.Terminal"), Terminal: ptr("tty:/dev/ttys001")})
+	at = at.Add(time.Minute)
+	s.Ack(ctx, &notify.AckPayload{Source: ptr("b")})
+
+	res, err := s.ListSessions(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Sessions) != 2 {
+		t.Fatalf("ListSessions = %+v, want 2", res.Sessions)
+	}
+	a := res.Sessions[0]
+	if a.Source != "a" || a.State != Waiting || a.Branch == nil || *a.Branch != "main" ||
+		a.Todo == nil || *a.Todo != "Choose the name" || a.Since != "2026-12-09T10:00:00Z" {
+		t.Errorf("first = %+v, want a, waiting", a)
+	}
+	if b := res.Sessions[1]; b.Source != "b" || b.State != Working || b.Branch != nil || b.Todo != nil {
+		t.Errorf("second = %+v, want b, working", b)
+	}
+
+	went := make(chan [2]string, 1)
+	s.SetGoBack(func(app, terminal string) { went <- [2]string{app, terminal} })
+	if r, err := s.GoBackToSession(ctx, &notify.GoBackToSessionPayload{Source: "a"}); err != nil || !r.Went {
+		t.Fatalf("GoBackToSession(a) = %+v, %v; want went", r, err)
+	}
+	if got := <-went; got != [2]string{"com.apple.Terminal", "tty:/dev/ttys001"} {
+		t.Errorf("went to %v", got)
+	}
+	// b has no app: the hooks have not told where it runs.
+	if r, _ := s.GoBackToSession(ctx, &notify.GoBackToSessionPayload{Source: "b"}); r.Went {
+		t.Error("went to a session of no app")
+	}
+	if _, err := s.GoBackToSession(ctx, &notify.GoBackToSessionPayload{Source: "none"}); err == nil {
+		t.Error("no error for no session")
+	}
+}

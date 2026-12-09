@@ -1,7 +1,8 @@
 // The open TODOs of climenole, by the source they came from: Enter goes back
 // to the session, as a click on the notification does.
-import { Action, ActionPanel, closeMainWindow, Color, getPreferenceValues, Icon, List, showToast, Toast } from "@raycast/api";
+import { Action, ActionPanel, closeMainWindow, Color, Icon, List, showToast } from "@raycast/api";
 import { useFetch } from "@raycast/utils";
+import { ago, attempt, base, notKnown, post } from "./api";
 
 type Notification = {
   id: number;
@@ -15,40 +16,10 @@ type Notification = {
   snoozed_until?: string;
 };
 
-const base = () => `http://${getPreferenceValues<{ address?: string }>().address || "127.0.0.1:7320"}`;
-
-async function post(path: string, body?: unknown): Promise<Record<string, unknown>> {
-  const res = await fetch(base() + path, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body ?? {}),
-  });
-  if (!res.ok) {
-    throw new Error(`${res.status} ${await res.text()}`);
-  }
-  return (await res.json()) as Record<string, unknown>;
-}
-
-async function attempt(title: string, f: () => Promise<void>) {
-  try {
-    await f();
-  } catch (err) {
-    await showToast({ style: Toast.Style.Failure, title, message: String(err) });
-  }
-}
-
 const levels: Record<string, { source: Icon; tintColor: Color; tooltip: string }> = {
   attention: { source: Icon.Bell, tintColor: Color.Blue, tooltip: "Waiting for you" },
   error: { source: Icon.XMarkCircle, tintColor: Color.Red, tooltip: "Failed" },
 };
-
-function ago(at: string): string {
-  const minutes = Math.floor((Date.now() - new Date(at).getTime()) / 60000);
-  if (minutes < 1) return "just now";
-  if (minutes < 60) return `${minutes} min`;
-  if (minutes < 24 * 60) return `${Math.floor(minutes / 60)} h`;
-  return new Date(at).toLocaleDateString();
-}
 
 export default function Command() {
   const { data, isLoading, error, revalidate } = useFetch<{ todos: Notification[] }>(`${base()}/api/todos`, {
@@ -104,11 +75,7 @@ export default function Command() {
                           if (res.went) {
                             await closeMainWindow();
                           } else {
-                            await showToast({
-                              style: Toast.Style.Failure,
-                              title: "Where the session runs is not known",
-                              message: "The hooks of Claude Code tell it, to the app of climenole.",
-                            });
+                            await notKnown();
                           }
                         })
                       }

@@ -44,6 +44,16 @@ func GoBackNotifyPath(id int64) string {
 	return fmt.Sprintf("/api/notifications/%v/go-back", id)
 }
 
+// ListSessionsNotifyPath returns the URL path to the notify service list_sessions HTTP endpoint.
+func ListSessionsNotifyPath() string {
+	return "/api/sessions"
+}
+
+// GoBackToSessionNotifyPath returns the URL path to the notify service go_back_to_session HTTP endpoint.
+func GoBackToSessionNotifyPath() string {
+	return "/api/sessions/go-back"
+}
+
 // ListNotifyPath returns the URL path to the notify service list HTTP endpoint.
 func ListNotifyPath() string {
 	return "/api/notifications"

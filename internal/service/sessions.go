@@ -2,8 +2,12 @@ package service
 
 import (
 	"cmp"
+	"context"
+	"fmt"
 	"slices"
 	"time"
+
+	notify "github.com/ikawaha/climenole/gen/notify"
 )
 
 // The states of a session of Claude, as its notifications and the hooks
@@ -217,4 +221,40 @@ func (s *Service) SessionOf(source string) (Session, bool) {
 	}
 	return Session{Source: source, Branch: k.branch, Terminal: k.terminal, App: k.app, State: k.state,
 		Since: k.since, Todo: k.todo, Message: k.message, Updated: k.updated}, true
+}
+
+// ListSessions lists the sessions as Sessions does.
+func (s *Service) ListSessions(context.Context) (*notify.ListSessionsResult, error) {
+	res := &notify.ListSessionsResult{Sessions: []*notify.Session{}}
+	for _, k := range s.Sessions() {
+		w := &notify.Session{Source: k.Source, State: k.State,
+			Since: k.Since.Format(time.RFC3339), Updated: k.Updated.Format(time.RFC3339)}
+		if k.Branch != "" {
+			w.Branch = &k.Branch
+		}
+		if k.Todo != "" {
+			w.Todo = &k.Todo
+		}
+		if k.Message != "" {
+			w.Message = &k.Message
+		}
+		res.Sessions = append(res.Sessions, w)
+	}
+	return res, nil
+}
+
+// GoBackToSession goes back to the session of p.Source, without waiting.
+func (s *Service) GoBackToSession(_ context.Context, p *notify.GoBackToSessionPayload) (*notify.GoBackToSessionResult, error) {
+	k, ok := s.SessionOf(p.Source)
+	if !ok {
+		return nil, notify.MakeNotFound(fmt.Errorf("no session has the source %q", p.Source))
+	}
+	s.mu.Lock()
+	f := s.goBack
+	s.mu.Unlock()
+	if f == nil || k.App == "" {
+		return &notify.GoBackToSessionResult{Went: false}, nil
+	}
+	go f(k.App, k.Terminal)
+	return &notify.GoBackToSessionResult{Went: true}, nil
 }

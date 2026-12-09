@@ -113,6 +113,29 @@ var Quiet = Type("Quiet", func() {
 	})
 })
 
+// SessionType is the state of a session of Claude, as its notifications
+// and the hooks tell.
+var SessionType = Type("Session", func() {
+	Description("The state of a session of Claude, as its notifications and the hooks tell")
+	RequiredAttribute("source", String, "The source of the session: the name of its working directory", func() {
+		Example("climenole")
+	})
+	Attribute("branch", String, "The git branch of the session", func() {
+		Example("feat/todo")
+	})
+	RequiredAttribute("state", String, "waiting (Claude waits for the user), failed (a task failed), working (the user answered, and Claude works) or finished (Claude finished its turn)", func() {
+		Enum("waiting", "failed", "working", "finished")
+	})
+	RequiredAttribute("since", String, "When it came to its state", func() {
+		Format(FormatDateTime)
+	})
+	Attribute("todo", String, "What it waits for, or what to do about its failure: the todo of the notification that told it")
+	Attribute("message", String, "The message of the notification that told it waits or failed")
+	RequiredAttribute("updated", String, "The last time the session was told of", func() {
+		Format(FormatDateTime)
+	})
+})
+
 // Repeat is how a notification is told again until it is acknowledged.
 var Repeat = Type("Repeat", func() {
 	Description("Tell the notification again every every_minutes, until it is acknowledged or for_minutes are over")
@@ -260,8 +283,8 @@ var _ = Service("notify", func() {
 		})
 	})
 
-	// list_todos and go_back are for the user (launchers such as Raycast), not
-	// tools.
+	// list_todos, go_back, list_sessions and go_back_to_session are for the
+	// user (launchers such as Raycast), not tools.
 	Method("list_todos", func() {
 		Description("List the TODOs of the user that are open: the notifications of error and attention not acknowledged, the oldest first.")
 		Result(func() {
@@ -283,6 +306,34 @@ var _ = Service("notify", func() {
 		Error("not_found", ErrorResult, "No notification has the id")
 		HTTP(func() {
 			POST("/api/notifications/{id}/go-back")
+			Response("not_found", StatusNotFound)
+		})
+	})
+
+	Method("list_sessions", func() {
+		Description("List the sessions of Claude told of in the last 12 hours, by their state: the waiting ones first, the one that waits the longest first; then the failed, the working and the finished ones, the latest first.")
+		Result(func() {
+			RequiredAttribute("sessions", ArrayOf(SessionType), "The sessions")
+		})
+		HTTP(func() {
+			GET("/api/sessions")
+		})
+	})
+
+	Method("go_back_to_session", func() {
+		Description("Go back to a session of Claude, as a click on it in the TODO window does: bring its app to the front, and its terminal.")
+		Payload(func() {
+			RequiredAttribute("source", String, "The source of the session", func() {
+				MinLength(1)
+				MaxLength(100)
+			})
+		})
+		Result(func() {
+			RequiredAttribute("went", Boolean, "Whether it went back; false when the app of the session is not known, or climenole runs without the app")
+		})
+		Error("not_found", ErrorResult, "No session has the source")
+		HTTP(func() {
+			POST("/api/sessions/go-back")
 			Response("not_found", StatusNotFound)
 		})
 	})

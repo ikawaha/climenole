@@ -2,17 +2,27 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "climenole",
   "title": "climenole",
-  "description": "The TODOs that Claude left you in climenole: go back to the session, mark them as done, or snooze them.",
+  "description": "The TODOs and the sessions of Claude in climenole: go back to the session, mark the TODOs as done, or snooze them.",
   "icon": "icon.png",
   "author": "ikawaha",
   "license": "MIT",
-  "categories": ["Developer Tools", "Productivity"],
+  "categories": [
+    "Developer Tools",
+    "Productivity"
+  ],
   "commands": [
     {
       "name": "todos",
       "title": "TODOs",
       "subtitle": "climenole",
       "description": "List the open TODOs of climenole and go back to the session of one.",
+      "mode": "view"
+    },
+    {
+      "name": "sessions",
+      "title": "Sessions",
+      "subtitle": "climenole",
+      "description": "List the sessions of Claude by their state, and go back to one.",
       "mode": "view"
     }
   ],
