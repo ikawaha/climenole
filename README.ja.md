@@ -115,11 +115,13 @@ TODO の窓の上には、Claude のセッションごとの状態が出ます�
 
 MCP の instructions で、Claude にはこれらの通知に `todo`（ユーザーにしてほしいことを、チェックを付けられる短い文で。例:「マイグレーションの計画を見て承認する」）を付けるよう頼んでいます。`todo` は TODO の項目とバナーの見出しになり、その下に `message`（何が起きたか）が出ます。フックから来る通知には `todo` がないので、message を出します。
 
-**Raycast から**: [`raycast/`](raycast) の拡張には 2 つのコマンドがあります。**TODOs** は残っている TODO を source ごとに一覧し、Enter で通知をクリックしたときと同じようにセッションに戻り、⌘D で済みにし、⌘S でスヌーズします。**Sessions** は TODO の窓と同じように Claude のセッションを状態ごとに一覧し、Enter でそのセッションに戻ります。Raycast Store にはないので、チェックアウトから読み込みます（Node.js 22 以上）:
+**Raycast から**: [`raycast/`](raycast) の拡張には 2 つのコマンドがあります。**TODOs** は残っている TODO を source ごとに一覧し、Enter で通知をクリックしたときと同じようにセッションに戻り、⌘D で済みにし、⌘S でスヌーズします。**Sessions** は TODO の窓と同じように Claude のセッションを状態ごとに一覧し、Enter でそのセッションに戻ります。Raycast Store にはありません。Raycast が入っていれば、[インストールスクリプト](#はじめかた)が読み込むかを尋ねます。`-raycast` を付けると尋ねずに読み込みます（ほかの Mac でも `curl … | sh -s -- -raycast`）。Node.js 22 以上が要り、スクリプトは `PATH`、nodebrew、nvm、Homebrew から探します。Raycast はビルドした拡張を自分で持つので、チェックアウトは消してもかまいません。手で読み込むときは、チェックアウトで:
 
 ```sh
 cd raycast && npm install && npm run dev   # Raycast に読み込む。Ctrl-C で止めても、コマンドは残る
 ```
+
+更新するときは、インストールスクリプトを `-raycast` を付けてもう一度実行します（または `git pull` して上のコマンド）。
 
 REST API の `GET /api/todos`・`POST /api/notifications/{id}/go-back`・`GET /api/sessions`・`POST /api/sessions/go-back` を使います。セッションに戻るには、climenole のアプリ（`climenole serve` ではなく）と、フックが知らせるセッションの居場所が要ります。
 
@@ -148,7 +150,7 @@ forward:
 curl -fsSL https://raw.githubusercontent.com/ikawaha/climenole/main/app/install.sh | sh
 ```
 
-クローンしたリポジトリで、スクリプトを読んでから `./app/install.sh` を実行してもかまいません。`-user` を付けると `~/Applications` に入れます。ref を渡すと（`sh -s -- main`）ビルドするものを選べます。既定は最新のリリースで、リリースがまだないうちは `main` です。
+クローンしたリポジトリで、スクリプトを読んでから `./app/install.sh` を実行してもかまいません。`-user` を付けると `~/Applications` に入れます。Raycast が入っていれば、[Raycast の拡張](#todo)も読み込むかを尋ねます。`-raycast` で尋ねずに読み込み、`-no-raycast` で尋ねません。ref を渡すと（`sh -s -- main`）ビルドするものを選べます。既定は最新のリリースで、リリースがまだないうちは `main` です。
 
 メニューバーに叩き役が現れ、`127.0.0.1:7320` で MCP サーバーを開きます。メニューには、最近の通知、ミュート、試しの通知、登録コマンドのコピー、ログイン時の起動があります。通知センターを使うには、システム設定 › 通知 で climenole を許可してください。
 

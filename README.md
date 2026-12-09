@@ -114,11 +114,13 @@ Above the TODOs, the window shows each session of Claude by its state: the ones 
 
 The MCP instructions ask Claude to give `todo` with them: what it wants you to do, as a short sentence you can check off ("Approve the migration plan"). It heads the item, and the banner, with `message` (what happened) below it. Notifications from the hooks have none, and show the message.
 
-**From Raycast**: the extension in [`raycast/`](raycast) has two commands. **TODOs** lists the open TODOs by source: Enter goes back to the session, as a click on the notification does; ⌘D marks one as done, ⌘S snoozes it. **Sessions** lists the sessions of Claude by their state, as the TODO window does: Enter goes back to one. It is not in the Raycast Store; import it from the checkout (Node.js 22 or later):
+**From Raycast**: the extension in [`raycast/`](raycast) has two commands. **TODOs** lists the open TODOs by source: Enter goes back to the session, as a click on the notification does; ⌘D marks one as done, ⌘S snoozes it. **Sessions** lists the sessions of Claude by their state, as the TODO window does: Enter goes back to one. It is not in the Raycast Store. The [install script](#getting-started) imports it when Raycast is installed: it asks, or imports it at once with `-raycast` (on another Mac too: `curl … | sh -s -- -raycast`). It needs Node.js 22 or later; the script finds it in `PATH`, nodebrew, nvm or Homebrew. Raycast keeps the extension built, so the checkout may go. By hand, in a checkout:
 
 ```sh
-cd raycast && npm install && npm run dev   # imports it into Raycast; stop it with Ctrl-C, and the command stays
+cd raycast && npm install && npm run dev   # imports it into Raycast; stop it with Ctrl-C, and the commands stay
 ```
+
+To update it, run the install script again with `-raycast` (or `git pull` and the commands above).
 
 It uses `GET /api/todos`, `POST /api/notifications/{id}/go-back`, `GET /api/sessions` and `POST /api/sessions/go-back` of the REST API. Going back needs the app of climenole (not `climenole serve`), and where the session runs, which the hooks tell.
 
@@ -147,7 +149,7 @@ The app is not distributed yet: an install script builds it from the source, ins
 curl -fsSL https://raw.githubusercontent.com/ikawaha/climenole/main/app/install.sh | sh
 ```
 
-Or, in a clone, read the script and run `./app/install.sh` there. `-user` installs the app in `~/Applications`; a ref (`sh -s -- main`) chooses what to build, the latest release by default, or `main` while there is none.
+Or, in a clone, read the script and run `./app/install.sh` there. `-user` installs the app in `~/Applications`; `-raycast` also imports the [extension of Raycast](#todo) without asking (when Raycast is installed, the script asks; `-no-raycast` does not); a ref (`sh -s -- main`) chooses what to build, the latest release by default, or `main` while there is none.
 
 The flapper appears in the menu bar and serves MCP on `127.0.0.1:7320`. Its menu has the latest news, mute, a test notification, a copy of the registration command, and start at login. To use the notification center, allow climenole in System Settings › Notifications.
 
