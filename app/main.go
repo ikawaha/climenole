@@ -70,6 +70,7 @@ func main() {
 	a.forward = forward.New()
 	a.forward.Start(context.Background())
 	a.svc = service.New(a.forward.Wrap(&presenter{a: a}))
+	a.svc.SetGoBack(goBack) // for go_back of the REST API, as from Raycast
 	a.svc.SetMuted(a.set.Muted)
 	a.todos = newTodoStore()
 	a.svc.Restore(a.todos.load())

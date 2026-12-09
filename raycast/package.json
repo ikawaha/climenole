@@ -1,0 +1,43 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "climenole",
+  "title": "climenole",
+  "description": "The TODOs that Claude left you in climenole: go back to the session, mark them as done, or snooze them.",
+  "icon": "icon.png",
+  "author": "ikawaha",
+  "license": "MIT",
+  "categories": ["Developer Tools", "Productivity"],
+  "commands": [
+    {
+      "name": "todos",
+      "title": "TODOs",
+      "subtitle": "climenole",
+      "description": "List the open TODOs of climenole and go back to the session of one.",
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "address",
+      "title": "Address",
+      "description": "Where climenole listens (CLIMENOLE_ADDR).",
+      "type": "textfield",
+      "required": false,
+      "default": "127.0.0.1:7320"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.15.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "typescript": "^5.9.3"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "typecheck": "tsc --noEmit"
+  }
+}

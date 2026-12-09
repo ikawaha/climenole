@@ -483,6 +483,163 @@ func DecodeGetQuietResponse(decoder func(*http.Response) goahttp.Decoder, restor
 	}
 }
 
+// BuildListTodosRequest instantiates a HTTP request object with method and
+// path set to call the "notify" service "list_todos" endpoint
+func (c *Client) BuildListTodosRequest(ctx context.Context, v any) (*http.Request, error) {
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ListTodosNotifyPath()}
+	req, err := http.NewRequest("GET", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("notify", "list_todos", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// DecodeListTodosResponse returns a decoder for responses returned by the
+// notify list_todos endpoint. restoreBody controls whether the response body
+// should be restored after having been read.
+func DecodeListTodosResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("notify", "list_todos", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("notify", "list_todos", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body ListTodosResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("notify", "list_todos", err)
+			}
+			err = ValidateListTodosResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("notify", "list_todos", err)
+			}
+			res := NewListTodosResultOK(&body)
+			return res, nil
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("notify", "list_todos", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("notify", "list_todos", resp.StatusCode, string(body))
+		}
+	}
+}
+
+// BuildGoBackRequest instantiates a HTTP request object with method and path
+// set to call the "notify" service "go_back" endpoint
+func (c *Client) BuildGoBackRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		id int64
+	)
+	{
+		p, ok := v.(*notify.GoBackPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("notify", "go_back", "*notify.GoBackPayload", v)
+		}
+		id = p.ID
+	}
+
+	rawPath := fmt.Sprintf("/api/notifications/%v/go-back", url.PathEscape(fmt.Sprint(id)))
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: GoBackNotifyPath(id), RawPath: rawPath}
+	req, err := http.NewRequest("POST", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("notify", "go_back", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// DecodeGoBackResponse returns a decoder for responses returned by the notify
+// go_back endpoint. restoreBody controls whether the response body should be
+// restored after having been read.
+// DecodeGoBackResponse may return the following errors:
+//   - "not_found" (type *goa.ServiceError): http.StatusNotFound
+//   - error: internal error
+func DecodeGoBackResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("notify", "go_back", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("notify", "go_back", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body GoBackResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("notify", "go_back", err)
+			}
+			err = ValidateGoBackResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("notify", "go_back", err)
+			}
+			res := NewGoBackResultOK(&body)
+			return res, nil
+		case http.StatusNotFound:
+			var (
+				body GoBackNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("notify", "go_back", err)
+			}
+			err = ValidateGoBackNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("notify", "go_back", err)
+			}
+			return nil, NewGoBackNotFound(&body)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("notify", "go_back", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("notify", "go_back", resp.StatusCode, string(body))
+		}
+	}
+}
+
 // BuildListRequest instantiates a HTTP request object with method and path set
 // to call the "notify" service "list" endpoint
 func (c *Client) BuildListRequest(ctx context.Context, v any) (*http.Request, error) {

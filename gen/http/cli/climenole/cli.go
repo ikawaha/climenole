@@ -23,7 +23,7 @@ import (
 //	command (subcommand1|subcommand2|...)
 func UsageCommands() []string {
 	return []string{
-		"notify (send|ack|snooze|set-quiet|get-quiet|list)",
+		"notify (send|ack|snooze|set-quiet|get-quiet|list-todos|go-back|list)",
 	}
 }
 
@@ -79,6 +79,11 @@ func ParseEndpoint(
 
 		notifyGetQuietFlags = flag.NewFlagSet("get-quiet", flag.ExitOnError)
 
+		notifyListTodosFlags = flag.NewFlagSet("list-todos", flag.ExitOnError)
+
+		notifyGoBackFlags  = flag.NewFlagSet("go-back", flag.ExitOnError)
+		notifyGoBackIDFlag = new(cliStringFlag)
+
 		notifyListFlags     = flag.NewFlagSet("list", flag.ExitOnError)
 		notifyListLimitFlag = notifyListFlags.String("limit", "20", "")
 	)
@@ -87,6 +92,7 @@ func ParseEndpoint(
 	notifySnoozeFlags.Var(notifySnoozeBodyFlag, "body", "")
 	notifySnoozeFlags.Var(notifySnoozeIDFlag, "id", "ID of the notification")
 	notifySetQuietFlags.Var(notifySetQuietBodyFlag, "body", "")
+	notifyGoBackFlags.Var(notifyGoBackIDFlag, "id", "ID of the notification")
 
 	notifyFlags.Usage = notifyUsage
 	notifySendFlags.Usage = notifySendUsage
@@ -94,6 +100,8 @@ func ParseEndpoint(
 	notifySnoozeFlags.Usage = notifySnoozeUsage
 	notifySetQuietFlags.Usage = notifySetQuietUsage
 	notifyGetQuietFlags.Usage = notifyGetQuietUsage
+	notifyListTodosFlags.Usage = notifyListTodosUsage
+	notifyGoBackFlags.Usage = notifyGoBackUsage
 	notifyListFlags.Usage = notifyListUsage
 
 	if err := flag.CommandLine.Parse(os.Args[1:]); err != nil {
@@ -145,6 +153,12 @@ func ParseEndpoint(
 			case "get-quiet":
 				epf = notifyGetQuietFlags
 
+			case "list-todos":
+				epf = notifyListTodosFlags
+
+			case "go-back":
+				epf = notifyGoBackFlags
+
 			case "list":
 				epf = notifyListFlags
 
@@ -187,6 +201,11 @@ func ParseEndpoint(
 				data, err = notifyc.BuildSetQuietPayload(notifySetQuietBodyFlag.value)
 			case "get-quiet":
 				endpoint = c.GetQuiet()
+			case "list-todos":
+				endpoint = c.ListTodos()
+			case "go-back":
+				endpoint = c.GoBack()
+				data, err = notifyc.BuildGoBackPayload(notifyGoBackIDFlag.value)
 			case "list":
 				endpoint = c.List()
 				data, err = notifyc.BuildListPayload(*notifyListLimitFlag)
@@ -210,6 +229,8 @@ func notifyUsage() {
 	fmt.Fprintln(os.Stderr, `    snooze: Tell a notification again after minutes, as the user asked.`)
 	fmt.Fprintln(os.Stderr, `    set-quiet: Make the notifications quiet for minutes: they are kept but not told, the repeats and the snoozes too; when it is over, the ones still open are summed up in one. 0 ends it now.`)
 	fmt.Fprintln(os.Stderr, `    get-quiet: Tell whether the notifications are muted or quiet now.`)
+	fmt.Fprintln(os.Stderr, `    list-todos: List the TODOs of the user that are open: the notifications of error and attention not acknowledged, the oldest first.`)
+	fmt.Fprintln(os.Stderr, `    go-back: Go back to the session a notification came from, as a click on it does: bring its app to the front, and its terminal (the pane of Herdr, the tab of Terminal or iTerm2). It does not acknowledge the notification.`)
 	fmt.Fprintln(os.Stderr, `    list: List the notifications sent, the newest first.`)
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Additional help:")
@@ -303,6 +324,40 @@ func notifyGetQuietUsage() {
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
 	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "notify get-quiet")
+}
+
+func notifyListTodosUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] notify list-todos", os.Args[0])
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `List the TODOs of the user that are open: the notifications of error and attention not acknowledged, the oldest first.`)
+
+	// Flags list
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "notify list-todos")
+}
+
+func notifyGoBackUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] notify go-back", os.Args[0])
+	fmt.Fprint(os.Stderr, " -id INT64")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Go back to the session a notification came from, as a click on it does: bring its app to the front, and its terminal (the pane of Herdr, the tab of Terminal or iTerm2). It does not acknowledge the notification.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -id INT64: ID of the notification`)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "notify go-back --id 844826167081919568")
 }
 
 func notifyListUsage() {

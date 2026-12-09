@@ -316,6 +316,87 @@ func EncodeGetQuietResponse(encoder func(context.Context, http.ResponseWriter) g
 	}
 }
 
+// EncodeListTodosResponse returns an encoder for responses returned by the
+// notify list_todos endpoint.
+func EncodeListTodosResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*notify.ListTodosResult)
+		enc := encoder(ctx, w)
+		body := NewListTodosResponseBody(res)
+		w.WriteHeader(http.StatusOK)
+		return enc.Encode(body)
+	}
+}
+
+// EncodeGoBackResponse returns an encoder for responses returned by the notify
+// go_back endpoint.
+func EncodeGoBackResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*notify.GoBackResult)
+		enc := encoder(ctx, w)
+		body := NewGoBackResponseBody(res)
+		w.WriteHeader(http.StatusOK)
+		return enc.Encode(body)
+	}
+}
+
+// DecodeGoBackRequest returns a decoder for requests sent to the notify
+// go_back endpoint.
+func DecodeGoBackRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*notify.GoBackPayload, error) {
+	return func(r *http.Request) (*notify.GoBackPayload, error) {
+		var payload *notify.GoBackPayload
+		var (
+			id  int64
+			err error
+
+			params = mux.Vars(r)
+		)
+		{
+			idRaw := params["id"]
+			v, err2 := strconv.ParseInt(idRaw, 10, 64)
+			if err2 != nil {
+				err = goa.MergeErrors(err, goa.InvalidFieldTypeError("id", idRaw, "integer"))
+			}
+			id = v
+		}
+		if err != nil {
+			return payload, err
+		}
+		payload = NewGoBackPayload(id)
+
+		return payload, nil
+	}
+}
+
+// EncodeGoBackError returns an encoder for errors returned by the go_back
+// notify endpoint.
+func EncodeGoBackError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "not_found":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGoBackNotFoundResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusNotFound)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
 // EncodeListResponse returns an encoder for responses returned by the notify
 // list endpoint.
 func EncodeListResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {

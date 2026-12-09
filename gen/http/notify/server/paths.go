@@ -34,6 +34,16 @@ func GetQuietNotifyPath() string {
 	return "/api/quiet"
 }
 
+// ListTodosNotifyPath returns the URL path to the notify service list_todos HTTP endpoint.
+func ListTodosNotifyPath() string {
+	return "/api/todos"
+}
+
+// GoBackNotifyPath returns the URL path to the notify service go_back HTTP endpoint.
+func GoBackNotifyPath(id int64) string {
+	return fmt.Sprintf("/api/notifications/%v/go-back", id)
+}
+
 // ListNotifyPath returns the URL path to the notify service list HTTP endpoint.
 func ListNotifyPath() string {
 	return "/api/notifications"
