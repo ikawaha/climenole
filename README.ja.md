@@ -107,11 +107,11 @@ climenole config         # 設定を確かめ、level ごとの知らせ方を�
 
 誤りのある設定（知らない項目、存在しないチャンネルや音）は使わず、前の設定のまま動きます。アプリはメニューに、`climenole serve` はログに理由を出します。
 
-### やること
+### TODO
 
-ユーザーがすることのある `error` と `attention` の知らせは、確認するまで「やること」になります。メニューの **やること (N)…** で窓を開くと一覧が出ます。済んだらチェックを付け、行をクリックすると知らせの来たアプリに戻ります。メニューバーの風船の横に、残っている数が出ます。やることは `~/.local/state/climenole/todos.json` に保存され、再起動しても残ります。済んだものは 3 日間、下に残ります。
+ユーザーがすることのある `error` と `attention` の知らせは、確認するまで TODO になります。メニューの **TODO (N)…** で窓を開くと一覧が出ます。済んだらチェックを付け、行をクリックすると知らせの来たアプリに戻ります。メニューバーの風船の横に、残っている数が出ます。TODO は `~/.local/state/climenole/todos.json` に保存され、再起動しても残ります。済んだものは 3 日間、下に残ります。
 
-MCP の instructions で、Claude にはこれらの知らせに `todo`（ユーザーにしてほしいことを、チェックを付けられる短い文で。例:「マイグレーションの計画を見て承認する」）を付けるよう頼んでいます。`todo` はやることの項目とバナーの見出しになり、その下に `message`（何が起きたか）が出ます。フックから来る知らせには `todo` がないので、message を出します。
+MCP の instructions で、Claude にはこれらの知らせに `todo`（ユーザーにしてほしいことを、チェックを付けられる短い文で。例:「マイグレーションの計画を見て承認する」）を付けるよう頼んでいます。`todo` は TODO の項目とバナーの見出しになり、その下に `message`（何が起きたか）が出ます。フックから来る知らせには `todo` がないので、message を出します。
 
 ### 離席中はスマホへ転送する
 
@@ -125,7 +125,7 @@ forward:
 ```
 
 - 知らせの中身は環境変数 `CLIMENOLE_ID`・`CLIMENOLE_LEVEL`・`CLIMENOLE_TITLE`・`CLIMENOLE_MESSAGE`・`CLIMENOLE_TODO`・`CLIMENOLE_SOURCE`・`CLIMENOLE_AT` で渡します。`"$CLIMENOLE_MESSAGE"` のように引用符で囲んで使ってください。文字列がコマンドに埋め込まれることはありません
-- コマンドはホームディレクトリで `/bin/sh -c` で実行します。1 つずつ順に、最長 1 分です。`channels: []` の level も転送します。ミュート中・しばらく静かにしている間は転送しません
+- コマンドはホームディレクトリで `/bin/sh -c` で実行します（Windows では PowerShell で実行するので、`$env:CLIMENOLE_MESSAGE` のように書きます）。1 つずつ順に、最長 1 分です。`channels: []` の level も転送します。ミュート中・しばらく静かにしている間は転送しません
 - Claude の書いた内容が Mac の外に出ます。見られて困る内容がありうるなら、タイトルだけ送ってください。ntfy.sh のトピックは名前を知っていれば誰でも読めるので、長くランダムな名前にしてください。コマンドに秘密が含まれるなら設定ファイルを `chmod 600` に。`climenole config` は、ほかの人が読めるときに警告します
 
 ## はじめかた
@@ -157,7 +157,7 @@ climenole send -level attention -source myproj "レビューをお願いしま�
 
 ### Windows と Linux
 
-アプリは macOS 専用ですが、`climenole serve` はアプリなしで同じ MCP の道具と API を Windows と Linux でも提供し、その OS にあるもので知らせます。バナーと光はないので、その level は通知で知らせます。
+`climenole serve` は、アプリなしでも同じ MCP の道具と API を Windows と Linux で提供し、その OS にあるもので知らせます。バナーと光はないので、その level は通知で知らせます。
 
 | | 通知 | 音 | 読み上げ |
 |---|---|---|---|
@@ -168,6 +168,21 @@ climenole send -level attention -source myproj "レビューをお願いしま�
 音の名前は macOS のもの（`Glass`、`Ping` など）のままで、それぞれの OS で近い音を鳴らします。`forward.away_minutes` が使われていない時間を判断できるのは macOS だけで、ほかの OS ではいつでも転送します。
 
 Claude Code を WSL の中で、climenole を Windows で動かすときは、WSL から Windows の `127.0.0.1` に届くように、ミラーモードのネットワーク（`.wslconfig` の `networkingMode=mirrored`）にしてください。
+
+### Windows と Linux のアプリ
+
+アプリは Windows と Linux でもビルドできますが、試したのは macOS だけです。以下は、こう動くはずという説明です。
+
+```sh
+cd app
+go build -ldflags "-H windowsgui" -o climenole-app.exe .   # Windows: WebView2 ランタイムが要ります（Windows 11 には入っています）
+go build -o climenole-app .                                # Linux: GTK 4 と WebKitGTK 6.0 が要ります（libgtk-4-dev、libwebkitgtk-6.0-dev）
+```
+
+- トレイの風船は青です（テンプレートのアイコンがないため）。TODO の数はツールチップに出ます
+- Windows: バナーはマウスのある画面に出し、タスクバーには出しません
+- Linux: バナーは主画面に出します。Wayland ではアプリが窓の位置を決められず、手前にも保てないので、バナーと光は通知で代わりに知らせます。GNOME では、AppIndicator の拡張がないとトレイが出ません
+- 通知をクリックしても、アプリは前面に出ません（フックがアプリを知らせるのは macOS だけです）
 
 ## フックでも知らせる
 
@@ -194,7 +209,7 @@ Claude Code のイベントで確実に知らせたいときは、`~/.claude/set
 
 セッションは `source`（作業ディレクトリの名前）で見分けます。`UserPromptSubmit` と `PostToolUse` があれば、返事をしたのにバナーが残ったり、スヌーズした通知が鳴り直したりしません。権限の確認を許可しても `UserPromptSubmit` は動かないので、許可待ちの通知を消すには `PostToolUse` も要ります（ツールのたびに動くので、`climenole hook` が 1 回ずつ起動します）。
 
-フックはセッションの git のブランチも知らせます。バナー・通知・やることの窓に「climenole · feat/todo」のように source と並べて出し、source ごとに色を付けます。やることの窓は source ごとにまとめて並べます。またフックは、セッションが動いているアプリ（ターミナル。`__CFBundleIdentifier` から）も知らせます。climenole はそれを source ごとに覚えておき、バナーや通知センターの通知をクリックすると、そのアプリを前面に出します。Claude が道具で送った知らせも同じです。Herdr・Terminal・iTerm2 では、そのセッションのターミナル（タブ）まで戻ります（フックが Herdr の `HC_TERMINAL_ID`、または Claude Code の端末デバイスを知らせます）。Terminal と iTerm2 は、初回に climenole からの操作を許可するか尋ねられます。バナーの × は閉じるだけです。
+フックはセッションの git のブランチも知らせます。バナー・通知・TODO の窓に「climenole · feat/todo」のように source と並べて出し、source ごとに色を付けます。TODO の窓は source ごとにまとめて並べます。またフックは、セッションが動いているアプリ（ターミナル。`__CFBundleIdentifier` から）も知らせます。climenole はそれを source ごとに覚えておき、バナーや通知センターの通知をクリックすると、そのアプリを前面に出します。Claude が道具で送った知らせも同じです。Herdr・Terminal・iTerm2 では、そのセッションのターミナル（タブ）まで戻ります（フックが Herdr の `HC_TERMINAL_ID`、または Claude Code の端末デバイスを知らせます）。Terminal と iTerm2 は、初回に climenole からの操作を許可するか尋ねられます。バナーの × は閉じるだけです。
 
 `climenole hook` は、climenole が動いていなくても失敗せず（終了コード 0）、Claude を止めません。`-level`・`-message`・`-channel` で上書きできます。
 

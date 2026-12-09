@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -37,6 +38,18 @@ func wait(t *testing.T, done chan bool) bool {
 	}
 }
 
+// envCommand is a command that writes the variables of the notification
+// to out, by the shell of the system.
+func envCommand(out string) string {
+	if runtime.GOOS == "windows" {
+		return `[IO.File]::WriteAllText('` + out + `', ($env:CLIMENOLE_ID, $env:CLIMENOLE_LEVEL, $env:CLIMENOLE_TITLE, $env:CLIMENOLE_MESSAGE, $env:CLIMENOLE_SOURCE, $env:CLIMENOLE_AT) -join '|')`
+	}
+	return `printf '%s|%s|%s|%s|%s|%s' "$CLIMENOLE_ID" "$CLIMENOLE_LEVEL" "$CLIMENOLE_TITLE" "$CLIMENOLE_MESSAGE" "$CLIMENOLE_SOURCE" "$CLIMENOLE_AT" > ` + out
+}
+
+// ok is a command that does nothing and succeeds.
+var ok = map[bool]string{true: "exit 0", false: "true"}[runtime.GOOS == "windows"]
+
 func idleFor(d time.Duration) func() (time.Duration, error) {
 	return func() (time.Duration, error) { return d, nil }
 }
@@ -46,7 +59,7 @@ func TestForwardEnv(t *testing.T) {
 	t.Setenv("CLIMENOLE_TITLE", "from the process") // not the notification's
 	f, done := start(t, idleFor(time.Hour))
 	f.SetRule(Rule{
-		Command: `printf '%s|%s|%s|%s|%s|%s' "$CLIMENOLE_ID" "$CLIMENOLE_LEVEL" "$CLIMENOLE_TITLE" "$CLIMENOLE_MESSAGE" "$CLIMENOLE_SOURCE" "$CLIMENOLE_AT" > ` + out,
+		Command: envCommand(out),
 		Levels:  []string{service.Attention},
 		Away:    5 * time.Minute,
 	})
@@ -78,7 +91,7 @@ func TestForwardRule(t *testing.T) {
 	if f.Forward(attention) {
 		t.Error("taken with no rule")
 	}
-	f.SetRule(Rule{Command: "true", Levels: []string{service.Error, service.Attention}, Away: 5 * time.Minute})
+	f.SetRule(Rule{Command: ok, Levels: []string{service.Error, service.Attention}, Away: 5 * time.Minute})
 	if f.Forward(service.Notice{Level: service.Info}) {
 		t.Error("info taken")
 	}
@@ -103,7 +116,7 @@ func TestForwardRule(t *testing.T) {
 
 	idleErr = nil
 	idle = 0
-	f.SetRule(Rule{Command: "true", Levels: []string{service.Attention}}) // always
+	f.SetRule(Rule{Command: ok, Levels: []string{service.Attention}}) // always
 	f.Forward(attention)
 	if !wait(t, done) {
 		t.Error("not run with no away")
@@ -120,7 +133,7 @@ func (p *fakePresenter) Present(_ context.Context, n service.Notice) []string {
 
 func TestWrap(t *testing.T) {
 	f, done := start(t, idleFor(time.Hour))
-	f.SetRule(Rule{Command: "true", Levels: []string{service.Attention}})
+	f.SetRule(Rule{Command: ok, Levels: []string{service.Attention}})
 	inner := &fakePresenter{}
 	p := f.Wrap(inner)
 	told := p.Present(context.Background(), service.Notice{Level: service.Attention})

@@ -150,6 +150,7 @@ func TestWatch(t *testing.T) {
 func TestPaths(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home) // the home directory on Windows
 	for _, k := range []string{"CLIMENOLE_CONFIG", "CLIMENOLE_SETTINGS", "XDG_CONFIG_HOME", "XDG_STATE_HOME"} {
 		t.Setenv(k, "")
 	}
@@ -164,19 +165,20 @@ func TestPaths(t *testing.T) {
 	check("state", StatePath, filepath.Join(home, ".local", "state", "climenole", "state.json"))
 	check("todos", TodosPath, filepath.Join(home, ".local", "state", "climenole", "todos.json"))
 
-	t.Setenv("XDG_CONFIG_HOME", "/x/config")
-	t.Setenv("XDG_STATE_HOME", "/x/state")
-	check("config with XDG", Path, "/x/config/climenole/config.yaml")
-	check("state with XDG", StatePath, "/x/state/climenole/state.json")
+	x := t.TempDir() // absolute on each system
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(x, "config"))
+	t.Setenv("XDG_STATE_HOME", filepath.Join(x, "state"))
+	check("config with XDG", Path, filepath.Join(x, "config", "climenole", "config.yaml"))
+	check("state with XDG", StatePath, filepath.Join(x, "state", "climenole", "state.json"))
 
 	// A relative XDG directory is ignored, as the specification says.
 	t.Setenv("XDG_CONFIG_HOME", "relative")
 	check("config with a relative XDG", Path, filepath.Join(home, ".config", "climenole", "config.yaml"))
 
-	t.Setenv("CLIMENOLE_CONFIG", "/y/c.yaml")
-	t.Setenv("CLIMENOLE_SETTINGS", "/y/s.json")
-	check("config by CLIMENOLE_CONFIG", Path, "/y/c.yaml")
-	check("state by CLIMENOLE_SETTINGS", StatePath, "/y/s.json")
+	t.Setenv("CLIMENOLE_CONFIG", filepath.Join(x, "c.yaml"))
+	t.Setenv("CLIMENOLE_SETTINGS", filepath.Join(x, "s.json"))
+	check("config by CLIMENOLE_CONFIG", Path, filepath.Join(x, "c.yaml"))
+	check("state by CLIMENOLE_SETTINGS", StatePath, filepath.Join(x, "s.json"))
 }
 
 func TestForwardRule(t *testing.T) {

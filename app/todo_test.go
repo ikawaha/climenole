@@ -39,7 +39,7 @@ func TestTodoView(t *testing.T) {
 	if len(v.Done) != 2 || v.Done[0].ID != 4 || v.Done[1].ID != 3 || v.Done[0].Time != "21:00" {
 		t.Errorf("done: %+v", v.Done)
 	}
-	if v.Texts.Title != "やること" {
+	if v.Texts.Title != "TODO" {
 		t.Errorf("texts: %+v", v.Texts)
 	}
 	if got := kept(todos, now); len(got) != 4 {

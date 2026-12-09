@@ -16,6 +16,7 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -98,7 +99,7 @@ func main() {
 	a.flash = newFlashWindow(a.wails)
 	a.todo = newTodoWindow(a.wails, a.texts)
 	a.tray = a.wails.SystemTray.New()
-	a.tray.SetTemplateIcon(trayIcon())
+	setTrayIcon(a.tray)
 	a.tray.SetTooltip("climenole")
 	a.updateMenu()
 	a.svc.Watch(func(n *notify.Notification) {
@@ -264,8 +265,12 @@ func (a *app) open(id int64) {
 }
 
 // activate brings the app of the bundle identifier to the front, by open.
-// The identifier is an argument, never a part of a command line.
+// The identifier is an argument, never a part of a command line. Only on
+// macOS, where the hooks tell the app.
 func activate(bundleID string) {
+	if runtime.GOOS != "darwin" {
+		return
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	if out, err := exec.CommandContext(ctx, "open", "-b", bundleID).CombinedOutput(); err != nil {

@@ -2,7 +2,6 @@ package main
 
 import (
 	"os"
-	"os/exec"
 	"strings"
 )
 
@@ -37,9 +36,9 @@ func textsFor(lang string) texts {
 			snooze15:        "15 分後",
 			ack:             "確認した",
 			open:            "クリックで、知らせの来たアプリに戻る",
-			todoMenu:        "やること (%d)…",
-			todoTitle:       "やること",
-			todoEmpty:       "やることはありません",
+			todoMenu:        "TODO (%d)…",
+			todoTitle:       "TODO",
+			todoEmpty:       "TODO はありません",
 			todoDone:        "済み",
 			todoCheck:       "済みにする",
 			todoGo:          "クリックで、知らせの来たアプリへ",
@@ -70,9 +69,9 @@ func textsFor(lang string) texts {
 		snooze15:        "In 15 min",
 		ack:             "Seen",
 		open:            "Click to go back to the app it came from",
-		todoMenu:        "To do (%d)…",
-		todoTitle:       "To do",
-		todoEmpty:       "Nothing to do",
+		todoMenu:        "TODO (%d)…",
+		todoTitle:       "TODO",
+		todoEmpty:       "No TODOs",
 		todoDone:        "Done",
 		todoCheck:       "Mark as done",
 		todoGo:          "Click to go to the app it came from",
@@ -94,10 +93,8 @@ func systemLang() string {
 			return langOf(v)
 		}
 	}
-	if out, err := exec.Command("defaults", "read", "-g", "AppleLanguages").Output(); err == nil {
-		for _, f := range strings.FieldsFunc(string(out), func(r rune) bool { return strings.ContainsRune("(),\" \n", r) }) {
-			return langOf(f)
-		}
+	for _, l := range systemLanguages() {
+		return langOf(l)
 	}
 	return "en"
 }

@@ -283,20 +283,31 @@ func (c *Config) ForwardRule() forward.Rule {
 }
 
 // Watch calls apply with the config at path, now and each time the file
-// changes (checked every interval), until ctx ends. A file that cannot be
-// read or is not valid is told to fail, and apply is not called: what was
+// changes (checked every interval, and read when it is the same at two
+// checks in a row), until ctx ends. A file that cannot be read or is not
+// valid is told to fail, and apply is not called: what was
 // applied before stays.
 func Watch(ctx context.Context, path string, interval time.Duration, apply func(*Config), fail func(error)) {
-	var last string // the size and the time of the file read last; "" before the first
+	// last is the size and the time of the file read last ("" before the
+	// first), and seen those of a change not read yet: a change is read
+	// when it is seen the same twice in a row, so that a file being written
+	// (truncated, not written yet) is not read.
+	var last, seen string
+	first := true
 	check := func() {
 		stamp := "none"
 		if fi, err := os.Stat(path); err == nil {
 			stamp = fmt.Sprint(fi.Size(), fi.ModTime().UnixNano())
 		}
 		if stamp == last {
+			seen = ""
 			return
 		}
-		last = stamp
+		if !first && stamp != seen {
+			seen = stamp
+			return
+		}
+		first, last, seen = false, stamp, ""
 		c, err := Load(path)
 		if err != nil {
 			fail(fmt.Errorf("%s: %w", path, err))

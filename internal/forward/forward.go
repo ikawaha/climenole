@@ -3,9 +3,9 @@
 // on, as to a phone (ntfy, Pushover, a webhook of Slack). climenole knows no
 // service: the command does.
 //
-// The command is run by /bin/sh -c, one at a time and in order, with the
-// notification in environment variables (CLIMENOLE_TITLE and others), never
-// in the command line.
+// The command is run by /bin/sh -c (PowerShell on Windows), one at a time
+// and in order, with the notification in environment variables
+// (CLIMENOLE_TITLE and others), never in the command line.
 package forward
 
 import (
@@ -15,6 +15,7 @@ import (
 	"log/slog"
 	"os"
 	"os/exec"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -153,6 +154,17 @@ func (f *Forwarder) handle(ctx context.Context, n service.Notice) bool {
 	return true
 }
 
+// shellCommand runs line by /bin/sh -c, or by PowerShell on Windows. Not by
+// cmd /C there: cmd puts the values of %VARIABLES% into the line before it
+// reads it, so that a message with & would run a command of its own;
+// PowerShell does not with $env:VARIABLES.
+func shellCommand(ctx context.Context, line string) *exec.Cmd {
+	if runtime.GOOS == "windows" {
+		return exec.CommandContext(ctx, "powershell.exe", "-NoProfile", "-NonInteractive", "-Command", line)
+	}
+	return exec.CommandContext(ctx, "/bin/sh", "-c", line)
+}
+
 // Env is the environment variables of the command on n.
 func Env(n service.Notice) []string {
 	return []string{
@@ -171,7 +183,7 @@ func Env(n service.Notice) []string {
 func run(ctx context.Context, line string, n service.Notice) {
 	ctx, cancel := context.WithTimeout(ctx, Timeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "/bin/sh", "-c", line)
+	cmd := shellCommand(ctx, line)
 	cmd.WaitDelay = waitDelay
 	if home, err := os.UserHomeDir(); err == nil {
 		cmd.Dir = home
