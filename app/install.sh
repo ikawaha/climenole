@@ -130,4 +130,6 @@ if ! claude mcp get climenole >/dev/null 2>&1; then
 	echo "To let Claude notify you, register climenole in Claude Code:"
 	echo "  $bin/climenole mcp -add"
 fi
-echo "To be told on the events of Claude Code as well, add the hooks: https://github.com/ikawaha/climenole#hooks"
+if ! grep -q 'climenole hook' "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json" 2>/dev/null; then
+	echo "To be told on the events of Claude Code as well, add the hooks: https://github.com/ikawaha/climenole#hooks"
+fi
