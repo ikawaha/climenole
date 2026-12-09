@@ -13,6 +13,7 @@ type texts struct {
 	snooze5, snooze15, ack, open                       string
 	quiet, quietMorning, quietEnd, quietNow            string
 	quietSummary, minutes30, hour1, hours2             string
+	stalled, stalledMinute                             string
 	todoMenu, todoTitle, todoEmpty, todoDone           string
 	todoCheck, todoGo                                  string
 	keepOnTop                                          string
@@ -49,6 +50,8 @@ func textsFor(lang string) texts {
 			quietEnd:        "静かにするのをやめる",
 			quietNow:        "%s まで静かにしています",
 			quietSummary:    "静かにしている間に %d 件の通知がありました",
+			stalled:         "Claude が %d 分動いていません",
+			stalledMinute:   "Claude が 1 分動いていません",
 			minutes30:       "30 分",
 			hour1:           "1 時間",
 			hours2:          "2 時間",
@@ -83,6 +86,8 @@ func textsFor(lang string) texts {
 		quietEnd:        "Stop being quiet",
 		quietNow:        "Quiet until %s",
 		quietSummary:    "%d notifications came while it was quiet",
+		stalled:         "Claude has not moved for %d minutes",
+		stalledMinute:   "Claude has not moved for a minute",
 		minutes30:       "30 minutes",
 		hour1:           "1 hour",
 		hours2:          "2 hours",

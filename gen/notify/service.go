@@ -47,8 +47,12 @@ type Service interface {
 	GoBack(context.Context, *GoBackPayload) (res *GoBackResult, err error)
 	// List the sessions of Claude told of in the last 12 hours, by their state:
 	// the waiting ones first, the one that waits the longest first; then the
-	// failed, the working and the finished ones, the latest first.
+	// failed, the stalled, the working and the finished ones, the latest first.
 	ListSessions(context.Context) (res *ListSessionsResult, err error)
+	// Tell that a tool of a session of Claude starts (the PreToolUse hook), so
+	// that a session is not taken to have stalled while its tools run, such as a
+	// long build. It acknowledges nothing.
+	ToolStarted(context.Context, *ToolStartedPayload) (err error)
 	// Go back to a session of Claude, as a click on one of its notifications does:
 	// bring its app to the front, and its terminal.
 	GoBackToSession(context.Context, *GoBackToSessionPayload) (res *GoBackToSessionResult, err error)
@@ -70,7 +74,7 @@ const ServiceName = "notify"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [10]string{"send", "ack", "snooze", "set_quiet", "get_quiet", "list_todos", "go_back", "list_sessions", "go_back_to_session", "list"}
+var MethodNames = [11]string{"send", "ack", "snooze", "set_quiet", "get_quiet", "list_todos", "go_back", "list_sessions", "tool_started", "go_back_to_session", "list"}
 
 // AckPayload is the payload type of the notify service ack method.
 type AckPayload struct {
@@ -93,6 +97,9 @@ type AckPayload struct {
 	// session of Claude Code the user answered in: only its notifications, and the
 	// ones whose session is not known, are acknowledged
 	Session *string
+	// Leave it out: the hooks of Claude Code set it, with source. A tool of the
+	// session ended (PostToolUse), which tool_started told began
+	ToolEnded *bool
 }
 
 // AckResult is the result type of the notify service ack method.
@@ -307,8 +314,9 @@ type Session struct {
 	Branch *string
 	// Where the session runs in its terminal app: herdr:<terminal> or tty:<device>
 	Terminal *string
-	// waiting (Claude waits for the user), failed (a task failed), working (the
-	// user answered, and Claude works) or finished (Claude finished its turn)
+	// waiting (Claude waits for the user), failed (a task failed), stalled (Claude
+	// works, but no tool runs and nothing moved for hooks.stall_minutes), working
+	// (the user answered, and Claude works) or finished (Claude finished its turn)
 	State string
 	// When it came to its state
 	Since string
@@ -333,6 +341,16 @@ type SnoozePayload struct {
 	ID int64
 	// Tell it again after this many minutes
 	Minutes int
+}
+
+// ToolStartedPayload is the payload type of the notify service tool_started
+// method.
+type ToolStartedPayload struct {
+	// The source of the session
+	Source string
+	// The ID of the session of Claude Code; when left out, the session of the
+	// source told of last
+	Session *string
 }
 
 // MakeBadRequest builds a goa.ServiceError from an error.
@@ -589,8 +607,9 @@ type jsonSessionTransport struct {
 	Branch *string `json:"branch,omitempty"`
 	// Where the session runs in its terminal app: herdr:<terminal> or tty:<device>
 	Terminal *string `json:"terminal,omitempty"`
-	// waiting (Claude waits for the user), failed (a task failed), working (the
-	// user answered, and Claude works) or finished (Claude finished its turn)
+	// waiting (Claude waits for the user), failed (a task failed), stalled (Claude
+	// works, but no tool runs and nothing moved for hooks.stall_minutes), working
+	// (the user answered, and Claude works) or finished (Claude finished its turn)
 	State *string `json:"state"`
 	// When it came to its state
 	Since *string `json:"since"`
@@ -627,8 +646,8 @@ func validatejsonSessionTransport(value *jsonSessionTransport) (err error) {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.terminal", *value.Terminal, "^(herdr:[A-Za-z0-9_-]{1,64}|tty:/dev/tty[A-Za-z0-9]{1,16})$"))
 	}
 	if value.State != nil {
-		if !(*value.State == "waiting" || *value.State == "failed" || *value.State == "working" || *value.State == "finished") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"waiting", "failed", "working", "finished"}))
+		if !(*value.State == "waiting" || *value.State == "failed" || *value.State == "stalled" || *value.State == "working" || *value.State == "finished") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"waiting", "failed", "stalled", "working", "finished"}))
 		}
 	}
 	if value.Since != nil {
@@ -805,8 +824,8 @@ func validateSessionOriginal(value *Session) (err error) {
 	if value.Terminal != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("value.terminal", *value.Terminal, "^(herdr:[A-Za-z0-9_-]{1,64}|tty:/dev/tty[A-Za-z0-9]{1,16})$"))
 	}
-	if !(value.State == "waiting" || value.State == "failed" || value.State == "working" || value.State == "finished") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.state", value.State, []any{"waiting", "failed", "working", "finished"}))
+	if !(value.State == "waiting" || value.State == "failed" || value.State == "stalled" || value.State == "working" || value.State == "finished") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.state", value.State, []any{"waiting", "failed", "stalled", "working", "finished"}))
 	}
 	err = goa.MergeErrors(err, goa.ValidateFormat("value.since", value.Since, goa.FormatDateTime))
 	err = goa.MergeErrors(err, goa.ValidateFormat("value.updated", value.Updated, goa.FormatDateTime))
@@ -1882,7 +1901,7 @@ func validateSessionJSONValue(path string, value any, description string) error 
 		case "state":
 			if err := validateNotificationJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "waiting (Claude waits for the user), failed (a task failed), working (the user answered, and Claude works) or finished (Claude finished its turn)",
+				typed[key], "waiting (Claude waits for the user), failed (a task failed), stalled (Claude works, but no tool runs and nothing moved for hooks.stall_minutes), working (the user answered, and Claude works) or finished (Claude finished its turn)",
 			); err != nil {
 				return err
 			}

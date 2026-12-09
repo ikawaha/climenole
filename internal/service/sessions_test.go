@@ -478,3 +478,131 @@ func TestSessionTakesOver(t *testing.T) {
 		}
 	}
 }
+
+func TestStalled(t *testing.T) {
+	ctx := context.Background()
+	s, r, ft, _ := newTestService()
+	at := time.Date(2026, 12, 10, 10, 0, 0, 0, time.UTC)
+	s.now = func() time.Time { return at }
+	// fire runs the timers that are set, as when their time comes.
+	fire := func() {
+		t.Helper()
+		timers := ft.timers
+		ft.timers = nil
+		for _, x := range timers {
+			if !x.stopped {
+				x.stopped = true
+				x.f()
+			}
+		}
+	}
+	src, id := ptr("proj"), ptr("s1")
+	answer := func() {
+		t.Helper()
+		if _, err := s.Ack(ctx, &notify.AckPayload{Source: src, Session: id}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	started := func() {
+		t.Helper()
+		if err := s.ToolStarted(ctx, &notify.ToolStartedPayload{Source: "proj", Session: id}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ended := func() {
+		t.Helper()
+		if _, err := s.Ack(ctx, &notify.AckPayload{Source: src, Session: id, ToolEnded: ptr(true)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	state := func() Session {
+		t.Helper()
+		k, _ := s.SessionOf("proj", "s1")
+		return k
+	}
+
+	// Without PreToolUse, a session is never taken to have stalled: a long
+	// build would look so.
+	answer()
+	at = at.Add(time.Hour)
+	fire()
+	if k := state(); k.State != Working {
+		t.Fatalf("without PreToolUse: %s, want working", k.State)
+	}
+
+	// While a tool runs (two at a time, one ending first), it has not
+	// stalled.
+	answer()
+	started()
+	started()
+	at = at.Add(time.Minute)
+	ended()
+	at = at.Add(time.Hour)
+	fire()
+	if k := state(); k.State != Working {
+		t.Fatalf("while a tool runs: %s, want working", k.State)
+	}
+
+	// Nothing moves after the tools ended: it stalled, told once, since
+	// the last that moved.
+	ended()
+	last := at
+	at = at.Add(4 * time.Minute)
+	fire() // too early: set again for the rest
+	if k := state(); k.State != Working {
+		t.Fatalf("after 4 minutes: %s, want working", k.State)
+	}
+	at = at.Add(time.Minute)
+	fire()
+	k := state()
+	if k.State != Stalled || !k.Since.Equal(last) {
+		t.Fatalf("after 5 minutes: %+v, want stalled since %v", k, last)
+	}
+	if n := r.got[len(r.got)-1]; n.Level != Warning || n.Message != "Claude has not moved for 5 minutes" || n.Session != "s1" {
+		t.Errorf("told %+v, want a warning of the session", n)
+	}
+	told := len(r.got)
+	at = at.Add(time.Hour)
+	fire()
+	if len(r.got) != told {
+		t.Error("told again")
+	}
+	if l := s.Sessions(); len(l) != 1 || l[0].State != Stalled {
+		t.Errorf("sessions = %+v", l)
+	}
+
+	// It moves again: working; the end of the turn is still told.
+	started()
+	if k := state(); k.State != Working {
+		t.Errorf("after a tool started: %s, want working", k.State)
+	}
+	ended()
+	at = at.Add(time.Minute)
+	n, _ := s.Send(ctx, &notify.SendPayload{Message: "Claude finished", Level: Success, Source: src, Session: id})
+	if len(n.Channels) == 0 || state().State != Finished {
+		t.Errorf("end of the turn: %+v, %s; want told and finished", n, state().State)
+	}
+
+	// A stalled session finishes, and 0 turns it off.
+	answer()
+	started()
+	ended()
+	at = at.Add(10 * time.Minute)
+	fire()
+	if state().State != Stalled {
+		t.Fatalf("%s, want stalled", state().State)
+	}
+	s.Send(ctx, &notify.SendPayload{Message: "Claude finished", Level: Success, Source: src, Session: id})
+	if state().State != Finished {
+		t.Errorf("%s, want finished", state().State)
+	}
+	s.SetStallAfter(0)
+	answer()
+	started()
+	ended()
+	at = at.Add(time.Hour)
+	fire()
+	if state().State != Working {
+		t.Errorf("with 0: %s, want working", state().State)
+	}
+}

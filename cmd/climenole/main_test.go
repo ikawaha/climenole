@@ -41,6 +41,18 @@ func TestHookActionSession(t *testing.T) {
 	if a := hookAction(hookInput{HookEventName: "UserPromptSubmit", Cwd: "/a/proj", SessionID: id}); a.ack != "proj" || a.session != id {
 		t.Errorf("ack: %+v", a)
 	}
+	if a := hookAction(hookInput{HookEventName: "PostToolUse", Cwd: "/a/proj", ToolName: "Bash", SessionID: id}); !a.toolEnded {
+		t.Errorf("PostToolUse: %+v, want tool_ended", a)
+	}
+	if a := hookAction(hookInput{HookEventName: "UserPromptSubmit", Cwd: "/a/proj", SessionID: id}); a.toolEnded {
+		t.Errorf("UserPromptSubmit: %+v, want no tool_ended", a)
+	}
+	if a := hookAction(hookInput{HookEventName: "PreToolUse", Cwd: "/a/proj", ToolName: "Bash", SessionID: id}); a.started != "proj" || a.session != id || a.ack != "" {
+		t.Errorf("PreToolUse: %+v, want started, without ack", a)
+	}
+	if a := hookAction(hookInput{HookEventName: "PreToolUse", Cwd: "/a/proj", ToolName: "mcp__climenole__notify"}); a.started != "" {
+		t.Errorf("PreToolUse of climenole: %+v, want nothing", a)
+	}
 	// What the API would refuse is left out, not sent.
 	if a := hookAction(hookInput{HookEventName: "Stop", Cwd: "/a/proj", SessionID: "a b"}); a.send.Session != "" {
 		t.Errorf("not an ID: session %q", a.send.Session)

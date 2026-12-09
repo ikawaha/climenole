@@ -134,8 +134,8 @@ var SessionType = Type("Session", func() {
 		Example("feat/todo")
 	})
 	Attribute("terminal", String, "Where the session runs in its terminal app: herdr:<terminal> or tty:<device>", terminalDSL)
-	RequiredAttribute("state", String, "waiting (Claude waits for the user), failed (a task failed), working (the user answered, and Claude works) or finished (Claude finished its turn)", func() {
-		Enum("waiting", "failed", "working", "finished")
+	RequiredAttribute("state", String, "waiting (Claude waits for the user), failed (a task failed), stalled (Claude works, but no tool runs and nothing moved for hooks.stall_minutes), working (the user answered, and Claude works) or finished (Claude finished its turn)", func() {
+		Enum("waiting", "failed", "stalled", "working", "finished")
 	})
 	RequiredAttribute("since", String, "When it came to its state", func() {
 		Format(FormatDateTime)
@@ -237,12 +237,13 @@ var _ = Service("notify", func() {
 			Attribute("branch", String, "Leave it out: the hooks of Claude Code set it, with source. The git branch the session works on, kept for the session", branchDSL)
 			Attribute("terminal", String, "Leave it out: the hooks of Claude Code set it, with source. Where the session runs in its terminal app (herdr:<terminal>, tty:<device>), kept for the session", terminalDSL)
 			Attribute("session", String, "Leave it out: the hooks of Claude Code set it, with source. The ID of the session of Claude Code the user answered in: only its notifications, and the ones whose session is not known, are acknowledged", sessionDSL)
+			Attribute("tool_ended", Boolean, "Leave it out: the hooks of Claude Code set it, with source. A tool of the session ended (PostToolUse), which tool_started told began")
 		})
 		Result(func() {
 			RequiredAttribute("acknowledged", ArrayOf(Int64), "IDs of the notifications acknowledged now; empty when there were none open")
 		})
 		Error("not_found", ErrorResult, "No notification has the id")
-		Error("bad_request", ErrorResult, "Neither id nor source is given, or both are, or app, branch, terminal or session is given with id")
+		Error("bad_request", ErrorResult, "Neither id nor source is given, or both are, or app, branch, terminal, session or tool_ended is given with id")
 		HTTP(func() {
 			POST("/api/notifications/ack")
 			Response("not_found", StatusNotFound)
@@ -327,12 +328,27 @@ var _ = Service("notify", func() {
 	})
 
 	Method("list_sessions", func() {
-		Description("List the sessions of Claude told of in the last 12 hours, by their state: the waiting ones first, the one that waits the longest first; then the failed, the working and the finished ones, the latest first.")
+		Description("List the sessions of Claude told of in the last 12 hours, by their state: the waiting ones first, the one that waits the longest first; then the failed, the stalled, the working and the finished ones, the latest first.")
 		Result(func() {
 			RequiredAttribute("sessions", ArrayOf(SessionType), "The sessions")
 		})
 		HTTP(func() {
 			GET("/api/sessions")
+		})
+	})
+
+	Method("tool_started", func() {
+		Description("Tell that a tool of a session of Claude starts (the PreToolUse hook), so that a session is not taken to have stalled while its tools run, such as a long build. It acknowledges nothing.")
+		Payload(func() {
+			RequiredAttribute("source", String, "The source of the session", func() {
+				MinLength(1)
+				MaxLength(100)
+			})
+			Attribute("session", String, "The ID of the session of Claude Code; when left out, the session of the source told of last", sessionDSL)
+		})
+		HTTP(func() {
+			POST("/api/sessions/tool-started")
+			Response(StatusNoContent)
 		})
 	})
 

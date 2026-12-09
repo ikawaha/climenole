@@ -115,7 +115,7 @@ climenole config         # 設定を確かめ、level ごとの知らせ方を�
 
 MCP の instructions で、Claude にはこれらの通知に `todo`（ユーザーにしてほしいことを、チェックを付けられる短い文で。例:「マイグレーションの計画を見て承認する」）を付けるよう頼んでいます。`todo` は TODO の項目とバナーの見出しになり、その下に `message`（何が起きたか）が出ます。フックから来る通知には `todo` がないので、message を出します。
 
-**Raycast から**: [`raycast/`](raycast) の拡張には 2 つのコマンドがあります。**TODOs** は残っている TODO を source ごとに一覧し、Enter で通知をクリックしたときと同じようにセッションに戻り、⌘D で済みにし、⌘S でスヌーズします。**Sessions** は Claude のセッションを状態ごとに一覧します。待っているもの（いちばん長く待っているものが先）、失敗したもの、作業中のもの、終わったものの順で、待っているものには何を待っているかと、何分待っているかが出ます。同じディレクトリで 2 つ動いているときは、どこで動いているかも出ます。Enter でそのセッションに戻ります。状態はフックから分かるので、[フック](#フックでも知らせる)を入れておいてください。12 時間何も来なかったセッションは消えます。Raycast Store にはありません。Raycast が入っていれば、[インストールスクリプト](#はじめかた)が読み込むかを尋ねます。`-raycast` を付けると尋ねずに読み込みます（ほかの Mac でも `curl … | sh -s -- -raycast`）。Node.js 22 以上が要り、スクリプトは `PATH`、nodebrew、nvm、Homebrew から探します。Raycast はビルドした拡張を自分で持つので、チェックアウトは消してもかまいません。手で読み込むときは、チェックアウトで:
+**Raycast から**: [`raycast/`](raycast) の拡張には 2 つのコマンドがあります。**TODOs** は残っている TODO を source ごとに一覧し、Enter で通知をクリックしたときと同じようにセッションに戻り、⌘D で済みにし、⌘S でスヌーズします。**Sessions** は Claude のセッションを状態ごとに一覧します。待っているもの（いちばん長く待っているものが先）、失敗したもの、止まっているもの、作業中のもの、終わったものの順で、待っているものには何を待っているかと、何分待っているかが出ます。同じディレクトリで 2 つ動いているときは、どこで動いているかも出ます。Enter でそのセッションに戻ります。状態はフックから分かるので、[フック](#フックでも知らせる)を入れておいてください。12 時間何も来なかったセッションは消えます。Raycast Store にはありません。Raycast が入っていれば、[インストールスクリプト](#はじめかた)が読み込むかを尋ねます。`-raycast` を付けると尋ねずに読み込みます（ほかの Mac でも `curl … | sh -s -- -raycast`）。Node.js 22 以上が要り、スクリプトは `PATH`、nodebrew、nvm、Homebrew から探します。Raycast はビルドした拡張を自分で持つので、チェックアウトは消してもかまいません。手で読み込むときは、チェックアウトで:
 
 ```sh
 cd raycast && npm install && npm run dev   # Raycast に読み込む。Ctrl-C で止めても、コマンドは残る
@@ -208,6 +208,7 @@ Claude Code のイベントで確実に知らせたいときは、`~/.claude/set
     "Notification": [{ "hooks": [{ "type": "command", "command": "climenole hook" }] }],
     "Stop": [{ "hooks": [{ "type": "command", "command": "climenole hook" }] }],
     "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "climenole hook" }] }],
+    "PreToolUse": [{ "hooks": [{ "type": "command", "command": "climenole hook" }] }],
     "PostToolUse": [{ "hooks": [{ "type": "command", "command": "climenole hook" }] }]
   }
 }
@@ -220,6 +221,7 @@ Claude Code のイベントで確実に知らせたいときは、`~/.claude/set
 | `SubagentStop` | `info` | A subagent finished |
 | `UserPromptSubmit`（返事をした） | — | そのセッションの未確認の通知を確認済みにし、セッションの居場所を知らせる |
 | `PostToolUse`（ツールが動いた。権限を許可したあとなど） | — | 同上 |
+| `PreToolUse`（ツールが動き始める） | — | ツールが動いていることを知らせる。その間は止まっているとしない |
 
 MCP の道具とフックを両方使っても、1 つのターンでは 1 回だけ知らせます。Claude が終わった・待っている・失敗したと送ったあと、ターンの終わりの `Stop` フックは履歴に残すだけで知らせません。セッションが待っている間は、`Notification` フックの催促（「Claude is waiting for your input」）を知らせ直さず、別の TODO にもしません。権限の確認はフックにしか知らせられないので、知らせます。フックは、Claude が道具を呼び忘れたときと、Claude には知らせられないときのためのものです。
 
@@ -228,6 +230,13 @@ MCP の道具とフックを両方使っても、1 つのターンでは 1 回�
 ```yaml
 hooks:
   quiet_turn_seconds: 30
+```
+
+Claude が作業中なのに 5 分間何も動かない（ツールが動いていない、通知も返事もない）セッションは、止まっているとして `warning` で 1 回知らせます（「Claude が 5 分動いていません」）。API のエラーで止まったり、固まったりしているかもしれません。Raycast では、また動くまで「Stalled」に出ます。長いビルドと見分けるのに `PreToolUse` が要り、ないセッションは止まっているとしません。5 分は[設定](#設定)で変えられ、0 にすると知らせません:
+
+```yaml
+hooks:
+  stall_minutes: 5
 ```
 
 セッションは `source`（作業ディレクトリの名前）と、フックが知らせる Claude Code のセッションの ID で見分けます。同じディレクトリの 2 つのセッションは別のセッションで、片方で返事をしても、消えるのはそのセッションの通知だけです。Claude がツールで送る通知には ID がないので、同じ source のうち最後に動いたセッションのものとし、その source のどのセッションで返事をしても消えます。同じターミナルで新しいセッションが始まると（`/clear`）、前のセッションは終わりです。`UserPromptSubmit` と `PostToolUse` があれば、返事をしたのにバナーが残ったり、スヌーズした通知が鳴り直したりしません。権限の確認を許可しても `UserPromptSubmit` は動かないので、許可待ちの通知を消すには `PostToolUse` も要ります（ツールのたびに動くので、`climenole hook` が 1 回ずつ起動します）。

@@ -9,7 +9,7 @@ type Session = {
   session?: string;
   branch?: string;
   terminal?: string;
-  state: "waiting" | "failed" | "working" | "finished";
+  state: "waiting" | "failed" | "stalled" | "working" | "finished";
   since: string;
   todo?: string;
   message?: string;
@@ -19,6 +19,7 @@ type Session = {
 const states: Record<Session["state"], { title: string; icon: { source: Icon; tintColor: Color } }> = {
   waiting: { title: "Waiting for You", icon: { source: Icon.Bell, tintColor: Color.Blue } },
   failed: { title: "Failed", icon: { source: Icon.XMarkCircle, tintColor: Color.Red } },
+  stalled: { title: "Stalled", icon: { source: Icon.Pause, tintColor: Color.Yellow } },
   working: { title: "Working", icon: { source: Icon.CircleProgress50, tintColor: Color.Orange } },
   finished: { title: "Finished", icon: { source: Icon.CheckCircle, tintColor: Color.Green } },
 };

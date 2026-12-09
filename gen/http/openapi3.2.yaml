@@ -283,6 +283,7 @@ paths:
                             session: 9f1c2d3e-4b5a-6c7d-8e9f-0a1b2c3d4e5f
                             source: a6q
                             terminal: herdr:t1k
+                            tool_ended: false
             responses:
                 "200":
                     description: OK response.
@@ -296,7 +297,7 @@ paths:
                                     - 7187343077981860105
                                     - 7661543366881414648
                 "400":
-                    description: 'bad_request: Neither id nor source is given, or both are, or app, branch, terminal or session is given with id'
+                    description: 'bad_request: Neither id nor source is given, or both are, or app, branch, terminal, session or tool_ended is given with id'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -368,7 +369,7 @@ paths:
             tags:
                 - notify
             summary: list_sessions notify
-            description: 'List the sessions of Claude told of in the last 12 hours, by their state: the waiting ones first, the one that waits the longest first; then the failed, the working and the finished ones, the latest first.'
+            description: 'List the sessions of Claude told of in the last 12 hours, by their state: the waiting ones first, the one that waits the longest first; then the failed, the stalled, the working and the finished ones, the latest first.'
             operationId: notify#list_sessions
             responses:
                 "200":
@@ -384,7 +385,7 @@ paths:
                                       session: 9f1c2d3e-4b5a-6c7d-8e9f-0a1b2c3d4e5f
                                       since: "1972-03-07T21:49:52Z"
                                       source: climenole
-                                      state: failed
+                                      state: finished
                                       terminal: herdr:t1k
                                       todo: Impedit qui quia repellat minima.
                                       updated: "1972-04-06T00:39:37Z"
@@ -393,7 +394,7 @@ paths:
                                       session: 9f1c2d3e-4b5a-6c7d-8e9f-0a1b2c3d4e5f
                                       since: "1972-03-07T21:49:52Z"
                                       source: climenole
-                                      state: failed
+                                      state: finished
                                       terminal: herdr:t1k
                                       todo: Impedit qui quia repellat minima.
                                       updated: "1972-04-06T00:39:37Z"
@@ -410,7 +411,7 @@ paths:
                 content:
                     application/json:
                         schema:
-                            $ref: '#/components/schemas/GoBackToSessionRequestBody'
+                            $ref: '#/components/schemas/ToolStartedRequestBody'
                         example:
                             session: 9f1c2d3e-4b5a-6c7d-8e9f-0a1b2c3d4e5f
                             source: jc
@@ -436,6 +437,26 @@ paths:
                                 name: not_found
                                 temporary: false
                                 timeout: false
+    /api/sessions/tool-started:
+        post:
+            tags:
+                - notify
+            summary: tool_started notify
+            description: Tell that a tool of a session of Claude starts (the PreToolUse hook), so that a session is not taken to have stalled while its tools run, such as a long build. It acknowledges nothing.
+            operationId: notify#tool_started
+            requestBody:
+                description: Request body for tool_started.
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/ToolStartedRequestBody'
+                        example:
+                            session: 9f1c2d3e-4b5a-6c7d-8e9f-0a1b2c3d4e5f
+                            source: fb
+            responses:
+                "204":
+                    description: No Content response.
     /api/todos:
         get:
             tags:
@@ -533,6 +554,10 @@ components:
                     description: 'Leave it out: the hooks of Claude Code set it, with source. Where the session runs in its terminal app (herdr:<terminal>, tty:<device>), kept for the session'
                     example: herdr:t1k
                     pattern: ^(herdr:[A-Za-z0-9_-]{1,64}|tty:/dev/tty[A-Za-z0-9]{1,16})$
+                tool_ended:
+                    type: boolean
+                    description: 'Leave it out: the hooks of Claude Code set it, with source. A tool of the session ended (PostToolUse), which tool_started told began'
+                    example: false
             description: Request body for ack.
             example:
                 app: com.apple.Terminal
@@ -541,6 +566,7 @@ components:
                 session: 9f1c2d3e-4b5a-6c7d-8e9f-0a1b2c3d4e5f
                 source: a6q
                 terminal: herdr:t1k
+                tool_ended: false
         AckResponseBody:
             type: object
             properties:
@@ -615,26 +641,6 @@ components:
                 went: false
             required:
                 - went
-        GoBackToSessionRequestBody:
-            type: object
-            properties:
-                session:
-                    type: string
-                    description: The ID of the session of Claude Code, as list_sessions gives it; when left out, the session of the source told of last
-                    example: 9f1c2d3e-4b5a-6c7d-8e9f-0a1b2c3d4e5f
-                    pattern: ^[A-Za-z0-9_-]{1,64}$
-                source:
-                    type: string
-                    description: The source of the session
-                    example: jc
-                    minLength: 1
-                    maxLength: 100
-            description: Request body for go_back_to_session.
-            example:
-                session: 9f1c2d3e-4b5a-6c7d-8e9f-0a1b2c3d4e5f
-                source: jc
-            required:
-                - source
         ListSessionsResponseBody:
             type: object
             properties:
@@ -649,7 +655,7 @@ components:
                           session: 9f1c2d3e-4b5a-6c7d-8e9f-0a1b2c3d4e5f
                           since: "1972-03-07T21:49:52Z"
                           source: climenole
-                          state: failed
+                          state: finished
                           terminal: herdr:t1k
                           todo: Impedit qui quia repellat minima.
                           updated: "1972-04-06T00:39:37Z"
@@ -658,7 +664,7 @@ components:
                           session: 9f1c2d3e-4b5a-6c7d-8e9f-0a1b2c3d4e5f
                           since: "1972-03-07T21:49:52Z"
                           source: climenole
-                          state: failed
+                          state: finished
                           terminal: herdr:t1k
                           todo: Impedit qui quia repellat minima.
                           updated: "1972-04-06T00:39:37Z"
@@ -669,7 +675,7 @@ components:
                       session: 9f1c2d3e-4b5a-6c7d-8e9f-0a1b2c3d4e5f
                       since: "1972-03-07T21:49:52Z"
                       source: climenole
-                      state: failed
+                      state: finished
                       terminal: herdr:t1k
                       todo: Impedit qui quia repellat minima.
                       updated: "1972-04-06T00:39:37Z"
@@ -678,7 +684,7 @@ components:
                       session: 9f1c2d3e-4b5a-6c7d-8e9f-0a1b2c3d4e5f
                       since: "1972-03-07T21:49:52Z"
                       source: climenole
-                      state: failed
+                      state: finished
                       terminal: herdr:t1k
                       todo: Impedit qui quia repellat minima.
                       updated: "1972-04-06T00:39:37Z"
@@ -1214,11 +1220,12 @@ components:
                     example: climenole
                 state:
                     type: string
-                    description: waiting (Claude waits for the user), failed (a task failed), working (the user answered, and Claude works) or finished (Claude finished its turn)
-                    example: failed
+                    description: waiting (Claude waits for the user), failed (a task failed), stalled (Claude works, but no tool runs and nothing moved for hooks.stall_minutes), working (the user answered, and Claude works) or finished (Claude finished its turn)
+                    example: finished
                     enum:
                         - waiting
                         - failed
+                        - stalled
                         - working
                         - finished
                 terminal:
@@ -1242,7 +1249,7 @@ components:
                 session: 9f1c2d3e-4b5a-6c7d-8e9f-0a1b2c3d4e5f
                 since: "1972-03-07T21:49:52Z"
                 source: climenole
-                state: failed
+                state: finished
                 terminal: herdr:t1k
                 todo: Impedit qui quia repellat minima.
                 updated: "1972-04-06T00:39:37Z"
@@ -1281,6 +1288,26 @@ components:
                 minutes: 1002
             required:
                 - minutes
+        ToolStartedRequestBody:
+            type: object
+            properties:
+                session:
+                    type: string
+                    description: The ID of the session of Claude Code; when left out, the session of the source told of last
+                    example: 9f1c2d3e-4b5a-6c7d-8e9f-0a1b2c3d4e5f
+                    pattern: ^[A-Za-z0-9_-]{1,64}$
+                source:
+                    type: string
+                    description: The source of the session
+                    example: fb
+                    minLength: 1
+                    maxLength: 100
+            description: Request body for tool_started.
+            example:
+                session: 9f1c2d3e-4b5a-6c7d-8e9f-0a1b2c3d4e5f
+                source: fb
+            required:
+                - source
 tags:
     - name: notify
       description: Notifications from Claude to the user of this Mac.

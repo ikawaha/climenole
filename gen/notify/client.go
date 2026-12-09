@@ -23,12 +23,13 @@ type Client struct {
 	ListTodosEndpoint       goa.Endpoint
 	GoBackEndpoint          goa.Endpoint
 	ListSessionsEndpoint    goa.Endpoint
+	ToolStartedEndpoint     goa.Endpoint
 	GoBackToSessionEndpoint goa.Endpoint
 	ListEndpoint            goa.Endpoint
 }
 
 // NewClient initializes a "notify" service client given the endpoints.
-func NewClient(send, ack, snooze, setQuiet, getQuiet, listTodos, goBack, listSessions, goBackToSession, list goa.Endpoint) *Client {
+func NewClient(send, ack, snooze, setQuiet, getQuiet, listTodos, goBack, listSessions, toolStarted, goBackToSession, list goa.Endpoint) *Client {
 	return &Client{
 		SendEndpoint:            send,
 		AckEndpoint:             ack,
@@ -38,6 +39,7 @@ func NewClient(send, ack, snooze, setQuiet, getQuiet, listTodos, goBack, listSes
 		ListTodosEndpoint:       listTodos,
 		GoBackEndpoint:          goBack,
 		ListSessionsEndpoint:    listSessions,
+		ToolStartedEndpoint:     toolStarted,
 		GoBackToSessionEndpoint: goBackToSession,
 		ListEndpoint:            list,
 	}
@@ -59,7 +61,7 @@ func (c *Client) Send(ctx context.Context, p *SendPayload) (res *Notification, e
 // Ack calls the "ack" endpoint of the "notify" service.
 // Ack may return the following errors:
 //   - "not_found" (type *goa.ServiceError): No notification has the id
-//   - "bad_request" (type *goa.ServiceError): Neither id nor source is given, or both are, or app, branch, terminal or session is given with id
+//   - "bad_request" (type *goa.ServiceError): Neither id nor source is given, or both are, or app, branch, terminal, session or tool_ended is given with id
 //   - error: internal error
 func (c *Client) Ack(ctx context.Context, p *AckPayload) (res *AckResult, err error) {
 	var ires any
@@ -134,6 +136,12 @@ func (c *Client) ListSessions(ctx context.Context) (res *ListSessionsResult, err
 		return
 	}
 	return ires.(*ListSessionsResult), nil
+}
+
+// ToolStarted calls the "tool_started" endpoint of the "notify" service.
+func (c *Client) ToolStarted(ctx context.Context, p *ToolStartedPayload) (err error) {
+	_, err = c.ToolStartedEndpoint(ctx, p)
+	return
 }
 
 // GoBackToSession calls the "go_back_to_session" endpoint of the "notify"

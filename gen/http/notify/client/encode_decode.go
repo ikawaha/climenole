@@ -704,6 +704,73 @@ func DecodeListSessionsResponse(decoder func(*http.Response) goahttp.Decoder, re
 	}
 }
 
+// BuildToolStartedRequest instantiates a HTTP request object with method and
+// path set to call the "notify" service "tool_started" endpoint
+func (c *Client) BuildToolStartedRequest(ctx context.Context, v any) (*http.Request, error) {
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ToolStartedNotifyPath()}
+	req, err := http.NewRequest("POST", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("notify", "tool_started", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeToolStartedRequest returns an encoder for requests sent to the notify
+// tool_started server.
+func EncodeToolStartedRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*notify.ToolStartedPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("notify", "tool_started", "*notify.ToolStartedPayload", v)
+		}
+		body := NewToolStartedRequestBody(p)
+		if err := encoder(req).Encode(&body); err != nil {
+			return goahttp.ErrEncodingError("notify", "tool_started", err)
+		}
+		return nil
+	}
+}
+
+// DecodeToolStartedResponse returns a decoder for responses returned by the
+// notify tool_started endpoint. restoreBody controls whether the response body
+// should be restored after having been read.
+func DecodeToolStartedResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("notify", "tool_started", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("notify", "tool_started", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusNoContent:
+			return nil, nil
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("notify", "tool_started", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("notify", "tool_started", resp.StatusCode, string(body))
+		}
+	}
+}
+
 // BuildGoBackToSessionRequest instantiates a HTTP request object with method
 // and path set to call the "notify" service "go_back_to_session" endpoint
 func (c *Client) BuildGoBackToSessionRequest(ctx context.Context, v any) (*http.Request, error) {

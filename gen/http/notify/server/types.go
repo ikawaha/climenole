@@ -100,6 +100,9 @@ type AckRequestBody struct {
 	// session of Claude Code the user answered in: only its notifications, and the
 	// ones whose session is not known, are acknowledged
 	Session *string `form:"session,omitempty" json:"session,omitempty" xml:"session,omitempty"`
+	// Leave it out: the hooks of Claude Code set it, with source. A tool of the
+	// session ended (PostToolUse), which tool_started told began
+	ToolEnded *bool `form:"tool_ended,omitempty" json:"tool_ended,omitempty" xml:"tool_ended,omitempty"`
 }
 
 // SnoozeRequestBody is the type of the "notify" service "snooze" endpoint HTTP
@@ -114,6 +117,16 @@ type SnoozeRequestBody struct {
 type SetQuietRequestBody struct {
 	// How long, in minutes; 0 to end it now
 	Minutes *int `form:"minutes,omitempty" json:"minutes,omitempty" xml:"minutes,omitempty"`
+}
+
+// ToolStartedRequestBody is the type of the "notify" service "tool_started"
+// endpoint HTTP request body.
+type ToolStartedRequestBody struct {
+	// The source of the session
+	Source *string `form:"source,omitempty" json:"source,omitempty" xml:"source,omitempty"`
+	// The ID of the session of Claude Code; when left out, the session of the
+	// source told of last
+	Session *string `form:"session,omitempty" json:"session,omitempty" xml:"session,omitempty"`
 }
 
 // GoBackToSessionRequestBody is the type of the "notify" service
@@ -488,8 +501,9 @@ type SessionResponseBody struct {
 	Branch *string `form:"branch,omitempty" json:"branch,omitempty" xml:"branch,omitempty"`
 	// Where the session runs in its terminal app: herdr:<terminal> or tty:<device>
 	Terminal *string `form:"terminal,omitempty" json:"terminal,omitempty" xml:"terminal,omitempty"`
-	// waiting (Claude waits for the user), failed (a task failed), working (the
-	// user answered, and Claude works) or finished (Claude finished its turn)
+	// waiting (Claude waits for the user), failed (a task failed), stalled (Claude
+	// works, but no tool runs and nothing moved for hooks.stall_minutes), working
+	// (the user answered, and Claude works) or finished (Claude finished its turn)
 	State string `form:"state" json:"state" xml:"state"`
 	// When it came to its state
 	Since string `form:"since" json:"since" xml:"since"`
@@ -807,12 +821,13 @@ func NewSendPayload(body *SendRequestBody) *notify.SendPayload {
 // NewAckPayload builds a notify service ack endpoint payload.
 func NewAckPayload(body *AckRequestBody) *notify.AckPayload {
 	v := &notify.AckPayload{
-		ID:       body.ID,
-		Source:   body.Source,
-		App:      body.App,
-		Branch:   body.Branch,
-		Terminal: body.Terminal,
-		Session:  body.Session,
+		ID:        body.ID,
+		Source:    body.Source,
+		App:       body.App,
+		Branch:    body.Branch,
+		Terminal:  body.Terminal,
+		Session:   body.Session,
+		ToolEnded: body.ToolEnded,
 	}
 
 	return v
@@ -841,6 +856,16 @@ func NewSetQuietPayload(body *SetQuietRequestBody) *notify.SetQuietPayload {
 func NewGoBackPayload(id int64) *notify.GoBackPayload {
 	v := &notify.GoBackPayload{}
 	v.ID = id
+
+	return v
+}
+
+// NewToolStartedPayload builds a notify service tool_started endpoint payload.
+func NewToolStartedPayload(body *ToolStartedRequestBody) *notify.ToolStartedPayload {
+	v := &notify.ToolStartedPayload{
+		Source:  *body.Source,
+		Session: body.Session,
+	}
 
 	return v
 }
@@ -994,6 +1019,26 @@ func ValidateSetQuietRequestBody(body *SetQuietRequestBody) (err error) {
 		if *body.Minutes > 2880 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.minutes", *body.Minutes, 2880, false))
 		}
+	}
+	return
+}
+
+// ValidateToolStartedRequestBody runs the validations defined on
+// ToolStartedRequestBody
+func ValidateToolStartedRequestBody(body *ToolStartedRequestBody) (err error) {
+	if body.Source == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source", "body"))
+	}
+	if body.Source != nil {
+		if utf8.RuneCountInString(*body.Source) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.source", *body.Source, utf8.RuneCountInString(*body.Source), 1, true))
+		}
+		if utf8.RuneCountInString(*body.Source) > 100 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.source", *body.Source, utf8.RuneCountInString(*body.Source), 100, false))
+		}
+	}
+	if body.Session != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.session", *body.Session, "^[A-Za-z0-9_-]{1,64}$"))
 	}
 	return
 }

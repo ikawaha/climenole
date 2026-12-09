@@ -75,6 +75,12 @@ func main() {
 	a.todos = newTodoStore()
 	a.svc.Restore(a.todos.load())
 	a.notes.OnNotificationResponse(a.onNotificationClicked)
+	a.svc.SetStallMessage(func(minutes int) string {
+		if minutes == 1 {
+			return a.texts.stalledMinute
+		}
+		return fmt.Sprintf(a.texts.stalled, minutes)
+	})
 	a.svc.SetSummary(func(n int) service.Notice {
 		return service.Notice{Title: "climenole", Message: fmt.Sprintf(a.texts.quietSummary, n),
 			Level: service.Info, Channels: []string{service.Banner, service.Sound}, Sound: "Glass"}
@@ -161,6 +167,7 @@ func (a *app) watchConfig() {
 		func(c *config.Config) {
 			a.svc.SetStyles(c.Styles(service.DefaultStyles()))
 			a.svc.SetQuietTurn(c.QuietTurn())
+			a.svc.SetStallAfter(c.StallAfter())
 			a.banner.seconds.Store(int64(c.BannerSeconds()))
 			a.banner.which.Store(c.BannerScreen())
 			a.forward.SetRule(c.ForwardRule())

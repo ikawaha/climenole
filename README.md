@@ -114,7 +114,7 @@ The notifications of `error` and `attention`, for which you have something to do
 
 The MCP instructions ask Claude to give `todo` with them: what it wants you to do, as a short sentence you can check off ("Approve the migration plan"). It heads the item, and the banner, with `message` (what happened) below it. Notifications from the hooks have none, and show the message.
 
-**From Raycast**: the extension in [`raycast/`](raycast) has two commands. **TODOs** lists the open TODOs by source: Enter goes back to the session, as a click on the notification does; ⌘D marks one as done, ⌘S snoozes it. **Sessions** lists the sessions of Claude by their state: the ones waiting for you (the one that has waited the longest first), the failed, the working and the finished ones, with what a waiting one waits for and for how long, and where each runs when two run in the same directory; Enter goes back to one. The states come from the hooks, so add the [hooks](#hooks); a session told of nothing for 12 hours goes. It is not in the Raycast Store. The [install script](#getting-started) imports it when Raycast is installed: it asks, or imports it at once with `-raycast` (on another Mac too: `curl … | sh -s -- -raycast`). It needs Node.js 22 or later; the script finds it in `PATH`, nodebrew, nvm or Homebrew. Raycast keeps the extension built, so the checkout may go. By hand, in a checkout:
+**From Raycast**: the extension in [`raycast/`](raycast) has two commands. **TODOs** lists the open TODOs by source: Enter goes back to the session, as a click on the notification does; ⌘D marks one as done, ⌘S snoozes it. **Sessions** lists the sessions of Claude by their state: the ones waiting for you (the one that has waited the longest first), the failed, the stalled, the working and the finished ones, with what a waiting one waits for and for how long, and where each runs when two run in the same directory; Enter goes back to one. The states come from the hooks, so add the [hooks](#hooks); a session told of nothing for 12 hours goes. It is not in the Raycast Store. The [install script](#getting-started) imports it when Raycast is installed: it asks, or imports it at once with `-raycast` (on another Mac too: `curl … | sh -s -- -raycast`). It needs Node.js 22 or later; the script finds it in `PATH`, nodebrew, nvm or Homebrew. Raycast keeps the extension built, so the checkout may go. By hand, in a checkout:
 
 ```sh
 cd raycast && npm install && npm run dev   # imports it into Raycast; stop it with Ctrl-C, and the commands stay
@@ -207,6 +207,7 @@ To be told on the events of Claude Code as well, add hooks to `~/.claude/setting
     "Notification": [{ "hooks": [{ "type": "command", "command": "climenole hook" }] }],
     "Stop": [{ "hooks": [{ "type": "command", "command": "climenole hook" }] }],
     "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "climenole hook" }] }],
+    "PreToolUse": [{ "hooks": [{ "type": "command", "command": "climenole hook" }] }],
     "PostToolUse": [{ "hooks": [{ "type": "command", "command": "climenole hook" }] }]
   }
 }
@@ -219,6 +220,7 @@ To be told on the events of Claude Code as well, add hooks to `~/.claude/setting
 | `SubagentStop` | `info` | A subagent finished |
 | `UserPromptSubmit` (you answered) | — | acknowledges the open notifications of the session, and tells where it runs |
 | `PostToolUse` (a tool ran, as after you gave a permission) | — | the same |
+| `PreToolUse` (a tool starts) | — | tells that the tool runs, so that the session is not taken to have stalled meanwhile |
 
 With both the MCP tool and the hooks, a turn is told once: when Claude told that it finished, waits or failed, the `Stop` hook at the end of the turn is kept in the history but not told, and while a session waits, the reminder of the `Notification` hook ("Claude is waiting for your input") is not told again nor made a TODO of its own. A permission asked is told, as only the hook can tell it. The hooks are there for when Claude forgets the tool, and for what it cannot tell.
 
@@ -227,6 +229,13 @@ A turn that ends within 30 seconds of your answer is not told to have finished e
 ```yaml
 hooks:
   quiet_turn_seconds: 30
+```
+
+A session in which Claude works but nothing has moved for 5 minutes (no tool runs, no notification, no answer) is told to have stalled, once, as a `warning` ("Claude has not moved for 5 minutes"): Claude may have stopped on an error of the API, or hung. It shows as stalled in Raycast until something moves again. It needs `PreToolUse`, to tell a long build from a stall: a session without it is never taken to have stalled. Change the 5 minutes in the [configuration](#configuration), 0 never to tell it:
+
+```yaml
+hooks:
+  stall_minutes: 5
 ```
 
 A session is told by its `source` (the name of the working directory), and by the ID of the session of Claude Code, which the hooks tell: two sessions in the same directory are two sessions, and an answer in one of them takes away only its own notifications. What Claude sends by the tool has no ID: it goes to the session of its source told of last, and an answer in any session of the source takes it away. A new session in the same terminal (`/clear`) ends the one before. With `UserPromptSubmit` and `PostToolUse`, a banner does not stay after you answered, and a snoozed notification does not come back. Giving a permission does not run `UserPromptSubmit`, so `PostToolUse` is needed to take away the notification of a permission (it runs `climenole hook` once for each tool).

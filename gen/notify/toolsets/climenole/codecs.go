@@ -184,6 +184,11 @@ var acknowledgeNotificationPayloadFields = []tools.FieldMetadata{
 		JSONType:    "string",
 		Description: "Leave it out: the hooks of Claude Code set it, with source. The ID of the session of Claude Code the user answered in: only its notifications, and the ones whose session is not known, are acknowledged",
 	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("tool_ended")},
+		JSONType:    "boolean",
+		Description: "Leave it out: the hooks of Claude Code set it, with source. A tool of the session ended (PostToolUse), which tool_started told began",
+	},
 }
 var acknowledgeNotificationResultFields = []tools.FieldMetadata{
 	{
@@ -841,12 +846,13 @@ func MarshalAcknowledgeNotificationPayload(v *AcknowledgeNotificationPayload) ([
 	_ = in
 	var out *toolhttp.AcknowledgeNotificationPayloadTransport
 	out = &toolhttp.AcknowledgeNotificationPayloadTransport{
-		ID:       in.ID,
-		Source:   in.Source,
-		App:      in.App,
-		Branch:   in.Branch,
-		Terminal: in.Terminal,
-		Session:  in.Session,
+		ID:        in.ID,
+		Source:    in.Source,
+		App:       in.App,
+		Branch:    in.Branch,
+		Terminal:  in.Terminal,
+		Session:   in.Session,
+		ToolEnded: in.ToolEnded,
 	}
 	return json.Marshal(out)
 }
@@ -872,12 +878,13 @@ func UnmarshalAcknowledgeNotificationPayload(data []byte) (*AcknowledgeNotificat
 	_ = in
 	var out *AcknowledgeNotificationPayload
 	out = &AcknowledgeNotificationPayload{
-		ID:       in.ID,
-		Source:   in.Source,
-		App:      in.App,
-		Branch:   in.Branch,
-		Terminal: in.Terminal,
-		Session:  in.Session,
+		ID:        in.ID,
+		Source:    in.Source,
+		App:       in.App,
+		Branch:    in.Branch,
+		Terminal:  in.Terminal,
+		Session:   in.Session,
+		ToolEnded: in.ToolEnded,
 	}
 	return out, nil
 }
@@ -1871,6 +1878,13 @@ func validateAcknowledgeNotificationPayloadJSONValue(path string, value any, des
 			); err != nil {
 				return err
 			}
+		case "tool_ended":
+			if err := validateBooleanJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Leave it out: the hooks of Claude Code set it, with source. A tool of the session ended (PostToolUse), which tool_started told began",
+			); err != nil {
+				return err
+			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"app",
@@ -1879,6 +1893,7 @@ func validateAcknowledgeNotificationPayloadJSONValue(path string, value any, des
 				"session",
 				"source",
 				"terminal",
+				"tool_ended",
 			})
 		}
 	}

@@ -153,6 +153,12 @@ type Service struct {
 	// goBack goes back to the app and the terminal of a session; nil
 	// without the app (SetGoBack).
 	goBack func(app, terminal string)
+	// stallAfter is how long a working session in which nothing moves is
+	// taken to have stalled (0 for never), stallTimers tell when, and
+	// stallMessage is the message that tells it.
+	stallAfter   time.Duration
+	stallTimers  map[sessionKey]Timer
+	stallMessage func(minutes int) string
 }
 
 // session is what the hooks tell of the session of a source, and its
@@ -165,6 +171,12 @@ type session struct {
 	// turn is when the user last answered in the session, and told when
 	// it was last told of something more than info: once a turn is enough.
 	turn, told time.Time
+	// active is when it last moved: a notification, an answer, a tool
+	// that started or ended. tools is how many of its tools run, and pre
+	// whether the hooks tell when they start (PreToolUse).
+	active time.Time
+	tools  int
+	pre    bool
 }
 
 // maxSessions is how many sessions sessions keeps; it is emptied past that.
@@ -202,8 +214,15 @@ var _ notify.Service = (*Service)(nil)
 func New(p Presenter) *Service {
 	return &Service{
 		presenter: p, styles: DefaultStyles(), now: time.Now, nextID: 1, sessions: map[sessionKey]session{},
-		quietTurn: DefaultQuietTurn,
-		after:     func(d time.Duration, f func()) Timer { return time.AfterFunc(d, f) },
+		quietTurn:  DefaultQuietTurn,
+		stallAfter: DefaultStallAfter, stallTimers: map[sessionKey]Timer{},
+		stallMessage: func(minutes int) string {
+			if minutes == 1 {
+				return "Claude has not moved for a minute"
+			}
+			return fmt.Sprintf("Claude has not moved for %d minutes", minutes)
+		},
+		after: func(d time.Duration, f func()) Timer { return time.AfterFunc(d, f) },
 		summary: func(n int) Notice {
 			return Notice{Title: "climenole", Message: fmt.Sprintf("%d notifications came while it was quiet", n),
 				Level: Info, Channels: []string{Banner}}
@@ -379,12 +398,21 @@ func (s *Service) Watch(f func(*notify.Notification)) {
 
 // Send tells the user the notification of p.
 func (s *Service) Send(ctx context.Context, p *notify.SendPayload) (*notify.Notification, error) {
+	return s.send(ctx, p, true)
+}
+
+// send tells the notification of p; with track, it is news of its session,
+// which may change its state.
+func (s *Service) send(ctx context.Context, p *notify.SendPayload, track bool) (*notify.Notification, error) {
 	n, key := s.noticeOf(p)
 	// What the session told already, or the end of a turn so short that
 	// the user is likely still looking: kept in the history, but not told,
 	// and not a TODO of its own.
-	again := s.again(key, n) || s.quick(key, n)
-	s.track(key, n)
+	again := false
+	if track {
+		again = s.again(key, n) || s.quick(key, n)
+		s.track(key, n)
+	}
 	var every, span time.Duration
 	if r := p.Repeat; r != nil {
 		every, span = time.Duration(r.EveryMinutes)*time.Minute, time.Duration(r.ForMinutes)*time.Minute
@@ -660,8 +688,8 @@ func (s *Service) Ack(_ context.Context, p *notify.AckPayload) (*notify.AckResul
 	if (p.ID == nil) == (p.Source == nil) {
 		return nil, notify.MakeBadRequest(errors.New("give either id or source"))
 	}
-	if p.ID != nil && (p.App != nil || p.Branch != nil || p.Terminal != nil || p.Session != nil) {
-		return nil, notify.MakeBadRequest(errors.New("app, branch, terminal and session go with source, not id"))
+	if p.ID != nil && (p.App != nil || p.Branch != nil || p.Terminal != nil || p.Session != nil || p.ToolEnded != nil) {
+		return nil, notify.MakeBadRequest(errors.New("app, branch, terminal, session and tool_ended go with source, not id"))
 	}
 	session := ""
 	if p.Session != nil {
@@ -696,7 +724,7 @@ func (s *Service) Ack(_ context.Context, p *notify.AckPayload) (*notify.AckResul
 	if p.Source != nil && *p.Source != "" {
 		key := s.key(*p.Source, session)
 		s.sessionOf(key, p.App, p.Branch, p.Terminal)
-		s.answered(key, s.now())
+		s.answered(key, s.now(), p.ToolEnded != nil && *p.ToolEnded)
 	}
 	res := &notify.AckResult{Acknowledged: []int64{}}
 	for _, n := range done {

@@ -45,6 +45,10 @@ type Client struct {
 	// list_sessions endpoint.
 	ListSessionsDoer goahttp.Doer
 
+	// ToolStarted Doer is the HTTP client used to make requests to the
+	// tool_started endpoint.
+	ToolStartedDoer goahttp.Doer
+
 	// GoBackToSession Doer is the HTTP client used to make requests to the
 	// go_back_to_session endpoint.
 	GoBackToSessionDoer goahttp.Doer
@@ -80,6 +84,7 @@ func NewClient(
 		ListTodosDoer:       doer,
 		GoBackDoer:          doer,
 		ListSessionsDoer:    doer,
+		ToolStartedDoer:     doer,
 		GoBackToSessionDoer: doer,
 		ListDoer:            doer,
 		RestoreResponseBody: restoreBody,
@@ -257,6 +262,30 @@ func (c *Client) ListSessions() goa.Endpoint {
 		resp, err := c.ListSessionsDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("notify", "list_sessions", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// ToolStarted returns an endpoint that makes HTTP requests to the notify
+// service tool_started server.
+func (c *Client) ToolStarted() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeToolStartedRequest(c.encoder)
+		decodeResponse = DecodeToolStartedResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildToolStartedRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.ToolStartedDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("notify", "tool_started", err)
 		}
 		return decodeResponse(resp)
 	}

@@ -100,6 +100,9 @@ type AckRequestBody struct {
 	// session of Claude Code the user answered in: only its notifications, and the
 	// ones whose session is not known, are acknowledged
 	Session *string `form:"session,omitempty" json:"session,omitempty" xml:"session,omitempty"`
+	// Leave it out: the hooks of Claude Code set it, with source. A tool of the
+	// session ended (PostToolUse), which tool_started told began
+	ToolEnded *bool `form:"tool_ended,omitempty" json:"tool_ended,omitempty" xml:"tool_ended,omitempty"`
 }
 
 // SnoozeRequestBody is the type of the "notify" service "snooze" endpoint HTTP
@@ -114,6 +117,16 @@ type SnoozeRequestBody struct {
 type SetQuietRequestBody struct {
 	// How long, in minutes; 0 to end it now
 	Minutes int `form:"minutes" json:"minutes" xml:"minutes"`
+}
+
+// ToolStartedRequestBody is the type of the "notify" service "tool_started"
+// endpoint HTTP request body.
+type ToolStartedRequestBody struct {
+	// The source of the session
+	Source string `form:"source" json:"source" xml:"source"`
+	// The ID of the session of Claude Code; when left out, the session of the
+	// source told of last
+	Session *string `form:"session,omitempty" json:"session,omitempty" xml:"session,omitempty"`
 }
 
 // GoBackToSessionRequestBody is the type of the "notify" service
@@ -488,8 +501,9 @@ type SessionResponseBody struct {
 	Branch *string `form:"branch,omitempty" json:"branch,omitempty" xml:"branch,omitempty"`
 	// Where the session runs in its terminal app: herdr:<terminal> or tty:<device>
 	Terminal *string `form:"terminal,omitempty" json:"terminal,omitempty" xml:"terminal,omitempty"`
-	// waiting (Claude waits for the user), failed (a task failed), working (the
-	// user answered, and Claude works) or finished (Claude finished its turn)
+	// waiting (Claude waits for the user), failed (a task failed), stalled (Claude
+	// works, but no tool runs and nothing moved for hooks.stall_minutes), working
+	// (the user answered, and Claude works) or finished (Claude finished its turn)
 	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
 	// When it came to its state
 	Since *string `form:"since,omitempty" json:"since,omitempty" xml:"since,omitempty"`
@@ -547,12 +561,13 @@ func NewSendRequestBody(p *notify.SendPayload) *SendRequestBody {
 // endpoint of the "notify" service.
 func NewAckRequestBody(p *notify.AckPayload) *AckRequestBody {
 	body := &AckRequestBody{
-		ID:       p.ID,
-		Source:   p.Source,
-		App:      p.App,
-		Branch:   p.Branch,
-		Terminal: p.Terminal,
-		Session:  p.Session,
+		ID:        p.ID,
+		Source:    p.Source,
+		App:       p.App,
+		Branch:    p.Branch,
+		Terminal:  p.Terminal,
+		Session:   p.Session,
+		ToolEnded: p.ToolEnded,
 	}
 	return body
 }
@@ -571,6 +586,16 @@ func NewSnoozeRequestBody(p *notify.SnoozePayload) *SnoozeRequestBody {
 func NewSetQuietRequestBody(p *notify.SetQuietPayload) *SetQuietRequestBody {
 	body := &SetQuietRequestBody{
 		Minutes: p.Minutes,
+	}
+	return body
+}
+
+// NewToolStartedRequestBody builds the HTTP request body from the payload of
+// the "tool_started" endpoint of the "notify" service.
+func NewToolStartedRequestBody(p *notify.ToolStartedPayload) *ToolStartedRequestBody {
+	body := &ToolStartedRequestBody{
+		Source:  p.Source,
+		Session: p.Session,
 	}
 	return body
 }
@@ -1444,8 +1469,8 @@ func ValidateSessionResponseBody(body *SessionResponseBody) (err error) {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.terminal", *body.Terminal, "^(herdr:[A-Za-z0-9_-]{1,64}|tty:/dev/tty[A-Za-z0-9]{1,16})$"))
 	}
 	if body.State != nil {
-		if !(*body.State == "waiting" || *body.State == "failed" || *body.State == "working" || *body.State == "finished") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"waiting", "failed", "working", "finished"}))
+		if !(*body.State == "waiting" || *body.State == "failed" || *body.State == "stalled" || *body.State == "working" || *body.State == "finished") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"waiting", "failed", "stalled", "working", "finished"}))
 		}
 	}
 	if body.Since != nil {
@@ -1479,8 +1504,8 @@ func validateSessionResponseBody(body *SessionResponseBody, path string) (err er
 		err = goa.MergeErrors(err, goa.ValidatePattern(path+".terminal", *body.Terminal, "^(herdr:[A-Za-z0-9_-]{1,64}|tty:/dev/tty[A-Za-z0-9]{1,16})$"))
 	}
 	if body.State != nil {
-		if !(*body.State == "waiting" || *body.State == "failed" || *body.State == "working" || *body.State == "finished") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".state", *body.State, []any{"waiting", "failed", "working", "finished"}))
+		if !(*body.State == "waiting" || *body.State == "failed" || *body.State == "stalled" || *body.State == "working" || *body.State == "finished") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".state", *body.State, []any{"waiting", "failed", "stalled", "working", "finished"}))
 		}
 	}
 	if body.Since != nil {

@@ -256,3 +256,28 @@ func TestQuietTurn(t *testing.T) {
 		}
 	}
 }
+
+func TestStallAfter(t *testing.T) {
+	tests := []struct {
+		yaml string
+		want time.Duration
+	}{
+		{"", 5 * time.Minute},
+		{"hooks:\n  stall_minutes: 0\n", 0},
+		{"hooks:\n  stall_minutes: 3\n", 3 * time.Minute},
+	}
+	for _, tt := range tests {
+		c, err := Parse([]byte(tt.yaml))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := c.StallAfter(); got != tt.want {
+			t.Errorf("%q: StallAfter = %s, want %s", tt.yaml, got, tt.want)
+		}
+	}
+	for _, y := range []string{"hooks:\n  stall_minutes: -1\n", "hooks:\n  stall_minutes: 1441\n"} {
+		if _, err := Parse([]byte(y)); err == nil || !strings.Contains(err.Error(), "hooks.stall_minutes") {
+			t.Errorf("%q: err %v, want hooks.stall_minutes", y, err)
+		}
+	}
+}

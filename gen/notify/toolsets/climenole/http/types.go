@@ -32,6 +32,9 @@ type (
 		// session of Claude Code the user answered in: only its notifications, and the
 		// ones whose session is not known, are acknowledged
 		Session *string `json:"session,omitempty"`
+		// Leave it out: the hooks of Claude Code set it, with source. A tool of the
+		// session ended (PostToolUse), which tool_started told began
+		ToolEnded *bool `json:"tool_ended,omitempty"`
 	}
 	// AcknowledgeNotificationResultTransport is the internal JSON transport type for AcknowledgeNotificationResult.
 	// It lives in the toolset-local http package and is used only for JSON

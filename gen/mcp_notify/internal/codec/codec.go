@@ -60,6 +60,9 @@ type AckPayloadTransport struct {
 	// session of Claude Code the user answered in: only its notifications, and the
 	// ones whose session is not known, are acknowledged
 	Session *string `json:"session,omitempty"`
+	// Leave it out: the hooks of Claude Code set it, with source. A tool of the
+	// session ended (PostToolUse), which tool_started told began
+	ToolEnded *bool `json:"tool_ended,omitempty"`
 }
 
 // ValidateAckPayloadTransport checks decoded JSON before it becomes a service value.
@@ -691,11 +694,12 @@ func DecodeAckPayload(data []byte) (out *notify.AckPayload, err error) {
 	}
 	{
 		out = &notify.AckPayload{
-			Source:   body.Source,
-			App:      body.App,
-			Branch:   body.Branch,
-			Terminal: body.Terminal,
-			Session:  body.Session,
+			Source:    body.Source,
+			App:       body.App,
+			Branch:    body.Branch,
+			Terminal:  body.Terminal,
+			Session:   body.Session,
+			ToolEnded: body.ToolEnded,
 		}
 		if body.ID != nil {
 			id := int64(*body.ID)

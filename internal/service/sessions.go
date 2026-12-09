@@ -23,7 +23,15 @@ const (
 	Finished = "finished"
 	// Failed: a task of the session failed (an error notification).
 	Failed = "failed"
+	// Stalled: Claude works, but no tool runs and nothing moved for a while
+	// (SetStallAfter). Only for the sessions whose hooks tell when their
+	// tools start (PreToolUse): without, a long build would look stalled.
+	Stalled = "stalled"
 )
+
+// DefaultStallAfter is how long a working session in which nothing moves
+// is taken to have stalled, by default.
+const DefaultStallAfter = 5 * time.Minute
 
 // sessionTTL is how long a session is listed after the last that was told
 // of it: a session that was closed is told of no more.
@@ -179,11 +187,17 @@ func (s *Service) track(key sessionKey, n Notice) {
 		}
 		k.todo, k.message = n.Todo, n.Message
 	case Success:
-		if k.state == "" || k.state == Working {
+		if k.state == "" || k.state == Working || k.state == Stalled {
 			k.state, k.since, k.todo, k.message = Finished, n.At, "", ""
 		}
+		k.tools = 0
+	default:
+		// Something came of it: it moves again.
+		if k.state == Stalled {
+			k.state, k.since = Working, n.At
+		}
 	}
-	k.updated = n.At
+	k.updated, k.active = n.At, n.At
 	if n.Level != Info {
 		k.told = n.At
 	}
@@ -195,20 +209,117 @@ func (s *Service) track(key sessionKey, n Notice) {
 	}
 }
 
-// answered keeps that the user answered in the session of key: Claude
-// works.
-func (s *Service) answered(key sessionKey, at time.Time) {
+// answered keeps that the user answered in the session of key, or that a
+// tool of it ended (toolEnded): Claude works.
+func (s *Service) answered(key sessionKey, at time.Time, toolEnded bool) {
 	s.mu.Lock()
 	k := s.getLocked(key)
 	changed := k.state != Working
 	if changed {
 		k.state, k.since, k.todo, k.message = Working, at, "", ""
 	}
-	k.updated, k.turn = at, at
+	if toolEnded {
+		k.tools = max(k.tools-1, 0)
+	} else {
+		k.tools = 0 // a new turn: what did not end is over
+	}
+	k.updated, k.turn, k.active = at, at, at
 	s.keepLocked(key, k)
 	s.mu.Unlock()
 	if changed {
 		s.sessionsChanged()
+	}
+}
+
+// ToolStarted keeps that a tool of a session starts (the PreToolUse hook):
+// it works, and is not taken to have stalled until the tool ends.
+func (s *Service) ToolStarted(_ context.Context, p *notify.ToolStartedPayload) error {
+	id := ""
+	if p.Session != nil {
+		id = *p.Session
+	}
+	at := s.now()
+	s.mu.Lock()
+	key := s.keyLocked(p.Source, id)
+	k := s.getLocked(key)
+	changed := false
+	switch k.state {
+	case "", Finished, Stalled:
+		k.state, k.since, k.todo, k.message = Working, at, "", ""
+		changed = true
+	}
+	k.pre = true
+	k.tools++
+	k.updated, k.active = at, at
+	s.keepLocked(key, k)
+	s.mu.Unlock()
+	if changed {
+		s.sessionsChanged()
+	}
+	return nil
+}
+
+// SetStallAfter sets how long a working session in which nothing moves is
+// taken to have stalled; 0 for never.
+func (s *Service) SetStallAfter(d time.Duration) {
+	s.mu.Lock()
+	s.stallAfter = d
+	for key, k := range s.sessions {
+		s.armLocked(key, k)
+	}
+	s.mu.Unlock()
+}
+
+// SetStallMessage sets the message that tells a session stalled for the
+// minutes; the app gives it in its language.
+func (s *Service) SetStallMessage(f func(minutes int) string) {
+	s.mu.Lock()
+	s.stallMessage = f
+	s.mu.Unlock()
+}
+
+// armLocked sets the timer that tells whether the session of key, k, has
+// stalled, when it may; call it with s.mu held.
+func (s *Service) armLocked(key sessionKey, k session) {
+	if t := s.stallTimers[key]; t != nil {
+		t.Stop()
+		delete(s.stallTimers, key)
+	}
+	if s.stallAfter <= 0 || !k.pre || k.state != Working || k.tools > 0 {
+		return
+	}
+	left := max(s.stallAfter-s.now().Sub(k.active), 0)
+	s.stallTimers[key] = s.after(left, func() { s.checkStall(key) })
+}
+
+// checkStall tells that the session of key stalled, once, if nothing moved
+// in it since its timer was set.
+func (s *Service) checkStall(key sessionKey) {
+	s.mu.Lock()
+	k, ok := s.sessions[key]
+	now := s.now()
+	if !ok || s.stallAfter <= 0 || !k.pre || k.state != Working || k.tools > 0 {
+		s.mu.Unlock()
+		return
+	}
+	if left := s.stallAfter - now.Sub(k.active); left > 0 {
+		s.stallTimers[key] = s.after(left, func() { s.checkStall(key) })
+		s.mu.Unlock()
+		return
+	}
+	delete(s.stallTimers, key)
+	k.state, k.since = Stalled, k.active
+	s.sessions[key] = k
+	msg := s.stallMessage(int(s.stallAfter.Round(time.Minute) / time.Minute))
+	s.mu.Unlock()
+	s.sessionsChanged()
+	p := &notify.SendPayload{Level: Warning, Message: msg, Source: &key.source}
+	if key.id != "" {
+		p.Session = &key.id
+	}
+	// Not news of the turn: the end of it is still told.
+	if _, err := s.send(context.Background(), p, false); err != nil {
+		return
 	}
 }
 
@@ -232,6 +343,7 @@ func (s *Service) keepLocked(key sessionKey, k session) {
 		clear(s.sessions)
 	}
 	s.sessions[key] = k
+	s.armLocked(key, k)
 }
 
 func (s *Service) sessionsChanged() {
@@ -245,7 +357,7 @@ func (s *Service) sessionsChanged() {
 
 // Sessions are the sessions told of within sessionTTL whose state is known:
 // the waiting ones first, the one that waits the longest first; then the
-// failed, the working and the finished ones, the latest first.
+// failed, the stalled, the working and the finished ones, the latest first.
 func (s *Service) Sessions() []Session {
 	now := s.now()
 	s.mu.Lock()
@@ -257,7 +369,7 @@ func (s *Service) Sessions() []Session {
 		list = append(list, k.public(key))
 	}
 	s.mu.Unlock()
-	rank := map[string]int{Waiting: 0, Failed: 1, Working: 2, Finished: 3}
+	rank := map[string]int{Waiting: 0, Failed: 1, Stalled: 2, Working: 3, Finished: 4}
 	slices.SortFunc(list, func(a, b Session) int {
 		if c := cmp.Compare(rank[a.State], rank[b.State]); c != 0 {
 			return c

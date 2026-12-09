@@ -135,16 +135,17 @@ func BuildAckPayload(notifyAckBody *string) (*notify.AckPayload, error) {
 		}
 		err = json.Unmarshal([]byte(*notifyAckBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"app\": \"com.apple.Terminal\",\n      \"branch\": \"feat/todo\",\n      \"id\": 8041198868594122729,\n      \"session\": \"9f1c2d3e-4b5a-6c7d-8e9f-0a1b2c3d4e5f\",\n      \"source\": \"a6q\",\n      \"terminal\": \"herdr:t1k\"\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"app\": \"com.apple.Terminal\",\n      \"branch\": \"feat/todo\",\n      \"id\": 8041198868594122729,\n      \"session\": \"9f1c2d3e-4b5a-6c7d-8e9f-0a1b2c3d4e5f\",\n      \"source\": \"a6q\",\n      \"terminal\": \"herdr:t1k\",\n      \"tool_ended\": false\n   }'")
 		}
 	}
 	v := &notify.AckPayload{
-		ID:       body.ID,
-		Source:   body.Source,
-		App:      body.App,
-		Branch:   body.Branch,
-		Terminal: body.Terminal,
-		Session:  body.Session,
+		ID:        body.ID,
+		Source:    body.Source,
+		App:       body.App,
+		Branch:    body.Branch,
+		Terminal:  body.Terminal,
+		Session:   body.Session,
+		ToolEnded: body.ToolEnded,
 	}
 
 	return v, nil
@@ -237,6 +238,40 @@ func BuildGoBackPayload(notifyGoBackID *string) (*notify.GoBackPayload, error) {
 	}
 	v := &notify.GoBackPayload{}
 	v.ID = id
+
+	return v, nil
+}
+
+// BuildToolStartedPayload builds the payload for the notify tool_started
+// endpoint from CLI flags.
+func BuildToolStartedPayload(notifyToolStartedBody *string) (*notify.ToolStartedPayload, error) {
+	var err error
+	var body ToolStartedRequestBody
+	{
+		if notifyToolStartedBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*notifyToolStartedBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"session\": \"9f1c2d3e-4b5a-6c7d-8e9f-0a1b2c3d4e5f\",\n      \"source\": \"fb\"\n   }'")
+		}
+		if utf8.RuneCountInString(body.Source) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.source", body.Source, utf8.RuneCountInString(body.Source), 1, true))
+		}
+		if utf8.RuneCountInString(body.Source) > 100 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.source", body.Source, utf8.RuneCountInString(body.Source), 100, false))
+		}
+		if body.Session != nil {
+			err = goa.MergeErrors(err, goa.ValidatePattern("body.session", *body.Session, "^[A-Za-z0-9_-]{1,64}$"))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &notify.ToolStartedPayload{
+		Source:  body.Source,
+		Session: body.Session,
+	}
 
 	return v, nil
 }
