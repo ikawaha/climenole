@@ -61,6 +61,9 @@ type Notice struct {
 	// Terminal is where the session runs in its terminal app (herdr:<id>
 	// or tty:<device>), to go back to it on a click; "" when not known.
 	Terminal string
+	// Session is the ID of the session of Claude Code it came from, as the
+	// hooks tell; "" when not known, as for what Claude sends by the tool.
+	Session string
 	// Todo is what Claude wants the user to do; "" when it did not say.
 	Todo string
 	// App is the bundle identifier of the app the notification came from,
@@ -139,10 +142,10 @@ type Service struct {
 	history       []*entry // the oldest first
 	last          Notice
 	watchers      []func(*notify.Notification)
-	// sessions are the app and the branch of the session of each source,
-	// as the hooks told last, for the notifications of the source that do
-	// not tell.
-	sessions        map[string]session
+	// sessions are the app, the branch and the terminal of each session,
+	// as the hooks told last, for the notifications of the session that do
+	// not tell, and its state.
+	sessions        map[sessionKey]session
 	sessionWatchers []func()
 	// quietTurn is how short a turn is not told to have finished; 0 for
 	// every turn told.
@@ -150,6 +153,12 @@ type Service struct {
 	// goBack goes back to the app and the terminal of a session; nil
 	// without the app (SetGoBack).
 	goBack func(app, terminal string)
+	// stallAfter is how long a working session in which nothing moves is
+	// taken to have stalled (0 for never), stallTimers tell when, and
+	// stallMessage is the message that tells it.
+	stallAfter   time.Duration
+	stallTimers  map[sessionKey]Timer
+	stallMessage func(minutes int) string
 }
 
 // session is what the hooks tell of the session of a source, and its
@@ -162,9 +171,15 @@ type session struct {
 	// turn is when the user last answered in the session, and told when
 	// it was last told of something more than info: once a turn is enough.
 	turn, told time.Time
+	// active is when it last moved: a notification, an answer, a tool
+	// that started or ended. tools is how many of its tools run, and pre
+	// whether the hooks tell when they start (PreToolUse).
+	active time.Time
+	tools  int
+	pre    bool
 }
 
-// maxSessions is how many sources sessions keeps; it is emptied past that.
+// maxSessions is how many sessions sessions keeps; it is emptied past that.
 const maxSessions = 100
 
 // The statuses of a notification.
@@ -198,9 +213,16 @@ var _ notify.Service = (*Service)(nil)
 // New returns a service that tells the notifications with p.
 func New(p Presenter) *Service {
 	return &Service{
-		presenter: p, styles: DefaultStyles(), now: time.Now, nextID: 1, sessions: map[string]session{},
-		quietTurn: DefaultQuietTurn,
-		after:     func(d time.Duration, f func()) Timer { return time.AfterFunc(d, f) },
+		presenter: p, styles: DefaultStyles(), now: time.Now, nextID: 1, sessions: map[sessionKey]session{},
+		quietTurn:  DefaultQuietTurn,
+		stallAfter: DefaultStallAfter, stallTimers: map[sessionKey]Timer{},
+		stallMessage: func(minutes int) string {
+			if minutes == 1 {
+				return "Claude has not moved for a minute"
+			}
+			return fmt.Sprintf("Claude has not moved for %d minutes", minutes)
+		},
+		after: func(d time.Duration, f func()) Timer { return time.AfterFunc(d, f) },
 		summary: func(n int) Notice {
 			return Notice{Title: "climenole", Message: fmt.Sprintf("%d notifications came while it was quiet", n),
 				Level: Info, Channels: []string{Banner}}
@@ -376,12 +398,21 @@ func (s *Service) Watch(f func(*notify.Notification)) {
 
 // Send tells the user the notification of p.
 func (s *Service) Send(ctx context.Context, p *notify.SendPayload) (*notify.Notification, error) {
-	n := s.noticeOf(p)
+	return s.send(ctx, p, true)
+}
+
+// send tells the notification of p; with track, it is news of its session,
+// which may change its state.
+func (s *Service) send(ctx context.Context, p *notify.SendPayload, track bool) (*notify.Notification, error) {
+	n, key := s.noticeOf(p)
 	// What the session told already, or the end of a turn so short that
 	// the user is likely still looking: kept in the history, but not told,
 	// and not a TODO of its own.
-	again := s.again(n) || s.quick(n)
-	s.track(n)
+	again := false
+	if track {
+		again = s.again(key, n) || s.quick(key, n)
+		s.track(key, n)
+	}
 	var every, span time.Duration
 	if r := p.Repeat; r != nil {
 		every, span = time.Duration(r.EveryMinutes)*time.Minute, time.Duration(r.ForMinutes)*time.Minute
@@ -409,7 +440,10 @@ func (s *Service) Send(ctx context.Context, p *notify.SendPayload) (*notify.Noti
 		u := s.quietUntil.Format(time.RFC3339)
 		quietUntil = &u
 	}
+	// The same of two sessions of the same source is no double, unless
+	// one of them is not known (Claude told by the tool what a hook tells).
 	dup := s.last.Message == n.Message && s.last.Title == n.Title && s.last.Source == n.Source &&
+		(s.last.Session == n.Session || s.last.Session == "" || n.Session == "") &&
 		n.At.Sub(s.last.At) < dedupWindow
 	n.ID = s.nextID
 	s.nextID++
@@ -453,6 +487,9 @@ func (s *Service) Send(ctx context.Context, p *notify.SendPayload) (*notify.Noti
 	}
 	if n.Terminal != "" {
 		res.Terminal = &n.Terminal
+	}
+	if n.Session != "" {
+		res.Session = &n.Session
 	}
 
 	s.mu.Lock()
@@ -550,7 +587,7 @@ func (s *Service) GoBack(_ context.Context, p *notify.GoBackPayload) (*notify.Go
 	if e != nil {
 		app, terminal = e.notice.App, e.notice.Terminal
 		// What the hooks told last of its session, when it did not tell.
-		if k, ok := s.sessions[e.notice.Source]; ok && e.notice.Source != "" {
+		if k, ok := s.sessions[s.keyLocked(e.notice.Source, e.notice.Session)]; ok && e.notice.Source != "" {
 			app = cmp.Or(app, k.app)
 			terminal = cmp.Or(terminal, k.terminal)
 		}
@@ -595,6 +632,9 @@ func (s *Service) Restore(todos []*notify.Notification) {
 		}
 		if w.Terminal != nil {
 			n.Terminal = *w.Terminal
+		}
+		if w.Session != nil {
+			n.Session = *w.Session
 		}
 		restored = append(restored, &entry{notice: n, wire: w})
 		s.nextID = max(s.nextID, w.ID+1)
@@ -648,8 +688,12 @@ func (s *Service) Ack(_ context.Context, p *notify.AckPayload) (*notify.AckResul
 	if (p.ID == nil) == (p.Source == nil) {
 		return nil, notify.MakeBadRequest(errors.New("give either id or source"))
 	}
-	if p.ID != nil && (p.App != nil || p.Branch != nil || p.Terminal != nil) {
-		return nil, notify.MakeBadRequest(errors.New("app, branch and terminal go with source, not id"))
+	if p.ID != nil && (p.App != nil || p.Branch != nil || p.Terminal != nil || p.Session != nil || p.ToolEnded != nil) {
+		return nil, notify.MakeBadRequest(errors.New("app, branch, terminal, session and tool_ended go with source, not id"))
+	}
+	session := ""
+	if p.Session != nil {
+		session = *p.Session
 	}
 	var done []*notify.Notification
 	s.mu.Lock()
@@ -663,8 +707,11 @@ func (s *Service) Ack(_ context.Context, p *notify.AckPayload) (*notify.AckResul
 			done = append(done, s.ackLocked(e))
 		}
 	} else {
+		// With a session, the ones of other sessions of the same source
+		// stay: the user answered in one of them.
 		for _, e := range s.history {
-			if e.wire.Status == Open && e.notice.Source == *p.Source {
+			if e.wire.Status == Open && e.notice.Source == *p.Source &&
+				(session == "" || e.notice.Session == "" || e.notice.Session == session) {
 				done = append(done, s.ackLocked(e))
 			}
 		}
@@ -675,8 +722,9 @@ func (s *Service) Ack(_ context.Context, p *notify.AckPayload) (*notify.AckResul
 	// The hooks tell there where the session runs, as when they send: it
 	// is known again soon after a restart of the app.
 	if p.Source != nil && *p.Source != "" {
-		s.sessionOf(*p.Source, p.App, p.Branch, p.Terminal)
-		s.answered(*p.Source, s.now())
+		key := s.key(*p.Source, session)
+		s.sessionOf(key, p.App, p.Branch, p.Terminal)
+		s.answered(key, s.now(), p.ToolEnded != nil && *p.ToolEnded)
 	}
 	res := &notify.AckResult{Acknowledged: []int64{}}
 	for _, n := range done {
@@ -809,8 +857,8 @@ func clone(n *notify.Notification) *notify.Notification {
 }
 
 // noticeOf is the notice of p, with the style of its level for what p
-// leaves out.
-func (s *Service) noticeOf(p *notify.SendPayload) Notice {
+// leaves out, and its session.
+func (s *Service) noticeOf(p *notify.SendPayload) (Notice, sessionKey) {
 	s.mu.Lock()
 	styles := s.styles
 	s.mu.Unlock()
@@ -833,7 +881,11 @@ func (s *Service) noticeOf(p *notify.SendPayload) Notice {
 	if p.Source != nil {
 		n.Source = strings.TrimSpace(*p.Source)
 	}
-	n.App, n.Branch, n.Terminal = s.sessionOf(n.Source, p.App, p.Branch, p.Terminal)
+	if p.Session != nil {
+		n.Session = *p.Session
+	}
+	key := s.key(n.Source, n.Session)
+	n.App, n.Branch, n.Terminal = s.sessionOf(key, p.App, p.Branch, p.Terminal)
 	if p.Todo != nil {
 		n.Todo = strings.TrimSpace(*p.Todo)
 	}
@@ -850,16 +902,18 @@ func (s *Service) noticeOf(p *notify.SendPayload) Notice {
 		n.Sound = "Glass"
 	}
 	n.Channels = slices.Clone(n.Channels)
-	return n
+	return n, key
 }
 
 // sessionOf is the app, the branch and the terminal of a notification of
-// source: each the one it tells, which is kept for the source, or else the
-// one kept.
-func (s *Service) sessionOf(source string, app, branch, terminal *string) (string, string, string) {
+// the session of key: each the one it tells, which is kept for the
+// session, or else the one kept.
+func (s *Service) sessionOf(key sessionKey, app, branch, terminal *string) (string, string, string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	kept := s.sessions[source]
+	source := key.source
+	before, known := s.sessions[key]
+	kept := s.getLocked(key)
 	if app != nil && *app != "" {
 		kept.app = *app
 	}
@@ -869,8 +923,8 @@ func (s *Service) sessionOf(source string, app, branch, terminal *string) (strin
 	if terminal != nil && *terminal != "" {
 		kept.terminal = *terminal
 	}
-	if source != "" && kept != s.sessions[source] {
-		s.keepLocked(source, kept)
+	if source != "" && kept != before && (known || kept != (session{})) {
+		s.keepLocked(key, kept)
 	}
 	if source == "" { // nothing kept: only what it tells
 		kept = session{}

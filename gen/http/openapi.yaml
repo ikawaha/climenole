@@ -171,7 +171,7 @@ paths:
             tags:
                 - notify
             summary: ack notify
-            description: 'Acknowledge notifications: the one of id, or all the open ones of source. An acknowledged notification is not told again, and its banner goes.'
+            description: 'Acknowledge notifications: the one of id, or all the open ones of source (with session, the ones of that session and the ones whose session is not known). An acknowledged notification is not told again, and its banner goes.'
             operationId: notify#ack
             parameters:
                 - name: AckRequestBody
@@ -187,7 +187,7 @@ paths:
                         required:
                             - acknowledged
                 "400":
-                    description: 'bad_request: Neither id nor source is given, or both are, or app, branch or terminal is given with id'
+                    description: 'bad_request: Neither id nor source is given, or both are, or app, branch, terminal, session or tool_ended is given with id'
                     schema:
                         $ref: '#/definitions/NotifyAckBadRequestResponseBody'
                     examples:
@@ -256,7 +256,7 @@ paths:
             tags:
                 - notify
             summary: list_sessions notify
-            description: 'List the sessions of Claude told of in the last 12 hours, by their state: the waiting ones first, the one that waits the longest first; then the failed, the working and the finished ones, the latest first.'
+            description: 'List the sessions of Claude told of in the last 12 hours, by their state: the waiting ones first, the one that waits the longest first; then the failed, the stalled, the working and the finished ones, the latest first.'
             operationId: notify#list_sessions
             responses:
                 "200":
@@ -290,7 +290,7 @@ paths:
                         required:
                             - went
                 "404":
-                    description: 'not_found: No session has the source'
+                    description: 'not_found: No session has the source (and the session)'
                     schema:
                         $ref: '#/definitions/NotifyGoBackToSessionNotFoundResponseBody'
                     examples:
@@ -301,6 +301,26 @@ paths:
                             name: not_found
                             temporary: false
                             timeout: false
+            schemes:
+                - http
+    /api/sessions/tool-started:
+        post:
+            tags:
+                - notify
+            summary: tool_started notify
+            description: Tell that a tool of a session of Claude starts (the PreToolUse hook), so that a session is not taken to have stalled while its tools run, such as a long build. It acknowledges nothing.
+            operationId: notify#tool_started
+            parameters:
+                - name: tool_started_request_body
+                  in: body
+                  required: true
+                  schema:
+                    $ref: '#/definitions/NotifyToolStartedRequestBody'
+                    required:
+                        - source
+            responses:
+                "204":
+                    description: No Content response.
             schemes:
                 - http
     /api/todos:
@@ -398,6 +418,11 @@ definitions:
                 description: Until when it is told again, every every_minutes of repeat, while it is open; left out when it does not repeat, or no longer
                 example: "2015-02-20T12:32:28Z"
                 format: date-time
+            session:
+                type: string
+                description: The ID of the session of Claude Code it came from, when the hooks told it
+                example: 9f1c2d3e-4b5a-6c7d-8e9f-0a1b2c3d4e5f
+                pattern: ^[A-Za-z0-9_-]{1,64}$
             snoozed_until:
                 type: string
                 description: When it is told again, after the user snoozed it; left out when it is not snoozed
@@ -445,6 +470,7 @@ definitions:
             quiet_until: "2006-05-04T20:10:36Z"
             reminded: 617686713832827830
             repeat_until: "2015-02-20T12:32:28Z"
+            session: 9f1c2d3e-4b5a-6c7d-8e9f-0a1b2c3d4e5f
             snoozed_until: "1993-03-15T19:43:21Z"
             source: climenole
             status: open
@@ -485,6 +511,7 @@ definitions:
                       quiet_until: "2003-07-01T06:11:00Z"
                       reminded: 1268773427421564157
                       repeat_until: "1999-05-11T17:15:54Z"
+                      session: 9f1c2d3e-4b5a-6c7d-8e9f-0a1b2c3d4e5f
                       snoozed_until: "1981-05-22T18:37:22Z"
                       source: climenole
                       status: open
@@ -506,6 +533,7 @@ definitions:
                       quiet_until: "2003-07-01T06:11:00Z"
                       reminded: 1268773427421564157
                       repeat_until: "1999-05-11T17:15:54Z"
+                      session: 9f1c2d3e-4b5a-6c7d-8e9f-0a1b2c3d4e5f
                       snoozed_until: "1981-05-22T18:37:22Z"
                       source: climenole
                       status: open
@@ -530,6 +558,7 @@ definitions:
                   quiet_until: "2003-07-01T06:11:00Z"
                   reminded: 1268773427421564157
                   repeat_until: "1999-05-11T17:15:54Z"
+                  session: 9f1c2d3e-4b5a-6c7d-8e9f-0a1b2c3d4e5f
                   snoozed_until: "1981-05-22T18:37:22Z"
                   source: climenole
                   status: open
@@ -551,6 +580,7 @@ definitions:
                   quiet_until: "2003-07-01T06:11:00Z"
                   reminded: 1268773427421564157
                   repeat_until: "1999-05-11T17:15:54Z"
+                  session: 9f1c2d3e-4b5a-6c7d-8e9f-0a1b2c3d4e5f
                   snoozed_until: "1981-05-22T18:37:22Z"
                   source: climenole
                   status: open
@@ -665,6 +695,11 @@ definitions:
                 description: ID of the notification to acknowledge
                 example: 8041198868594122729
                 format: int64
+            session:
+                type: string
+                description: 'Leave it out: the hooks of Claude Code set it, with source. The ID of the session of Claude Code the user answered in: only its notifications, and the ones whose session is not known, are acknowledged'
+                example: 9f1c2d3e-4b5a-6c7d-8e9f-0a1b2c3d4e5f
+                pattern: ^[A-Za-z0-9_-]{1,64}$
             source:
                 type: string
                 description: Acknowledge all the open notifications of this source
@@ -676,12 +711,18 @@ definitions:
                 description: 'Leave it out: the hooks of Claude Code set it, with source. Where the session runs in its terminal app (herdr:<terminal>, tty:<device>), kept for the session'
                 example: herdr:t1k
                 pattern: ^(herdr:[A-Za-z0-9_-]{1,64}|tty:/dev/tty[A-Za-z0-9]{1,16})$
+            tool_ended:
+                type: boolean
+                description: 'Leave it out: the hooks of Claude Code set it, with source. A tool of the session ended (PostToolUse), which tool_started told began'
+                example: false
         example:
             app: com.apple.Terminal
             branch: feat/todo
             id: 8041198868594122729
+            session: 9f1c2d3e-4b5a-6c7d-8e9f-0a1b2c3d4e5f
             source: a6q
             terminal: herdr:t1k
+            tool_ended: false
     NotifyAckResponseBody:
         title: NotifyAckResponseBody
         type: object
@@ -806,6 +847,11 @@ definitions:
         title: NotifyGoBackToSessionRequestBody
         type: object
         properties:
+            session:
+                type: string
+                description: The ID of the session of Claude Code, as list_sessions gives it; when left out, the session of the source told of last
+                example: 9f1c2d3e-4b5a-6c7d-8e9f-0a1b2c3d4e5f
+                pattern: ^[A-Za-z0-9_-]{1,64}$
             source:
                 type: string
                 description: The source of the session
@@ -813,6 +859,7 @@ definitions:
                 minLength: 1
                 maxLength: 100
         example:
+            session: 9f1c2d3e-4b5a-6c7d-8e9f-0a1b2c3d4e5f
             source: jc
         required:
             - source
@@ -840,32 +887,40 @@ definitions:
                 example:
                     - branch: feat/todo
                       message: Ullam est hic odio perferendis.
+                      session: 9f1c2d3e-4b5a-6c7d-8e9f-0a1b2c3d4e5f
                       since: "1972-03-07T21:49:52Z"
                       source: climenole
-                      state: failed
+                      state: finished
+                      terminal: herdr:t1k
                       todo: Impedit qui quia repellat minima.
                       updated: "1972-04-06T00:39:37Z"
                     - branch: feat/todo
                       message: Ullam est hic odio perferendis.
+                      session: 9f1c2d3e-4b5a-6c7d-8e9f-0a1b2c3d4e5f
                       since: "1972-03-07T21:49:52Z"
                       source: climenole
-                      state: failed
+                      state: finished
+                      terminal: herdr:t1k
                       todo: Impedit qui quia repellat minima.
                       updated: "1972-04-06T00:39:37Z"
         example:
             sessions:
                 - branch: feat/todo
                   message: Ullam est hic odio perferendis.
+                  session: 9f1c2d3e-4b5a-6c7d-8e9f-0a1b2c3d4e5f
                   since: "1972-03-07T21:49:52Z"
                   source: climenole
-                  state: failed
+                  state: finished
+                  terminal: herdr:t1k
                   todo: Impedit qui quia repellat minima.
                   updated: "1972-04-06T00:39:37Z"
                 - branch: feat/todo
                   message: Ullam est hic odio perferendis.
+                  session: 9f1c2d3e-4b5a-6c7d-8e9f-0a1b2c3d4e5f
                   since: "1972-03-07T21:49:52Z"
                   source: climenole
-                  state: failed
+                  state: finished
+                  terminal: herdr:t1k
                   todo: Impedit qui quia repellat minima.
                   updated: "1972-04-06T00:39:37Z"
         required:
@@ -895,6 +950,7 @@ definitions:
                       quiet_until: "2003-07-01T06:11:00Z"
                       reminded: 1268773427421564157
                       repeat_until: "1999-05-11T17:15:54Z"
+                      session: 9f1c2d3e-4b5a-6c7d-8e9f-0a1b2c3d4e5f
                       snoozed_until: "1981-05-22T18:37:22Z"
                       source: climenole
                       status: open
@@ -916,6 +972,7 @@ definitions:
                       quiet_until: "2003-07-01T06:11:00Z"
                       reminded: 1268773427421564157
                       repeat_until: "1999-05-11T17:15:54Z"
+                      session: 9f1c2d3e-4b5a-6c7d-8e9f-0a1b2c3d4e5f
                       snoozed_until: "1981-05-22T18:37:22Z"
                       source: climenole
                       status: open
@@ -939,6 +996,7 @@ definitions:
                   quiet_until: "2003-07-01T06:11:00Z"
                   reminded: 1268773427421564157
                   repeat_until: "1999-05-11T17:15:54Z"
+                  session: 9f1c2d3e-4b5a-6c7d-8e9f-0a1b2c3d4e5f
                   snoozed_until: "1981-05-22T18:37:22Z"
                   source: climenole
                   status: open
@@ -960,6 +1018,7 @@ definitions:
                   quiet_until: "2003-07-01T06:11:00Z"
                   reminded: 1268773427421564157
                   repeat_until: "1999-05-11T17:15:54Z"
+                  session: 9f1c2d3e-4b5a-6c7d-8e9f-0a1b2c3d4e5f
                   snoozed_until: "1981-05-22T18:37:22Z"
                   source: climenole
                   status: open
@@ -1060,6 +1119,11 @@ definitions:
                 maxLength: 1000
             repeat:
                 $ref: '#/definitions/Repeat'
+            session:
+                type: string
+                description: 'Leave it out: the hooks of Claude Code set it. The ID of the session of Claude Code it came from, which tells apart the sessions that run in the same directory; when left out, the session of the same source that was told of last'
+                example: 9f1c2d3e-4b5a-6c7d-8e9f-0a1b2c3d4e5f
+                pattern: ^[A-Za-z0-9_-]{1,64}$
             sound:
                 type: string
                 description: 'A sound of the system to play instead of the one of the level: Basso, Blow, Bottle, Frog, Funk, Glass, Hero, Morse, Ping, Pop, Purr, Sosumi, Submarine or Tink'
@@ -1111,6 +1175,7 @@ definitions:
             repeat:
                 every_minutes: 10
                 for_minutes: 60
+            session: 9f1c2d3e-4b5a-6c7d-8e9f-0a1b2c3d4e5f
             sound: Purr
             source: climenole
             terminal: herdr:t1k
@@ -1191,6 +1256,26 @@ definitions:
             minutes: 1002
         required:
             - minutes
+    NotifyToolStartedRequestBody:
+        title: NotifyToolStartedRequestBody
+        type: object
+        properties:
+            session:
+                type: string
+                description: The ID of the session of Claude Code; when left out, the session of the source told of last
+                example: 9f1c2d3e-4b5a-6c7d-8e9f-0a1b2c3d4e5f
+                pattern: ^[A-Za-z0-9_-]{1,64}$
+            source:
+                type: string
+                description: The source of the session
+                example: fb
+                minLength: 1
+                maxLength: 100
+        example:
+            session: 9f1c2d3e-4b5a-6c7d-8e9f-0a1b2c3d4e5f
+            source: fb
+        required:
+            - source
     Quiet:
         title: Quiet
         type: object
@@ -1247,6 +1332,11 @@ definitions:
                 type: string
                 description: The message of the notification that told it waits or failed
                 example: Ullam est hic odio perferendis.
+            session:
+                type: string
+                description: The ID of the session of Claude Code, which tells apart the sessions of the same source; left out when the hooks did not tell it
+                example: 9f1c2d3e-4b5a-6c7d-8e9f-0a1b2c3d4e5f
+                pattern: ^[A-Za-z0-9_-]{1,64}$
             since:
                 type: string
                 description: When it came to its state
@@ -1258,13 +1348,19 @@ definitions:
                 example: climenole
             state:
                 type: string
-                description: waiting (Claude waits for the user), failed (a task failed), working (the user answered, and Claude works) or finished (Claude finished its turn)
-                example: failed
+                description: waiting (Claude waits for the user), failed (a task failed), stalled (Claude works, but no tool runs and nothing moved for hooks.stall_minutes), working (the user answered, and Claude works) or finished (Claude finished its turn)
+                example: finished
                 enum:
                     - waiting
                     - failed
+                    - stalled
                     - working
                     - finished
+            terminal:
+                type: string
+                description: 'Where the session runs in its terminal app: herdr:<terminal> or tty:<device>'
+                example: herdr:t1k
+                pattern: ^(herdr:[A-Za-z0-9_-]{1,64}|tty:/dev/tty[A-Za-z0-9]{1,16})$
             todo:
                 type: string
                 description: 'What it waits for, or what to do about its failure: the todo of the notification that told it'
@@ -1278,9 +1374,11 @@ definitions:
         example:
             branch: feat/todo
             message: Ullam est hic odio perferendis.
+            session: 9f1c2d3e-4b5a-6c7d-8e9f-0a1b2c3d4e5f
             since: "1972-03-07T21:49:52Z"
             source: climenole
-            state: failed
+            state: finished
+            terminal: herdr:t1k
             todo: Impedit qui quia repellat minima.
             updated: "1972-04-06T00:39:37Z"
         required:

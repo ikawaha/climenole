@@ -26,8 +26,9 @@ type Service interface {
 	// Tell the user something: a notification, a banner, a flash, a sound or a
 	// voice, as the level and the settings of the user say.
 	Send(context.Context, *SendPayload) (res *Notification, err error)
-	// Acknowledge notifications: the one of id, or all the open ones of source. An
-	// acknowledged notification is not told again, and its banner goes.
+	// Acknowledge notifications: the one of id, or all the open ones of source
+	// (with session, the ones of that session and the ones whose session is not
+	// known). An acknowledged notification is not told again, and its banner goes.
 	Ack(context.Context, *AckPayload) (res *AckResult, err error)
 	// Tell a notification again after minutes, as the user asked.
 	Snooze(context.Context, *SnoozePayload) (res *Notification, err error)
@@ -46,8 +47,12 @@ type Service interface {
 	GoBack(context.Context, *GoBackPayload) (res *GoBackResult, err error)
 	// List the sessions of Claude told of in the last 12 hours, by their state:
 	// the waiting ones first, the one that waits the longest first; then the
-	// failed, the working and the finished ones, the latest first.
+	// failed, the stalled, the working and the finished ones, the latest first.
 	ListSessions(context.Context) (res *ListSessionsResult, err error)
+	// Tell that a tool of a session of Claude starts (the PreToolUse hook), so
+	// that a session is not taken to have stalled while its tools run, such as a
+	// long build. It acknowledges nothing.
+	ToolStarted(context.Context, *ToolStartedPayload) (err error)
 	// Go back to a session of Claude, as a click on one of its notifications does:
 	// bring its app to the front, and its terminal.
 	GoBackToSession(context.Context, *GoBackToSessionPayload) (res *GoBackToSessionResult, err error)
@@ -69,7 +74,7 @@ const ServiceName = "notify"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [10]string{"send", "ack", "snooze", "set_quiet", "get_quiet", "list_todos", "go_back", "list_sessions", "go_back_to_session", "list"}
+var MethodNames = [11]string{"send", "ack", "snooze", "set_quiet", "get_quiet", "list_todos", "go_back", "list_sessions", "tool_started", "go_back_to_session", "list"}
 
 // AckPayload is the payload type of the notify service ack method.
 type AckPayload struct {
@@ -88,6 +93,13 @@ type AckPayload struct {
 	// session runs in its terminal app (herdr:<terminal>, tty:<device>), kept for
 	// the session
 	Terminal *string
+	// Leave it out: the hooks of Claude Code set it, with source. The ID of the
+	// session of Claude Code the user answered in: only its notifications, and the
+	// ones whose session is not known, are acknowledged
+	Session *string
+	// Leave it out: the hooks of Claude Code set it, with source. A tool of the
+	// session ended (PostToolUse), which tool_started told began
+	ToolEnded *bool
 }
 
 // AckResult is the result type of the notify service ack method.
@@ -114,6 +126,9 @@ type GoBackResult struct {
 type GoBackToSessionPayload struct {
 	// The source of the session
 	Source string
+	// The ID of the session of Claude Code, as list_sessions gives it; when left
+	// out, the session of the source told of last
+	Session *string
 }
 
 // GoBackToSessionResult is the result type of the notify service
@@ -174,6 +189,8 @@ type Notification struct {
 	Branch *string
 	// Where the session runs in its terminal app, to go back to it on a click
 	Terminal *string
+	// The ID of the session of Claude Code it came from, when the hooks told it
+	Session *string
 	// How it was told; empty when the user muted the notifications, none of the
 	// channels worked, or it told nothing new of its session (from the hooks,
 	// after Claude told the same in the same turn), or it is a success that ended
@@ -272,6 +289,11 @@ type SendPayload struct {
 	// herdr:<terminal> for Herdr, or tty:<device> for Terminal and iTerm2; when
 	// left out, the one the hooks told last for the same source
 	Terminal *string
+	// Leave it out: the hooks of Claude Code set it. The ID of the session of
+	// Claude Code it came from, which tells apart the sessions that run in the
+	// same directory; when left out, the session of the same source that was told
+	// of last
+	Session *string
 	// What you want the user to do, as a short imperative sentence the user can
 	// check off, in the language of the conversation, such as "Approve the
 	// migration plan" or "Choose the name of the package". Give it with level
@@ -285,10 +307,16 @@ type SendPayload struct {
 type Session struct {
 	// The source of the session: the name of its working directory
 	Source string
+	// The ID of the session of Claude Code, which tells apart the sessions of the
+	// same source; left out when the hooks did not tell it
+	Session *string
 	// The git branch of the session
 	Branch *string
-	// waiting (Claude waits for the user), failed (a task failed), working (the
-	// user answered, and Claude works) or finished (Claude finished its turn)
+	// Where the session runs in its terminal app: herdr:<terminal> or tty:<device>
+	Terminal *string
+	// waiting (Claude waits for the user), failed (a task failed), stalled (Claude
+	// works, but no tool runs and nothing moved for hooks.stall_minutes), working
+	// (the user answered, and Claude works) or finished (Claude finished its turn)
 	State string
 	// When it came to its state
 	Since string
@@ -313,6 +341,16 @@ type SnoozePayload struct {
 	ID int64
 	// Tell it again after this many minutes
 	Minutes int
+}
+
+// ToolStartedPayload is the payload type of the notify service tool_started
+// method.
+type ToolStartedPayload struct {
+	// The source of the session
+	Source string
+	// The ID of the session of Claude Code; when left out, the session of the
+	// source told of last
+	Session *string
 }
 
 // MakeBadRequest builds a goa.ServiceError from an error.
@@ -379,6 +417,8 @@ type jsonNotificationTransport struct {
 	Branch *string `json:"branch,omitempty"`
 	// Where the session runs in its terminal app, to go back to it on a click
 	Terminal *string `json:"terminal,omitempty"`
+	// The ID of the session of Claude Code it came from, when the hooks told it
+	Session *string `json:"session,omitempty"`
 	// How it was told; empty when the user muted the notifications, none of the
 	// channels worked, or it told nothing new of its session (from the hooks,
 	// after Claude told the same in the same turn), or it is a success that ended
@@ -467,6 +507,9 @@ func validatejsonNotificationTransport(value *jsonNotificationTransport) (err er
 	}
 	if value.Terminal != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.terminal", *value.Terminal, "^(herdr:[A-Za-z0-9_-]{1,64}|tty:/dev/tty[A-Za-z0-9]{1,16})$"))
+	}
+	if value.Session != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.session", *value.Session, "^[A-Za-z0-9_-]{1,64}$"))
 	}
 	for _, e := range value.Channels {
 		if !(e == "notification" || e == "banner" || e == "flash" || e == "sound" || e == "speech") {
@@ -557,10 +600,16 @@ func validatejsonRepeatTransport(value *jsonRepeatTransport) (err error) {
 type jsonSessionTransport struct {
 	// The source of the session: the name of its working directory
 	Source *string `json:"source"`
+	// The ID of the session of Claude Code, which tells apart the sessions of the
+	// same source; left out when the hooks did not tell it
+	Session *string `json:"session,omitempty"`
 	// The git branch of the session
 	Branch *string `json:"branch,omitempty"`
-	// waiting (Claude waits for the user), failed (a task failed), working (the
-	// user answered, and Claude works) or finished (Claude finished its turn)
+	// Where the session runs in its terminal app: herdr:<terminal> or tty:<device>
+	Terminal *string `json:"terminal,omitempty"`
+	// waiting (Claude waits for the user), failed (a task failed), stalled (Claude
+	// works, but no tool runs and nothing moved for hooks.stall_minutes), working
+	// (the user answered, and Claude works) or finished (Claude finished its turn)
 	State *string `json:"state"`
 	// When it came to its state
 	Since *string `json:"since"`
@@ -590,9 +639,15 @@ func validatejsonSessionTransport(value *jsonSessionTransport) (err error) {
 	if value.Updated == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("updated", "body"))
 	}
+	if value.Session != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.session", *value.Session, "^[A-Za-z0-9_-]{1,64}$"))
+	}
+	if value.Terminal != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.terminal", *value.Terminal, "^(herdr:[A-Za-z0-9_-]{1,64}|tty:/dev/tty[A-Za-z0-9]{1,16})$"))
+	}
 	if value.State != nil {
-		if !(*value.State == "waiting" || *value.State == "failed" || *value.State == "working" || *value.State == "finished") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"waiting", "failed", "working", "finished"}))
+		if !(*value.State == "waiting" || *value.State == "failed" || *value.State == "stalled" || *value.State == "working" || *value.State == "finished") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"waiting", "failed", "stalled", "working", "finished"}))
 		}
 	}
 	if value.Since != nil {
@@ -695,6 +750,9 @@ func validateNotificationOriginal(value *Notification) (err error) {
 	if value.Terminal != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("value.terminal", *value.Terminal, "^(herdr:[A-Za-z0-9_-]{1,64}|tty:/dev/tty[A-Za-z0-9]{1,16})$"))
 	}
+	if value.Session != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("value.session", *value.Session, "^[A-Za-z0-9_-]{1,64}$"))
+	}
 	for _, e := range value.Channels {
 		if !(e == "notification" || e == "banner" || e == "flash" || e == "sound" || e == "speech") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.channels[*]", e, []any{"notification", "banner", "flash", "sound", "speech"}))
@@ -760,8 +818,14 @@ func validateRepeatOriginal(value *Repeat) (err error) {
 
 // validateSessionOriginal checks the original typed value before JSON conversion.
 func validateSessionOriginal(value *Session) (err error) {
-	if !(value.State == "waiting" || value.State == "failed" || value.State == "working" || value.State == "finished") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.state", value.State, []any{"waiting", "failed", "working", "finished"}))
+	if value.Session != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("value.session", *value.Session, "^[A-Za-z0-9_-]{1,64}$"))
+	}
+	if value.Terminal != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("value.terminal", *value.Terminal, "^(herdr:[A-Za-z0-9_-]{1,64}|tty:/dev/tty[A-Za-z0-9]{1,16})$"))
+	}
+	if !(value.State == "waiting" || value.State == "failed" || value.State == "stalled" || value.State == "working" || value.State == "finished") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.state", value.State, []any{"waiting", "failed", "stalled", "working", "finished"}))
 	}
 	err = goa.MergeErrors(err, goa.ValidateFormat("value.since", value.Since, goa.FormatDateTime))
 	err = goa.MergeErrors(err, goa.ValidateFormat("value.updated", value.Updated, goa.FormatDateTime))
@@ -788,6 +852,7 @@ func EncodeNotification(in *Notification) ([]byte, error) {
 			App:            in.App,
 			Branch:         in.Branch,
 			Terminal:       in.Terminal,
+			Session:        in.Session,
 			Muted:          &in.Muted,
 			QuietUntil:     in.QuietUntil,
 			Status:         &in.Status,
@@ -841,6 +906,7 @@ func ValidateNotificationValue(in *Notification) error {
 			App:            in.App,
 			Branch:         in.Branch,
 			Terminal:       in.Terminal,
+			Session:        in.Session,
 			Muted:          &in.Muted,
 			QuietUntil:     in.QuietUntil,
 			Status:         &in.Status,
@@ -899,6 +965,7 @@ func DecodeNotification(data []byte) (out *Notification, err error) {
 			App:            body.App,
 			Branch:         body.Branch,
 			Terminal:       body.Terminal,
+			Session:        body.Session,
 			Muted:          *body.Muted,
 			QuietUntil:     body.QuietUntil,
 			Status:         *body.Status,
@@ -1201,13 +1268,15 @@ func EncodeSession(in *Session) ([]byte, error) {
 	var body *jsonSessionTransport
 	{
 		body = &jsonSessionTransport{
-			Source:  &in.Source,
-			Branch:  in.Branch,
-			State:   &in.State,
-			Since:   &in.Since,
-			Todo:    in.Todo,
-			Message: in.Message,
-			Updated: &in.Updated,
+			Source:   &in.Source,
+			Session:  in.Session,
+			Branch:   in.Branch,
+			Terminal: in.Terminal,
+			State:    &in.State,
+			Since:    &in.Since,
+			Todo:     in.Todo,
+			Message:  in.Message,
+			Updated:  &in.Updated,
 		}
 	}
 	if err := validatejsonSessionTransport(body); err != nil {
@@ -1238,13 +1307,15 @@ func ValidateSessionValue(in *Session) error {
 	var body *jsonSessionTransport
 	{
 		body = &jsonSessionTransport{
-			Source:  &in.Source,
-			Branch:  in.Branch,
-			State:   &in.State,
-			Since:   &in.Since,
-			Todo:    in.Todo,
-			Message: in.Message,
-			Updated: &in.Updated,
+			Source:   &in.Source,
+			Session:  in.Session,
+			Branch:   in.Branch,
+			Terminal: in.Terminal,
+			State:    &in.State,
+			Since:    &in.Since,
+			Todo:     in.Todo,
+			Message:  in.Message,
+			Updated:  &in.Updated,
 		}
 	}
 	if err := validatejsonSessionTransport(body); err != nil {
@@ -1279,13 +1350,15 @@ func DecodeSession(data []byte) (out *Session, err error) {
 	}
 	{
 		out = &Session{
-			Source:  *body.Source,
-			Branch:  body.Branch,
-			State:   *body.State,
-			Since:   *body.Since,
-			Todo:    body.Todo,
-			Message: body.Message,
-			Updated: *body.Updated,
+			Source:   *body.Source,
+			Session:  body.Session,
+			Branch:   body.Branch,
+			Terminal: body.Terminal,
+			State:    *body.State,
+			Since:    *body.Since,
+			Todo:     body.Todo,
+			Message:  body.Message,
+			Updated:  *body.Updated,
 		}
 	}
 	return out, nil
@@ -1303,6 +1376,7 @@ func decodeNotificationTransportToNotification(v *jsonNotificationTransport) *No
 		App:            v.App,
 		Branch:         v.Branch,
 		Terminal:       v.Terminal,
+		Session:        v.Session,
 		Muted:          *v.Muted,
 		QuietUntil:     v.QuietUntil,
 		Status:         *v.Status,
@@ -1330,6 +1404,7 @@ func encodeNotificationToNotificationTransport(v *Notification) *jsonNotificatio
 		App:            v.App,
 		Branch:         v.Branch,
 		Terminal:       v.Terminal,
+		Session:        v.Session,
 		Muted:          &v.Muted,
 		QuietUntil:     v.QuietUntil,
 		Status:         &v.Status,
@@ -1453,6 +1528,13 @@ func validateNotificationJSONValue(path string, value any, description string) e
 			); err != nil {
 				return err
 			}
+		case "session":
+			if err := validateNotificationJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The ID of the session of Claude Code it came from, when the hooks told it",
+			); err != nil {
+				return err
+			}
 		case "snoozed_until":
 			if err := validateNotificationJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -1509,6 +1591,7 @@ func validateNotificationJSONValue(path string, value any, description string) e
 				"quiet_until",
 				"reminded",
 				"repeat_until",
+				"session",
 				"snoozed_until",
 				"source",
 				"status",
@@ -1794,6 +1877,13 @@ func validateSessionJSONValue(path string, value any, description string) error 
 			); err != nil {
 				return err
 			}
+		case "session":
+			if err := validateNotificationJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The ID of the session of Claude Code, which tells apart the sessions of the same source; left out when the hooks did not tell it",
+			); err != nil {
+				return err
+			}
 		case "since":
 			if err := validateNotificationJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -1811,7 +1901,14 @@ func validateSessionJSONValue(path string, value any, description string) error 
 		case "state":
 			if err := validateNotificationJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "waiting (Claude waits for the user), failed (a task failed), working (the user answered, and Claude works) or finished (Claude finished its turn)",
+				typed[key], "waiting (Claude waits for the user), failed (a task failed), stalled (Claude works, but no tool runs and nothing moved for hooks.stall_minutes), working (the user answered, and Claude works) or finished (Claude finished its turn)",
+			); err != nil {
+				return err
+			}
+		case "terminal":
+			if err := validateNotificationJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Where the session runs in its terminal app: herdr:<terminal> or tty:<device>",
 			); err != nil {
 				return err
 			}
@@ -1833,9 +1930,11 @@ func validateSessionJSONValue(path string, value any, description string) error 
 			return unknownJSONFieldError(path, key, []string{
 				"branch",
 				"message",
+				"session",
 				"since",
 				"source",
 				"state",
+				"terminal",
 				"todo",
 				"updated",
 			})
@@ -2061,6 +2160,11 @@ func checkNotificationNotificationValue(in *Notification, field string, active m
 				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "terminal", false))
 			}
 		}
+		if in.Session != nil {
+			if !utf8.ValidString(string(*in.Session)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "session", false))
+			}
+		}
 		for index1, item1 := range in.Channels {
 			_ = index1
 			_ = item1
@@ -2214,9 +2318,19 @@ func checkSessionSessionValue(in *Session, field string, active map[any]bool) er
 		if !utf8.ValidString(string(in.Source)) {
 			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "source", false))
 		}
+		if in.Session != nil {
+			if !utf8.ValidString(string(*in.Session)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "session", false))
+			}
+		}
 		if in.Branch != nil {
 			if !utf8.ValidString(string(*in.Branch)) {
 				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "branch", false))
+			}
+		}
+		if in.Terminal != nil {
+			if !utf8.ValidString(string(*in.Terminal)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "terminal", false))
 			}
 		}
 		if !utf8.ValidString(string(in.State)) {

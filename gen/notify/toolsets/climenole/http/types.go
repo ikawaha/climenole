@@ -28,6 +28,13 @@ type (
 		// session runs in its terminal app (herdr:<terminal>, tty:<device>), kept for
 		// the session
 		Terminal *string `json:"terminal,omitempty"`
+		// Leave it out: the hooks of Claude Code set it, with source. The ID of the
+		// session of Claude Code the user answered in: only its notifications, and the
+		// ones whose session is not known, are acknowledged
+		Session *string `json:"session,omitempty"`
+		// Leave it out: the hooks of Claude Code set it, with source. A tool of the
+		// session ended (PostToolUse), which tool_started told began
+		ToolEnded *bool `json:"tool_ended,omitempty"`
 	}
 	// AcknowledgeNotificationResultTransport is the internal JSON transport type for AcknowledgeNotificationResult.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -104,6 +111,11 @@ type (
 		// herdr:<terminal> for Herdr, or tty:<device> for Terminal and iTerm2; when
 		// left out, the one the hooks told last for the same source
 		Terminal *string `json:"terminal,omitempty"`
+		// Leave it out: the hooks of Claude Code set it. The ID of the session of
+		// Claude Code it came from, which tells apart the sessions that run in the
+		// same directory; when left out, the session of the same source that was told
+		// of last
+		Session *string `json:"session,omitempty"`
 		// What you want the user to do, as a short imperative sentence the user can
 		// check off, in the language of the conversation, such as "Approve the
 		// migration plan" or "Choose the name of the package". Give it with level
@@ -146,6 +158,8 @@ type (
 		Branch *string `json:"branch,omitempty"`
 		// Where the session runs in its terminal app, to go back to it on a click
 		Terminal *string `json:"terminal,omitempty"`
+		// The ID of the session of Claude Code it came from, when the hooks told it
+		Session *string `json:"session,omitempty"`
 		// How it was told; empty when the user muted the notifications, none of the
 		// channels worked, or it told nothing new of its session (from the hooks,
 		// after Claude told the same in the same turn), or it is a success that ended
@@ -206,6 +220,8 @@ type (
 		Branch *string `json:"branch,omitempty"`
 		// Where the session runs in its terminal app, to go back to it on a click
 		Terminal *string `json:"terminal,omitempty"`
+		// The ID of the session of Claude Code it came from, when the hooks told it
+		Session *string `json:"session,omitempty"`
 		// How it was told; empty when the user muted the notifications, none of the
 		// channels worked, or it told nothing new of its session (from the hooks,
 		// after Claude told the same in the same turn), or it is a success that ended

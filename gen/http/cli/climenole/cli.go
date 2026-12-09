@@ -23,13 +23,13 @@ import (
 //	command (subcommand1|subcommand2|...)
 func UsageCommands() []string {
 	return []string{
-		"notify (send|ack|snooze|set-quiet|get-quiet|list-todos|go-back|list-sessions|go-back-to-session|list)",
+		"notify (send|ack|snooze|set-quiet|get-quiet|list-todos|go-back|list-sessions|tool-started|go-back-to-session|list)",
 	}
 }
 
 // UsageExamples produces an example of a valid invocation of the CLI tool.
 func UsageExamples() string {
-	return os.Args[0] + " " + "notify send --body '{\n      \"app\": \"com.apple.Terminal\",\n      \"branch\": \"feat/todo\",\n      \"channels\": [\n         \"banner\",\n         \"sound\"\n      ],\n      \"level\": \"error\",\n      \"message\": \"The tests passed. Ready to commit?\",\n      \"repeat\": {\n         \"every_minutes\": 10,\n         \"for_minutes\": 60\n      },\n      \"sound\": \"Purr\",\n      \"source\": \"climenole\",\n      \"terminal\": \"herdr:t1k\",\n      \"title\": \"Tests finished\",\n      \"todo\": \"Approve the migration plan\"\n   }'" + "\n" +
+	return os.Args[0] + " " + "notify send --body '{\n      \"app\": \"com.apple.Terminal\",\n      \"branch\": \"feat/todo\",\n      \"channels\": [\n         \"banner\",\n         \"sound\"\n      ],\n      \"level\": \"error\",\n      \"message\": \"The tests passed. Ready to commit?\",\n      \"repeat\": {\n         \"every_minutes\": 10,\n         \"for_minutes\": 60\n      },\n      \"session\": \"9f1c2d3e-4b5a-6c7d-8e9f-0a1b2c3d4e5f\",\n      \"sound\": \"Purr\",\n      \"source\": \"climenole\",\n      \"terminal\": \"herdr:t1k\",\n      \"title\": \"Tests finished\",\n      \"todo\": \"Approve the migration plan\"\n   }'" + "\n" +
 		""
 }
 
@@ -86,6 +86,9 @@ func ParseEndpoint(
 
 		notifyListSessionsFlags = flag.NewFlagSet("list-sessions", flag.ExitOnError)
 
+		notifyToolStartedFlags    = flag.NewFlagSet("tool-started", flag.ExitOnError)
+		notifyToolStartedBodyFlag = new(cliStringFlag)
+
 		notifyGoBackToSessionFlags    = flag.NewFlagSet("go-back-to-session", flag.ExitOnError)
 		notifyGoBackToSessionBodyFlag = new(cliStringFlag)
 
@@ -98,6 +101,7 @@ func ParseEndpoint(
 	notifySnoozeFlags.Var(notifySnoozeIDFlag, "id", "ID of the notification")
 	notifySetQuietFlags.Var(notifySetQuietBodyFlag, "body", "")
 	notifyGoBackFlags.Var(notifyGoBackIDFlag, "id", "ID of the notification")
+	notifyToolStartedFlags.Var(notifyToolStartedBodyFlag, "body", "")
 	notifyGoBackToSessionFlags.Var(notifyGoBackToSessionBodyFlag, "body", "")
 
 	notifyFlags.Usage = notifyUsage
@@ -109,6 +113,7 @@ func ParseEndpoint(
 	notifyListTodosFlags.Usage = notifyListTodosUsage
 	notifyGoBackFlags.Usage = notifyGoBackUsage
 	notifyListSessionsFlags.Usage = notifyListSessionsUsage
+	notifyToolStartedFlags.Usage = notifyToolStartedUsage
 	notifyGoBackToSessionFlags.Usage = notifyGoBackToSessionUsage
 	notifyListFlags.Usage = notifyListUsage
 
@@ -170,6 +175,9 @@ func ParseEndpoint(
 			case "list-sessions":
 				epf = notifyListSessionsFlags
 
+			case "tool-started":
+				epf = notifyToolStartedFlags
+
 			case "go-back-to-session":
 				epf = notifyGoBackToSessionFlags
 
@@ -222,6 +230,9 @@ func ParseEndpoint(
 				data, err = notifyc.BuildGoBackPayload(notifyGoBackIDFlag.value)
 			case "list-sessions":
 				endpoint = c.ListSessions()
+			case "tool-started":
+				endpoint = c.ToolStarted()
+				data, err = notifyc.BuildToolStartedPayload(notifyToolStartedBodyFlag.value)
 			case "go-back-to-session":
 				endpoint = c.GoBackToSession()
 				data, err = notifyc.BuildGoBackToSessionPayload(notifyGoBackToSessionBodyFlag.value)
@@ -244,13 +255,14 @@ func notifyUsage() {
 	fmt.Fprintf(os.Stderr, "Usage:\n    %s [globalflags] notify COMMAND [flags]\n\n", os.Args[0])
 	fmt.Fprintln(os.Stderr, "COMMAND:")
 	fmt.Fprintln(os.Stderr, `    send: Tell the user something: a notification, a banner, a flash, a sound or a voice, as the level and the settings of the user say.`)
-	fmt.Fprintln(os.Stderr, `    ack: Acknowledge notifications: the one of id, or all the open ones of source. An acknowledged notification is not told again, and its banner goes.`)
+	fmt.Fprintln(os.Stderr, `    ack: Acknowledge notifications: the one of id, or all the open ones of source (with session, the ones of that session and the ones whose session is not known). An acknowledged notification is not told again, and its banner goes.`)
 	fmt.Fprintln(os.Stderr, `    snooze: Tell a notification again after minutes, as the user asked.`)
 	fmt.Fprintln(os.Stderr, `    set-quiet: Make the notifications quiet for minutes: they are kept but not told, the repeats and the snoozes too; when it is over, the ones still open are summed up in one. 0 ends it now.`)
 	fmt.Fprintln(os.Stderr, `    get-quiet: Tell whether the notifications are muted or quiet now.`)
 	fmt.Fprintln(os.Stderr, `    list-todos: List the TODOs of the user that are open: the notifications of error and attention not acknowledged, the oldest first.`)
 	fmt.Fprintln(os.Stderr, `    go-back: Go back to the session a notification came from, as a click on it does: bring its app to the front, and its terminal (the pane of Herdr, the tab of Terminal or iTerm2). It does not acknowledge the notification.`)
-	fmt.Fprintln(os.Stderr, `    list-sessions: List the sessions of Claude told of in the last 12 hours, by their state: the waiting ones first, the one that waits the longest first; then the failed, the working and the finished ones, the latest first.`)
+	fmt.Fprintln(os.Stderr, `    list-sessions: List the sessions of Claude told of in the last 12 hours, by their state: the waiting ones first, the one that waits the longest first; then the failed, the stalled, the working and the finished ones, the latest first.`)
+	fmt.Fprintln(os.Stderr, `    tool-started: Tell that a tool of a session of Claude starts (the PreToolUse hook), so that a session is not taken to have stalled while its tools run, such as a long build. It acknowledges nothing.`)
 	fmt.Fprintln(os.Stderr, `    go-back-to-session: Go back to a session of Claude, as a click on one of its notifications does: bring its app to the front, and its terminal.`)
 	fmt.Fprintln(os.Stderr, `    list: List the notifications sent, the newest first.`)
 	fmt.Fprintln(os.Stderr)
@@ -272,7 +284,7 @@ func notifySendUsage() {
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "notify send --body '{\n      \"app\": \"com.apple.Terminal\",\n      \"branch\": \"feat/todo\",\n      \"channels\": [\n         \"banner\",\n         \"sound\"\n      ],\n      \"level\": \"error\",\n      \"message\": \"The tests passed. Ready to commit?\",\n      \"repeat\": {\n         \"every_minutes\": 10,\n         \"for_minutes\": 60\n      },\n      \"sound\": \"Purr\",\n      \"source\": \"climenole\",\n      \"terminal\": \"herdr:t1k\",\n      \"title\": \"Tests finished\",\n      \"todo\": \"Approve the migration plan\"\n   }'")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "notify send --body '{\n      \"app\": \"com.apple.Terminal\",\n      \"branch\": \"feat/todo\",\n      \"channels\": [\n         \"banner\",\n         \"sound\"\n      ],\n      \"level\": \"error\",\n      \"message\": \"The tests passed. Ready to commit?\",\n      \"repeat\": {\n         \"every_minutes\": 10,\n         \"for_minutes\": 60\n      },\n      \"session\": \"9f1c2d3e-4b5a-6c7d-8e9f-0a1b2c3d4e5f\",\n      \"sound\": \"Purr\",\n      \"source\": \"climenole\",\n      \"terminal\": \"herdr:t1k\",\n      \"title\": \"Tests finished\",\n      \"todo\": \"Approve the migration plan\"\n   }'")
 }
 
 func notifyAckUsage() {
@@ -283,14 +295,14 @@ func notifyAckUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Acknowledge notifications: the one of id, or all the open ones of source. An acknowledged notification is not told again, and its banner goes.`)
+	fmt.Fprintln(os.Stderr, `Acknowledge notifications: the one of id, or all the open ones of source (with session, the ones of that session and the ones whose session is not known). An acknowledged notification is not told again, and its banner goes.`)
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -body JSON: `)
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "notify ack --body '{\n      \"app\": \"com.apple.Terminal\",\n      \"branch\": \"feat/todo\",\n      \"id\": 8041198868594122729,\n      \"source\": \"a6q\",\n      \"terminal\": \"herdr:t1k\"\n   }'")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "notify ack --body '{\n      \"app\": \"com.apple.Terminal\",\n      \"branch\": \"feat/todo\",\n      \"id\": 8041198868594122729,\n      \"session\": \"9f1c2d3e-4b5a-6c7d-8e9f-0a1b2c3d4e5f\",\n      \"source\": \"a6q\",\n      \"terminal\": \"herdr:t1k\",\n      \"tool_ended\": false\n   }'")
 }
 
 func notifySnoozeUsage() {
@@ -388,13 +400,31 @@ func notifyListSessionsUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `List the sessions of Claude told of in the last 12 hours, by their state: the waiting ones first, the one that waits the longest first; then the failed, the working and the finished ones, the latest first.`)
+	fmt.Fprintln(os.Stderr, `List the sessions of Claude told of in the last 12 hours, by their state: the waiting ones first, the one that waits the longest first; then the failed, the stalled, the working and the finished ones, the latest first.`)
 
 	// Flags list
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
 	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "notify list-sessions")
+}
+
+func notifyToolStartedUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] notify tool-started", os.Args[0])
+	fmt.Fprint(os.Stderr, " -body JSON")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Tell that a tool of a session of Claude starts (the PreToolUse hook), so that a session is not taken to have stalled while its tools run, such as a long build. It acknowledges nothing.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -body JSON: `)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "notify tool-started --body '{\n      \"session\": \"9f1c2d3e-4b5a-6c7d-8e9f-0a1b2c3d4e5f\",\n      \"source\": \"fb\"\n   }'")
 }
 
 func notifyGoBackToSessionUsage() {
@@ -412,7 +442,7 @@ func notifyGoBackToSessionUsage() {
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "notify go-back-to-session --body '{\n      \"source\": \"jc\"\n   }'")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "notify go-back-to-session --body '{\n      \"session\": \"9f1c2d3e-4b5a-6c7d-8e9f-0a1b2c3d4e5f\",\n      \"source\": \"jc\"\n   }'")
 }
 
 func notifyListUsage() {

@@ -121,6 +121,7 @@ func cmdServe(args []string) error {
 		func(c *config.Config) {
 			svc.SetStyles(c.Styles(service.DefaultStyles()))
 			svc.SetQuietTurn(c.QuietTurn())
+			svc.SetStallAfter(c.StallAfter())
 			fw.SetRule(c.ForwardRule())
 			slog.Info("config applied", "path", path)
 		},
@@ -155,6 +156,7 @@ type sendPayload struct {
 	Todo     string   `json:"todo,omitempty"`
 	Branch   string   `json:"branch,omitempty"`
 	Terminal string   `json:"terminal,omitempty"`
+	Session  string   `json:"session,omitempty"`
 }
 
 // repeat is the repeat of a notification.
@@ -232,6 +234,7 @@ type hookInput struct {
 	Cwd              string `json:"cwd"`
 	StopHookActive   bool   `json:"stop_hook_active"`
 	ToolName         string `json:"tool_name"`
+	SessionID        string `json:"session_id"`
 }
 
 // cmdHook tells climenole the event of a hook of Claude Code. Notification
@@ -255,10 +258,26 @@ func cmdHook(args []string, stdin io.Reader) {
 		fmt.Fprintln(os.Stderr, "climenole hook: read the input:", err)
 	}
 	a := hookAction(in)
+	if a.started != "" {
+		body := map[string]string{"source": a.started}
+		if a.session != "" {
+			body["session"] = a.session
+		}
+		if err := postJSON("/api/sessions/tool-started", body, 2*time.Second, nil); err != nil {
+			fmt.Fprintln(os.Stderr, "climenole hook:", err)
+		}
+		return
+	}
 	if a.ack != "" {
 		// Where the session runs, as with a notification: known again soon
 		// after a restart of the app.
-		body := map[string]string{"source": a.ack}
+		body := map[string]any{"source": a.ack}
+		if a.session != "" {
+			body["session"] = a.session
+		}
+		if a.toolEnded {
+			body["tool_ended"] = true
+		}
 		if app := terminalApp(os.Getenv); app != "" {
 			body["app"] = app
 		}
@@ -378,13 +397,20 @@ func gitBranch(dir string) string {
 	return b
 }
 
-// action is what a hook event does: send a notification, or acknowledge
-// the open notifications of a source; neither for an event climenole does
+// action is what a hook event does: send a notification, acknowledge the
+// open notifications of a source (of the session, when it is known), or
+// tell that a tool of the session starts; none for an event climenole does
 // not tell of.
 type action struct {
-	send sendPayload
-	ack  string
+	send      sendPayload
+	ack       string
+	started   string
+	session   string
+	toolEnded bool
 }
+
+// sessionID is the form of the ID of a session, as the API takes it.
+var sessionID = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
 
 // hookAction is the action of a hook event.
 func hookAction(in hookInput) action {
@@ -392,7 +418,11 @@ func hookAction(in hookInput) action {
 	if in.Cwd != "" {
 		source = filepath.Base(in.Cwd)
 	}
-	p := sendPayload{Source: source}
+	session := ""
+	if sessionID.MatchString(in.SessionID) {
+		session = in.SessionID
+	}
+	p := sendPayload{Source: source, Session: session}
 	switch in.HookEventName {
 	case "UserPromptSubmit", "PostToolUse":
 		// The tools of climenole are no answer of the user: notify, run by
@@ -400,7 +430,15 @@ func hookAction(in hookInput) action {
 		if source == "" || strings.HasPrefix(in.ToolName, "mcp__climenole__") {
 			return action{}
 		}
-		return action{ack: source}
+		return action{ack: source, session: session, toolEnded: in.HookEventName == "PostToolUse"}
+	case "PreToolUse":
+		// Not an acknowledgement: a PreToolUse hook may ask for a
+		// permission at the same time (examples/1password-wait.sh). The
+		// tools of climenole are not counted, as their end is not.
+		if source == "" || strings.HasPrefix(in.ToolName, "mcp__climenole__") {
+			return action{}
+		}
+		return action{started: source, session: session}
 	case "Notification":
 		p.Level = service.Attention
 		p.Message = in.Message
@@ -543,6 +581,11 @@ func cmdConfig(args []string, out io.Writer) error {
 		fmt.Fprintf(out, "hooks: a turn shorter than %s is not told to have finished\n", q)
 	} else {
 		fmt.Fprintln(out, "hooks: every turn is told to have finished")
+	}
+	if d := c.StallAfter(); d > 0 {
+		fmt.Fprintf(out, "hooks: a session in which nothing moved for %s is told to have stalled\n", d)
+	} else {
+		fmt.Fprintln(out, "hooks: a session is never told to have stalled")
 	}
 	switch r := c.ForwardRule(); {
 	case r.Command == "":

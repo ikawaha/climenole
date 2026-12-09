@@ -25,6 +25,13 @@ type (
 		// session runs in its terminal app (herdr:<terminal>, tty:<device>), kept for
 		// the session
 		Terminal *string
+		// Leave it out: the hooks of Claude Code set it, with source. The ID of the
+		// session of Claude Code the user answered in: only its notifications, and the
+		// ones whose session is not known, are acknowledged
+		Session *string
+		// Leave it out: the hooks of Claude Code set it, with source. A tool of the
+		// session ended (PostToolUse), which tool_started told began
+		ToolEnded *bool
 	}
 	// AcknowledgeNotificationResult defines the JSON result for the climenole.acknowledge_notification tool.
 	AcknowledgeNotificationResult = struct {
@@ -89,6 +96,11 @@ type (
 		// herdr:<terminal> for Herdr, or tty:<device> for Terminal and iTerm2; when
 		// left out, the one the hooks told last for the same source
 		Terminal *string
+		// Leave it out: the hooks of Claude Code set it. The ID of the session of
+		// Claude Code it came from, which tells apart the sessions that run in the
+		// same directory; when left out, the session of the same source that was told
+		// of last
+		Session *string
 		// What you want the user to do, as a short imperative sentence the user can
 		// check off, in the language of the conversation, such as "Approve the
 		// migration plan" or "Choose the name of the package". Give it with level
@@ -128,6 +140,8 @@ type (
 		Branch *string
 		// Where the session runs in its terminal app, to go back to it on a click
 		Terminal *string
+		// The ID of the session of Claude Code it came from, when the hooks told it
+		Session *string
 		// How it was told; empty when the user muted the notifications, none of the
 		// channels worked, or it told nothing new of its session (from the hooks,
 		// after Claude told the same in the same turn), or it is a success that ended
@@ -185,6 +199,8 @@ type (
 		Branch *string
 		// Where the session runs in its terminal app, to go back to it on a click
 		Terminal *string
+		// The ID of the session of Claude Code it came from, when the hooks told it
+		Session *string
 		// How it was told; empty when the user muted the notifications, none of the
 		// channels worked, or it told nothing new of its session (from the hooks,
 		// after Claude told the same in the same turn), or it is a success that ended

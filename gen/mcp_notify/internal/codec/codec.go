@@ -56,6 +56,13 @@ type AckPayloadTransport struct {
 	// session runs in its terminal app (herdr:<terminal>, tty:<device>), kept for
 	// the session
 	Terminal *string `json:"terminal,omitempty"`
+	// Leave it out: the hooks of Claude Code set it, with source. The ID of the
+	// session of Claude Code the user answered in: only its notifications, and the
+	// ones whose session is not known, are acknowledged
+	Session *string `json:"session,omitempty"`
+	// Leave it out: the hooks of Claude Code set it, with source. A tool of the
+	// session ended (PostToolUse), which tool_started told began
+	ToolEnded *bool `json:"tool_ended,omitempty"`
 }
 
 // ValidateAckPayloadTransport checks decoded JSON before it becomes a service value.
@@ -84,6 +91,9 @@ func ValidateAckPayloadTransport(value *AckPayloadTransport) (err error) {
 	}
 	if value.Terminal != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.terminal", *value.Terminal, "^(herdr:[A-Za-z0-9_-]{1,64}|tty:/dev/tty[A-Za-z0-9]{1,16})$"))
+	}
+	if value.Session != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.session", *value.Session, "^[A-Za-z0-9_-]{1,64}$"))
 	}
 	return err
 }
@@ -178,6 +188,8 @@ type ListResultNotificationTransport struct {
 	Branch *string `json:"branch,omitempty"`
 	// Where the session runs in its terminal app, to go back to it on a click
 	Terminal *string `json:"terminal,omitempty"`
+	// The ID of the session of Claude Code it came from, when the hooks told it
+	Session *string `json:"session,omitempty"`
 	// How it was told; empty when the user muted the notifications, none of the
 	// channels worked, or it told nothing new of its session (from the hooks,
 	// after Claude told the same in the same turn), or it is a success that ended
@@ -266,6 +278,9 @@ func ValidateListResultNotificationTransport(value *ListResultNotificationTransp
 	}
 	if value.Terminal != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.terminal", *value.Terminal, "^(herdr:[A-Za-z0-9_-]{1,64}|tty:/dev/tty[A-Za-z0-9]{1,16})$"))
+	}
+	if value.Session != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.session", *value.Session, "^[A-Za-z0-9_-]{1,64}$"))
 	}
 	for _, e := range value.Channels {
 		if !(e == "notification" || e == "banner" || e == "flash" || e == "sound" || e == "speech") {
@@ -422,6 +437,11 @@ type SendPayloadTransport struct {
 	// herdr:<terminal> for Herdr, or tty:<device> for Terminal and iTerm2; when
 	// left out, the one the hooks told last for the same source
 	Terminal *string `json:"terminal,omitempty"`
+	// Leave it out: the hooks of Claude Code set it. The ID of the session of
+	// Claude Code it came from, which tells apart the sessions that run in the
+	// same directory; when left out, the session of the same source that was told
+	// of last
+	Session *string `json:"session,omitempty"`
 	// What you want the user to do, as a short imperative sentence the user can
 	// check off, in the language of the conversation, such as "Approve the
 	// migration plan" or "Choose the name of the package". Give it with level
@@ -491,6 +511,9 @@ func ValidateSendPayloadTransport(value *SendPayloadTransport) (err error) {
 	if value.Terminal != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.terminal", *value.Terminal, "^(herdr:[A-Za-z0-9_-]{1,64}|tty:/dev/tty[A-Za-z0-9]{1,16})$"))
 	}
+	if value.Session != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.session", *value.Session, "^[A-Za-z0-9_-]{1,64}$"))
+	}
 	if value.Todo != nil {
 		if utf8.RuneCountInString(*value.Todo) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.todo", *value.Todo, utf8.RuneCountInString(*value.Todo), 1, true))
@@ -533,6 +556,8 @@ type SendResultTransport struct {
 	Branch *string `json:"branch,omitempty"`
 	// Where the session runs in its terminal app, to go back to it on a click
 	Terminal *string `json:"terminal,omitempty"`
+	// The ID of the session of Claude Code it came from, when the hooks told it
+	Session *string `json:"session,omitempty"`
 	// How it was told; empty when the user muted the notifications, none of the
 	// channels worked, or it told nothing new of its session (from the hooks,
 	// after Claude told the same in the same turn), or it is a success that ended
@@ -622,6 +647,9 @@ func ValidateSendResultTransport(value *SendResultTransport) (err error) {
 	if value.Terminal != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.terminal", *value.Terminal, "^(herdr:[A-Za-z0-9_-]{1,64}|tty:/dev/tty[A-Za-z0-9]{1,16})$"))
 	}
+	if value.Session != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.session", *value.Session, "^[A-Za-z0-9_-]{1,64}$"))
+	}
 	for _, e := range value.Channels {
 		if !(e == "notification" || e == "banner" || e == "flash" || e == "sound" || e == "speech") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.channels[*]", e, []any{"notification", "banner", "flash", "sound", "speech"}))
@@ -666,10 +694,12 @@ func DecodeAckPayload(data []byte) (out *notify.AckPayload, err error) {
 	}
 	{
 		out = &notify.AckPayload{
-			Source:   body.Source,
-			App:      body.App,
-			Branch:   body.Branch,
-			Terminal: body.Terminal,
+			Source:    body.Source,
+			App:       body.App,
+			Branch:    body.Branch,
+			Terminal:  body.Terminal,
+			Session:   body.Session,
+			ToolEnded: body.ToolEnded,
 		}
 		if body.ID != nil {
 			id := int64(*body.ID)
@@ -778,6 +808,7 @@ func DecodeSendPayload(data []byte) (out *notify.SendPayload, err error) {
 			App:      body.App,
 			Branch:   body.Branch,
 			Terminal: body.Terminal,
+			Session:  body.Session,
 			Todo:     body.Todo,
 		}
 		if body.Level != nil {
@@ -814,6 +845,7 @@ func EncodeSendResult(in *notify.Notification) ([]byte, error) {
 			App:            in.App,
 			Branch:         in.Branch,
 			Terminal:       in.Terminal,
+			Session:        in.Session,
 			Muted:          &in.Muted,
 			QuietUntil:     in.QuietUntil,
 			Status:         &in.Status,
@@ -858,6 +890,7 @@ func encodeNotificationToListResultNotificationTransport(v *notify.Notification)
 		App:            v.App,
 		Branch:         v.Branch,
 		Terminal:       v.Terminal,
+		Session:        v.Session,
 		Muted:          &v.Muted,
 		QuietUntil:     v.QuietUntil,
 		Status:         &v.Status,

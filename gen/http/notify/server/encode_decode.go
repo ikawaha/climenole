@@ -409,6 +409,45 @@ func EncodeListSessionsResponse(encoder func(context.Context, http.ResponseWrite
 	}
 }
 
+// EncodeToolStartedResponse returns an encoder for responses returned by the
+// notify tool_started endpoint.
+func EncodeToolStartedResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		w.WriteHeader(http.StatusNoContent)
+		return nil
+	}
+}
+
+// DecodeToolStartedRequest returns a decoder for requests sent to the notify
+// tool_started endpoint.
+func DecodeToolStartedRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*notify.ToolStartedPayload, error) {
+	return func(r *http.Request) (*notify.ToolStartedPayload, error) {
+		var payload *notify.ToolStartedPayload
+		var (
+			body ToolStartedRequestBody
+			err  error
+		)
+		err = decoder(r).Decode(&body)
+		if err != nil {
+			if errors.Is(err, io.EOF) {
+				return payload, goa.MissingPayloadError()
+			}
+			var gerr *goa.ServiceError
+			if errors.As(err, &gerr) {
+				return payload, gerr
+			}
+			return payload, goa.DecodePayloadError(err.Error())
+		}
+		err = ValidateToolStartedRequestBody(&body)
+		if err != nil {
+			return payload, err
+		}
+		payload = NewToolStartedPayload(&body)
+
+		return payload, nil
+	}
+}
+
 // EncodeGoBackToSessionResponse returns an encoder for responses returned by
 // the notify go_back_to_session endpoint.
 func EncodeGoBackToSessionResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
@@ -553,6 +592,7 @@ func marshalNotifyNotificationToNotificationResponseBody(v *notify.Notification)
 		App:            v.App,
 		Branch:         v.Branch,
 		Terminal:       v.Terminal,
+		Session:        v.Session,
 		Muted:          v.Muted,
 		QuietUntil:     v.QuietUntil,
 		Status:         v.Status,
@@ -577,13 +617,15 @@ func marshalNotifyNotificationToNotificationResponseBody(v *notify.Notification)
 // *SessionResponseBody from a value of type *notify.Session.
 func marshalNotifySessionToSessionResponseBody(v *notify.Session) *SessionResponseBody {
 	res := &SessionResponseBody{
-		Source:  v.Source,
-		Branch:  v.Branch,
-		State:   v.State,
-		Since:   v.Since,
-		Todo:    v.Todo,
-		Message: v.Message,
-		Updated: v.Updated,
+		Source:   v.Source,
+		Session:  v.Session,
+		Branch:   v.Branch,
+		Terminal: v.Terminal,
+		State:    v.State,
+		Since:    v.Since,
+		Todo:     v.Todo,
+		Message:  v.Message,
+		Updated:  v.Updated,
 	}
 
 	return res

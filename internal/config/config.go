@@ -59,7 +59,17 @@ type Hooks struct {
 	// the history, as the user is likely still looking. 0 tells every
 	// turn; 30 when left out.
 	QuietTurnSeconds *int `yaml:"quiet_turn_seconds"`
+	// StallMinutes is how long a working session in which nothing moves
+	// (no tool runs) is taken to have stalled, which is told once. 0 never;
+	// 5 when left out. It needs the PreToolUse hook.
+	StallMinutes *int `yaml:"stall_minutes"`
 }
+
+// DefaultStallMinutes is hooks.stall_minutes when left out.
+const DefaultStallMinutes = 5
+
+// maxStallMinutes is the longest hooks.stall_minutes.
+const maxStallMinutes = 1440
 
 // DefaultQuietTurnSeconds is hooks.quiet_turn_seconds when left out.
 const DefaultQuietTurnSeconds = 30
@@ -240,6 +250,9 @@ func (c *Config) Validate() error {
 	if q := c.Hooks.QuietTurnSeconds; q != nil && (*q < 0 || *q > maxQuietTurnSeconds) {
 		errs = append(errs, fmt.Errorf("hooks.quiet_turn_seconds: %d is not from 0 to %d", *q, maxQuietTurnSeconds))
 	}
+	if m := c.Hooks.StallMinutes; m != nil && (*m < 0 || *m > maxStallMinutes) {
+		errs = append(errs, fmt.Errorf("hooks.stall_minutes: %d is not from 0 to %d", *m, maxStallMinutes))
+	}
 	if strings.TrimSpace(c.Forward.Command) == "" && (c.Forward.Levels != nil || c.Forward.AwayMinutes != nil) {
 		errs = append(errs, errors.New("forward.command: empty; the other fields of forward do nothing without it"))
 	}
@@ -292,6 +305,16 @@ func (c *Config) QuietTurn() time.Duration {
 		q = *c.Hooks.QuietTurnSeconds
 	}
 	return time.Duration(q) * time.Second
+}
+
+// StallAfter is how long a working session in which nothing moves is
+// taken to have stalled; 0 for never.
+func (c *Config) StallAfter() time.Duration {
+	m := DefaultStallMinutes
+	if c.Hooks.StallMinutes != nil {
+		m = *c.Hooks.StallMinutes
+	}
+	return time.Duration(m) * time.Minute
 }
 
 // ForwardRule is when and how notifications are forwarded; a rule of no
@@ -396,4 +419,8 @@ banner:
 #   # have finished (the success of the Stop hook is only kept in the
 #   # history): you are likely still looking. 0 tells every turn.
 #   quiet_turn_seconds: 30      # the default
+#   # A session in which Claude works but nothing moved for this long (no
+#   # tool runs) is told to have stalled, once. It needs the PreToolUse
+#   # hook. 0 never.
+#   stall_minutes: 5            # the default
 `
