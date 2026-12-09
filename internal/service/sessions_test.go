@@ -320,3 +320,36 @@ func TestListSessionsAndGoBack(t *testing.T) {
 		t.Error("no error for no session")
 	}
 }
+
+func TestAckTellsWhere(t *testing.T) {
+	// After a restart of the app, the session is known again when the
+	// user answers: the hooks tell where it runs with the acknowledgement.
+	ctx := context.Background()
+	s := New(&recorder{})
+	went := make(chan [2]string, 1)
+	s.SetGoBack(func(app, terminal string) { went <- [2]string{app, terminal} })
+	if _, err := s.Ack(ctx, &notify.AckPayload{Source: ptr("proj"), App: ptr("dev.herdr.app"),
+		Branch: ptr("main"), Terminal: ptr("herdr:t1k")}); err != nil {
+		t.Fatal(err)
+	}
+	k, ok := s.SessionOf("proj")
+	if !ok || k.State != Working || k.App != "dev.herdr.app" || k.Branch != "main" || k.Terminal != "herdr:t1k" {
+		t.Fatalf("session = %+v, %v; want working, with where it runs", k, ok)
+	}
+	if r, err := s.GoBackToSession(ctx, &notify.GoBackToSessionPayload{Source: "proj"}); err != nil || !r.Went {
+		t.Fatalf("GoBackToSession = %+v, %v; want went", r, err)
+	}
+	if got := <-went; got != [2]string{"dev.herdr.app", "herdr:t1k"} {
+		t.Errorf("went to %v", got)
+	}
+	// Without them, what was kept stays.
+	s.Ack(ctx, &notify.AckPayload{Source: ptr("proj")})
+	if k, _ := s.SessionOf("proj"); k.App != "dev.herdr.app" {
+		t.Errorf("app = %q after an ack without it", k.App)
+	}
+	// They go with source, not id.
+	n, _ := s.Send(ctx, &notify.SendPayload{Message: "x", Level: Attention})
+	if _, err := s.Ack(ctx, &notify.AckPayload{ID: &n.ID, App: ptr("dev.herdr.app")}); err == nil {
+		t.Error("no error for app with id")
+	}
+}

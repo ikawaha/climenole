@@ -272,8 +272,11 @@ paths:
                         schema:
                             $ref: '#/components/schemas/AckRequestBody'
                         example:
+                            app: com.apple.Terminal
+                            branch: feat/todo
                             id: 8041198868594122729
                             source: a6q
+                            terminal: herdr:t1k
             responses:
                 "200":
                     description: OK response.
@@ -287,7 +290,7 @@ paths:
                                     - 7187343077981860105
                                     - 7661543366881414648
                 "400":
-                    description: 'bad_request: Neither id nor source is given, or both are'
+                    description: 'bad_request: Neither id nor source is given, or both are, or app, branch or terminal is given with id'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -485,6 +488,17 @@ components:
         AckRequestBody:
             type: object
             properties:
+                app:
+                    type: string
+                    description: 'Leave it out: the hooks of Claude Code set it, with source, when the user answers in the session. The bundle identifier of the app the session runs in, kept for the session'
+                    example: com.apple.Terminal
+                    pattern: ^[A-Za-z0-9][A-Za-z0-9.-]*$
+                    maxLength: 255
+                branch:
+                    type: string
+                    description: 'Leave it out: the hooks of Claude Code set it, with source. The git branch the session works on, kept for the session'
+                    example: feat/todo
+                    maxLength: 200
                 id:
                     type: integer
                     description: ID of the notification to acknowledge
@@ -496,10 +510,18 @@ components:
                     example: a6q
                     minLength: 1
                     maxLength: 100
+                terminal:
+                    type: string
+                    description: 'Leave it out: the hooks of Claude Code set it, with source. Where the session runs in its terminal app (herdr:<terminal>, tty:<device>), kept for the session'
+                    example: herdr:t1k
+                    pattern: ^(herdr:[A-Za-z0-9_-]{1,64}|tty:/dev/tty[A-Za-z0-9]{1,16})$
             description: Request body for ack.
             example:
+                app: com.apple.Terminal
+                branch: feat/todo
                 id: 8041198868594122729
                 source: a6q
+                terminal: herdr:t1k
         AckResponseBody:
             type: object
             properties:

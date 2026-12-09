@@ -648,6 +648,9 @@ func (s *Service) Ack(_ context.Context, p *notify.AckPayload) (*notify.AckResul
 	if (p.ID == nil) == (p.Source == nil) {
 		return nil, notify.MakeBadRequest(errors.New("give either id or source"))
 	}
+	if p.ID != nil && (p.App != nil || p.Branch != nil || p.Terminal != nil) {
+		return nil, notify.MakeBadRequest(errors.New("app, branch and terminal go with source, not id"))
+	}
 	var done []*notify.Notification
 	s.mu.Lock()
 	if p.ID != nil {
@@ -669,7 +672,10 @@ func (s *Service) Ack(_ context.Context, p *notify.AckPayload) (*notify.AckResul
 	s.mu.Unlock()
 	// The open ones of a source are acknowledged by the hooks when the user
 	// answers in the session.
+	// The hooks tell there where the session runs, as when they send: it
+	// is known again soon after a restart of the app.
 	if p.Source != nil && *p.Source != "" {
+		s.sessionOf(*p.Source, p.App, p.Branch, p.Terminal)
 		s.answered(*p.Source, s.now())
 	}
 	res := &notify.AckResult{Acknowledged: []int64{}}

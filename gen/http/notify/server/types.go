@@ -80,6 +80,17 @@ type AckRequestBody struct {
 	ID *int64 `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
 	// Acknowledge all the open notifications of this source
 	Source *string `form:"source,omitempty" json:"source,omitempty" xml:"source,omitempty"`
+	// Leave it out: the hooks of Claude Code set it, with source, when the user
+	// answers in the session. The bundle identifier of the app the session runs
+	// in, kept for the session
+	App *string `form:"app,omitempty" json:"app,omitempty" xml:"app,omitempty"`
+	// Leave it out: the hooks of Claude Code set it, with source. The git branch
+	// the session works on, kept for the session
+	Branch *string `form:"branch,omitempty" json:"branch,omitempty" xml:"branch,omitempty"`
+	// Leave it out: the hooks of Claude Code set it, with source. Where the
+	// session runs in its terminal app (herdr:<terminal>, tty:<device>), kept for
+	// the session
+	Terminal *string `form:"terminal,omitempty" json:"terminal,omitempty" xml:"terminal,omitempty"`
 }
 
 // SnoozeRequestBody is the type of the "notify" service "snooze" endpoint HTTP
@@ -770,8 +781,11 @@ func NewSendPayload(body *SendRequestBody) *notify.SendPayload {
 // NewAckPayload builds a notify service ack endpoint payload.
 func NewAckPayload(body *AckRequestBody) *notify.AckPayload {
 	v := &notify.AckPayload{
-		ID:     body.ID,
-		Source: body.Source,
+		ID:       body.ID,
+		Source:   body.Source,
+		App:      body.App,
+		Branch:   body.Branch,
+		Terminal: body.Terminal,
 	}
 
 	return v
@@ -899,6 +913,20 @@ func ValidateAckRequestBody(body *AckRequestBody) (err error) {
 		if utf8.RuneCountInString(*body.Source) > 100 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.source", *body.Source, utf8.RuneCountInString(*body.Source), 100, false))
 		}
+	}
+	if body.App != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.app", *body.App, "^[A-Za-z0-9][A-Za-z0-9.-]*$"))
+		if utf8.RuneCountInString(*body.App) > 255 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.app", *body.App, utf8.RuneCountInString(*body.App), 255, false))
+		}
+	}
+	if body.Branch != nil {
+		if utf8.RuneCountInString(*body.Branch) > 200 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.branch", *body.Branch, utf8.RuneCountInString(*body.Branch), 200, false))
+		}
+	}
+	if body.Terminal != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.terminal", *body.Terminal, "^(herdr:[A-Za-z0-9_-]{1,64}|tty:/dev/tty[A-Za-z0-9]{1,16})$"))
 	}
 	return
 }

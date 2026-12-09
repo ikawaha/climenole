@@ -256,7 +256,19 @@ func cmdHook(args []string, stdin io.Reader) {
 	}
 	a := hookAction(in)
 	if a.ack != "" {
-		if err := postJSON("/api/notifications/ack", map[string]string{"source": a.ack}, 2*time.Second, nil); err != nil {
+		// Where the session runs, as with a notification: known again soon
+		// after a restart of the app.
+		body := map[string]string{"source": a.ack}
+		if app := terminalApp(os.Getenv); app != "" {
+			body["app"] = app
+		}
+		if branch := gitBranch(in.Cwd); branch != "" {
+			body["branch"] = branch
+		}
+		if terminal := sessionTerminal(os.Getenv, ancestorTTY); terminal != "" {
+			body["terminal"] = terminal
+		}
+		if err := postJSON("/api/notifications/ack", body, 2*time.Second, nil); err != nil {
 			fmt.Fprintln(os.Stderr, "climenole hook:", err)
 		}
 		return

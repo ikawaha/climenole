@@ -164,6 +164,21 @@ var acknowledgeNotificationPayloadFields = []tools.FieldMetadata{
 		JSONType:    "string",
 		Description: "Acknowledge all the open notifications of this source",
 	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("app")},
+		JSONType:    "string",
+		Description: "Leave it out: the hooks of Claude Code set it, with source, when the user answers in the session. The bundle identifier of the app the session runs in, kept for the session",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("branch")},
+		JSONType:    "string",
+		Description: "Leave it out: the hooks of Claude Code set it, with source. The git branch the session works on, kept for the session",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("terminal")},
+		JSONType:    "string",
+		Description: "Leave it out: the hooks of Claude Code set it, with source. Where the session runs in its terminal app (herdr:<terminal>, tty:<device>), kept for the session",
+	},
 }
 var acknowledgeNotificationResultFields = []tools.FieldMetadata{
 	{
@@ -806,8 +821,11 @@ func MarshalAcknowledgeNotificationPayload(v *AcknowledgeNotificationPayload) ([
 	_ = in
 	var out *toolhttp.AcknowledgeNotificationPayloadTransport
 	out = &toolhttp.AcknowledgeNotificationPayloadTransport{
-		ID:     in.ID,
-		Source: in.Source,
+		ID:       in.ID,
+		Source:   in.Source,
+		App:      in.App,
+		Branch:   in.Branch,
+		Terminal: in.Terminal,
 	}
 	return json.Marshal(out)
 }
@@ -833,8 +851,11 @@ func UnmarshalAcknowledgeNotificationPayload(data []byte) (*AcknowledgeNotificat
 	_ = in
 	var out *AcknowledgeNotificationPayload
 	out = &AcknowledgeNotificationPayload{
-		ID:     in.ID,
-		Source: in.Source,
+		ID:       in.ID,
+		Source:   in.Source,
+		App:      in.App,
+		Branch:   in.Branch,
+		Terminal: in.Terminal,
 	}
 	return out, nil
 }
@@ -1766,6 +1787,20 @@ func validateAcknowledgeNotificationPayloadJSONValue(path string, value any, des
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "app":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Leave it out: the hooks of Claude Code set it, with source, when the user answers in the session. The bundle identifier of the app the session runs in, kept for the session",
+			); err != nil {
+				return err
+			}
+		case "branch":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Leave it out: the hooks of Claude Code set it, with source. The git branch the session works on, kept for the session",
+			); err != nil {
+				return err
+			}
 		case "id":
 			if err := validateInt64JSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -1780,10 +1815,20 @@ func validateAcknowledgeNotificationPayloadJSONValue(path string, value any, des
 			); err != nil {
 				return err
 			}
+		case "terminal":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Leave it out: the hooks of Claude Code set it, with source. Where the session runs in its terminal app (herdr:<terminal>, tty:<device>), kept for the session",
+			); err != nil {
+				return err
+			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
+				"app",
+				"branch",
 				"id",
 				"source",
+				"terminal",
 			})
 		}
 	}

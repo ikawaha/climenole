@@ -131,12 +131,15 @@ func BuildAckPayload(notifyAckBody *string) (*notify.AckPayload, error) {
 		}
 		err = json.Unmarshal([]byte(*notifyAckBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"id\": 8041198868594122729,\n      \"source\": \"a6q\"\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"app\": \"com.apple.Terminal\",\n      \"branch\": \"feat/todo\",\n      \"id\": 8041198868594122729,\n      \"source\": \"a6q\",\n      \"terminal\": \"herdr:t1k\"\n   }'")
 		}
 	}
 	v := &notify.AckPayload{
-		ID:     body.ID,
-		Source: body.Source,
+		ID:       body.ID,
+		Source:   body.Source,
+		App:      body.App,
+		Branch:   body.Branch,
+		Terminal: body.Terminal,
 	}
 
 	return v, nil

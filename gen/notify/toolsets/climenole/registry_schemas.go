@@ -28,8 +28,8 @@ func ToolSchemas() []*genregistry.ToolSchema {
 	declarations := registryDeclarations{}
 	return []*genregistry.ToolSchema{
 		declarations.schema1(),
-		declarations.schema14(),
-		declarations.schema44(),
+		declarations.schema20(),
+		declarations.schema50(),
 	}
 } // schema1 constructs one generated schema declaration.
 func (declarations registryDeclarations) schema1() *genregistry.ToolSchema {
@@ -37,8 +37,8 @@ func (declarations registryDeclarations) schema1() *genregistry.ToolSchema {
 	return &genregistry.ToolSchema{
 		Name:                   "climenole.acknowledge_notification",
 		Description:            &registryText1,
-		PayloadSchema:          []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"description\":\"ID of the notification to acknowledge\",\"format\":\"int64\",\"type\":\"integer\"},\"source\":{\"description\":\"Acknowledge all the open notifications of this source\",\"maxLength\":100,\"minLength\":1,\"type\":\"string\"}},\"type\":\"object\"}"),
-		ExecutionPayloadSchema: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"description\":\"ID of the notification to acknowledge\",\"format\":\"int64\",\"type\":\"integer\"},\"source\":{\"description\":\"Acknowledge all the open notifications of this source\",\"maxLength\":100,\"minLength\":1,\"type\":\"string\"}},\"type\":\"object\"}"),
+		PayloadSchema:          []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"app\":{\"description\":\"Leave it out: the hooks of Claude Code set it, with source, when the user answers in the session. The bundle identifier of the app the session runs in, kept for the session\",\"example\":\"com.apple.Terminal\",\"maxLength\":255,\"pattern\":\"^[A-Za-z0-9][A-Za-z0-9.-]*$\",\"type\":\"string\"},\"branch\":{\"description\":\"Leave it out: the hooks of Claude Code set it, with source. The git branch the session works on, kept for the session\",\"example\":\"feat/todo\",\"maxLength\":200,\"type\":\"string\"},\"id\":{\"description\":\"ID of the notification to acknowledge\",\"format\":\"int64\",\"type\":\"integer\"},\"source\":{\"description\":\"Acknowledge all the open notifications of this source\",\"maxLength\":100,\"minLength\":1,\"type\":\"string\"},\"terminal\":{\"description\":\"Leave it out: the hooks of Claude Code set it, with source. Where the session runs in its terminal app (herdr:\\u003cterminal\\u003e, tty:\\u003cdevice\\u003e), kept for the session\",\"example\":\"herdr:t1k\",\"pattern\":\"^(herdr:[A-Za-z0-9_-]{1,64}|tty:/dev/tty[A-Za-z0-9]{1,16})$\",\"type\":\"string\"}},\"type\":\"object\"}"),
+		ExecutionPayloadSchema: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"app\":{\"description\":\"Leave it out: the hooks of Claude Code set it, with source, when the user answers in the session. The bundle identifier of the app the session runs in, kept for the session\",\"example\":\"com.apple.Terminal\",\"maxLength\":255,\"pattern\":\"^[A-Za-z0-9][A-Za-z0-9.-]*$\",\"type\":\"string\"},\"branch\":{\"description\":\"Leave it out: the hooks of Claude Code set it, with source. The git branch the session works on, kept for the session\",\"example\":\"feat/todo\",\"maxLength\":200,\"type\":\"string\"},\"id\":{\"description\":\"ID of the notification to acknowledge\",\"format\":\"int64\",\"type\":\"integer\"},\"source\":{\"description\":\"Acknowledge all the open notifications of this source\",\"maxLength\":100,\"minLength\":1,\"type\":\"string\"},\"terminal\":{\"description\":\"Leave it out: the hooks of Claude Code set it, with source. Where the session runs in its terminal app (herdr:\\u003cterminal\\u003e, tty:\\u003cdevice\\u003e), kept for the session\",\"example\":\"herdr:t1k\",\"pattern\":\"^(herdr:[A-Za-z0-9_-]{1,64}|tty:/dev/tty[A-Za-z0-9]{1,16})$\",\"type\":\"string\"}},\"type\":\"object\"}"),
 		ResultSchema:           []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"acknowledged\":{\"description\":\"IDs of the notifications acknowledged now; empty when there were none open\",\"items\":{\"format\":\"int64\",\"type\":\"integer\"},\"type\":\"array\"}},\"required\":[\"acknowledged\"],\"type\":\"object\"}"),
 		ConsumerContract: &genregistry.ConsumerContract{
 			Kind:  "service",
@@ -49,17 +49,17 @@ func (declarations registryDeclarations) schema1() *genregistry.ToolSchema {
 			},
 			RequiresUI: false,
 			TextOnly: &genregistry.TextOnlyToolContract{
-				ExecutionSchema: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"description\":\"ID of the notification to acknowledge\",\"format\":\"int64\",\"type\":\"integer\"},\"source\":{\"description\":\"Acknowledge all the open notifications of this source\",\"maxLength\":100,\"minLength\":1,\"type\":\"string\"}},\"type\":\"object\"}"),
+				ExecutionSchema: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"app\":{\"description\":\"Leave it out: the hooks of Claude Code set it, with source, when the user answers in the session. The bundle identifier of the app the session runs in, kept for the session\",\"example\":\"com.apple.Terminal\",\"maxLength\":255,\"pattern\":\"^[A-Za-z0-9][A-Za-z0-9.-]*$\",\"type\":\"string\"},\"branch\":{\"description\":\"Leave it out: the hooks of Claude Code set it, with source. The git branch the session works on, kept for the session\",\"example\":\"feat/todo\",\"maxLength\":200,\"type\":\"string\"},\"id\":{\"description\":\"ID of the notification to acknowledge\",\"format\":\"int64\",\"type\":\"integer\"},\"source\":{\"description\":\"Acknowledge all the open notifications of this source\",\"maxLength\":100,\"minLength\":1,\"type\":\"string\"},\"terminal\":{\"description\":\"Leave it out: the hooks of Claude Code set it, with source. Where the session runs in its terminal app (herdr:\\u003cterminal\\u003e, tty:\\u003cdevice\\u003e), kept for the session\",\"example\":\"herdr:t1k\",\"pattern\":\"^(herdr:[A-Za-z0-9_-]{1,64}|tty:/dev/tty[A-Za-z0-9]{1,16})$\",\"type\":\"string\"}},\"type\":\"object\"}"),
 				Description:     "Acknowledge a notification you sent with notify (by its id) when you no longer wait for what it asked, such as when the user answered in another way or the task went on without it, so that it is not told again and its banner goes",
 				Search: &genregistry.ToolSearchDocument{
 					Length: 51,
 					Terms:  map[string]int{"a": 1, "acknowledge": 3, "again": 1, "and": 1, "another": 1, "answered": 1, "as": 1, "asked": 1, "banner": 1, "by": 1, "climenole": 1, "for": 1, "goes": 1, "id": 1, "in": 1, "is": 1, "it": 3, "its": 2, "longer": 1, "no": 1, "not": 1, "notification": 3, "notify": 1, "on": 1, "or": 1, "sent": 1, "so": 1, "such": 1, "task": 1, "that": 1, "the": 2, "told": 1, "user": 1, "wait": 1, "way": 1, "went": 1, "what": 1, "when": 2, "with": 1, "without": 1, "you": 2},
 				},
-				PayloadSchema: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"description\":\"ID of the notification to acknowledge\",\"format\":\"int64\",\"type\":\"integer\"},\"source\":{\"description\":\"Acknowledge all the open notifications of this source\",\"maxLength\":100,\"minLength\":1,\"type\":\"string\"}},\"type\":\"object\"}"),
-				Payload:       declarations.metadata10(),
+				PayloadSchema: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"app\":{\"description\":\"Leave it out: the hooks of Claude Code set it, with source, when the user answers in the session. The bundle identifier of the app the session runs in, kept for the session\",\"example\":\"com.apple.Terminal\",\"maxLength\":255,\"pattern\":\"^[A-Za-z0-9][A-Za-z0-9.-]*$\",\"type\":\"string\"},\"branch\":{\"description\":\"Leave it out: the hooks of Claude Code set it, with source. The git branch the session works on, kept for the session\",\"example\":\"feat/todo\",\"maxLength\":200,\"type\":\"string\"},\"id\":{\"description\":\"ID of the notification to acknowledge\",\"format\":\"int64\",\"type\":\"integer\"},\"source\":{\"description\":\"Acknowledge all the open notifications of this source\",\"maxLength\":100,\"minLength\":1,\"type\":\"string\"},\"terminal\":{\"description\":\"Leave it out: the hooks of Claude Code set it, with source. Where the session runs in its terminal app (herdr:\\u003cterminal\\u003e, tty:\\u003cdevice\\u003e), kept for the session\",\"example\":\"herdr:t1k\",\"pattern\":\"^(herdr:[A-Za-z0-9_-]{1,64}|tty:/dev/tty[A-Za-z0-9]{1,16})$\",\"type\":\"string\"}},\"type\":\"object\"}"),
+				Payload:       declarations.metadata13(),
 			},
 			Payload: declarations.metadata2(),
-			Result:  declarations.metadata6(),
+			Result:  declarations.metadata9(),
 		},
 	}
 }
@@ -69,11 +69,14 @@ func (declarations registryDeclarations) metadata2() *genregistry.ToolTypeMetada
 	registryText1 := "AcknowledgeNotificationPayload"
 	return &genregistry.ToolTypeMetadata{
 		Name:                     &registryText1,
-		SchemaWithoutRootExample: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"description\":\"ID of the notification to acknowledge\",\"format\":\"int64\",\"type\":\"integer\"},\"source\":{\"description\":\"Acknowledge all the open notifications of this source\",\"maxLength\":100,\"minLength\":1,\"type\":\"string\"}},\"type\":\"object\"}"),
+		SchemaWithoutRootExample: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"app\":{\"description\":\"Leave it out: the hooks of Claude Code set it, with source, when the user answers in the session. The bundle identifier of the app the session runs in, kept for the session\",\"example\":\"com.apple.Terminal\",\"maxLength\":255,\"pattern\":\"^[A-Za-z0-9][A-Za-z0-9.-]*$\",\"type\":\"string\"},\"branch\":{\"description\":\"Leave it out: the hooks of Claude Code set it, with source. The git branch the session works on, kept for the session\",\"example\":\"feat/todo\",\"maxLength\":200,\"type\":\"string\"},\"id\":{\"description\":\"ID of the notification to acknowledge\",\"format\":\"int64\",\"type\":\"integer\"},\"source\":{\"description\":\"Acknowledge all the open notifications of this source\",\"maxLength\":100,\"minLength\":1,\"type\":\"string\"},\"terminal\":{\"description\":\"Leave it out: the hooks of Claude Code set it, with source. Where the session runs in its terminal app (herdr:\\u003cterminal\\u003e, tty:\\u003cdevice\\u003e), kept for the session\",\"example\":\"herdr:t1k\",\"pattern\":\"^(herdr:[A-Za-z0-9_-]{1,64}|tty:/dev/tty[A-Za-z0-9]{1,16})$\",\"type\":\"string\"}},\"type\":\"object\"}"),
 		Fields: []*genregistry.ToolFieldMetadata{
 			declarations.field3(),
 			declarations.field4(),
 			declarations.field5(),
+			declarations.field6(),
+			declarations.field7(),
+			declarations.field8(),
 		},
 	}
 }
@@ -112,30 +115,69 @@ func (registryDeclarations) field5() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// metadata6 constructs one generated metadata declaration.
-func (declarations registryDeclarations) metadata6() *genregistry.ToolTypeMetadata {
-	registryText1 := "AcknowledgeNotificationResult"
-	return &genregistry.ToolTypeMetadata{
-		Name:                     &registryText1,
-		SchemaWithoutRootExample: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"acknowledged\":{\"description\":\"IDs of the notifications acknowledged now; empty when there were none open\",\"items\":{\"format\":\"int64\",\"type\":\"integer\"},\"type\":\"array\"}},\"required\":[\"acknowledged\"],\"type\":\"object\"}"),
-		Fields: []*genregistry.ToolFieldMetadata{
-			declarations.field7(),
-			declarations.field8(),
-			declarations.field9(),
+// field6 constructs one generated field declaration.
+func (registryDeclarations) field6() *genregistry.ToolFieldMetadata {
+	registryText1 := "string"
+	registryText2 := "Leave it out: the hooks of Claude Code set it, with source, when the user answers in the session. The bundle identifier of the app the session runs in, kept for the session"
+	return &genregistry.ToolFieldMetadata{
+		Path: []*genregistry.ToolFieldPathSegment{
+			{Segment: genregistry.NewToolFieldSegmentField("app")},
 		},
+		JSONType:    &registryText1,
+		Description: &registryText2,
 	}
 }
 
 // field7 constructs one generated field declaration.
 func (registryDeclarations) field7() *genregistry.ToolFieldMetadata {
+	registryText1 := "string"
+	registryText2 := "Leave it out: the hooks of Claude Code set it, with source. The git branch the session works on, kept for the session"
+	return &genregistry.ToolFieldMetadata{
+		Path: []*genregistry.ToolFieldPathSegment{
+			{Segment: genregistry.NewToolFieldSegmentField("branch")},
+		},
+		JSONType:    &registryText1,
+		Description: &registryText2,
+	}
+}
+
+// field8 constructs one generated field declaration.
+func (registryDeclarations) field8() *genregistry.ToolFieldMetadata {
+	registryText1 := "string"
+	registryText2 := "Leave it out: the hooks of Claude Code set it, with source. Where the session runs in its terminal app (herdr:<terminal>, tty:<device>), kept for the session"
+	return &genregistry.ToolFieldMetadata{
+		Path: []*genregistry.ToolFieldPathSegment{
+			{Segment: genregistry.NewToolFieldSegmentField("terminal")},
+		},
+		JSONType:    &registryText1,
+		Description: &registryText2,
+	}
+}
+
+// metadata9 constructs one generated metadata declaration.
+func (declarations registryDeclarations) metadata9() *genregistry.ToolTypeMetadata {
+	registryText1 := "AcknowledgeNotificationResult"
+	return &genregistry.ToolTypeMetadata{
+		Name:                     &registryText1,
+		SchemaWithoutRootExample: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"acknowledged\":{\"description\":\"IDs of the notifications acknowledged now; empty when there were none open\",\"items\":{\"format\":\"int64\",\"type\":\"integer\"},\"type\":\"array\"}},\"required\":[\"acknowledged\"],\"type\":\"object\"}"),
+		Fields: []*genregistry.ToolFieldMetadata{
+			declarations.field10(),
+			declarations.field11(),
+			declarations.field12(),
+		},
+	}
+}
+
+// field10 constructs one generated field declaration.
+func (registryDeclarations) field10() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	return &genregistry.ToolFieldMetadata{
 		JSONType: &registryText1,
 	}
 }
 
-// field8 constructs one generated field declaration.
-func (registryDeclarations) field8() *genregistry.ToolFieldMetadata {
+// field11 constructs one generated field declaration.
+func (registryDeclarations) field11() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "IDs of the notifications acknowledged now; empty when there were none open"
 	return &genregistry.ToolFieldMetadata{
@@ -147,8 +189,8 @@ func (registryDeclarations) field8() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field9 constructs one generated field declaration.
-func (registryDeclarations) field9() *genregistry.ToolFieldMetadata {
+// field12 constructs one generated field declaration.
+func (registryDeclarations) field12() *genregistry.ToolFieldMetadata {
 	registryText1 := "integer"
 	registryText2 := "IDs of the notifications acknowledged now; empty when there were none open"
 	return &genregistry.ToolFieldMetadata{
@@ -161,30 +203,33 @@ func (registryDeclarations) field9() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// metadata10 constructs one generated metadata declaration.
-func (declarations registryDeclarations) metadata10() *genregistry.ToolTypeMetadata {
+// metadata13 constructs one generated metadata declaration.
+func (declarations registryDeclarations) metadata13() *genregistry.ToolTypeMetadata {
 	registryText1 := "AcknowledgeNotificationPayload"
 	return &genregistry.ToolTypeMetadata{
 		Name:                     &registryText1,
-		SchemaWithoutRootExample: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"description\":\"ID of the notification to acknowledge\",\"format\":\"int64\",\"type\":\"integer\"},\"source\":{\"description\":\"Acknowledge all the open notifications of this source\",\"maxLength\":100,\"minLength\":1,\"type\":\"string\"}},\"type\":\"object\"}"),
+		SchemaWithoutRootExample: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"app\":{\"description\":\"Leave it out: the hooks of Claude Code set it, with source, when the user answers in the session. The bundle identifier of the app the session runs in, kept for the session\",\"example\":\"com.apple.Terminal\",\"maxLength\":255,\"pattern\":\"^[A-Za-z0-9][A-Za-z0-9.-]*$\",\"type\":\"string\"},\"branch\":{\"description\":\"Leave it out: the hooks of Claude Code set it, with source. The git branch the session works on, kept for the session\",\"example\":\"feat/todo\",\"maxLength\":200,\"type\":\"string\"},\"id\":{\"description\":\"ID of the notification to acknowledge\",\"format\":\"int64\",\"type\":\"integer\"},\"source\":{\"description\":\"Acknowledge all the open notifications of this source\",\"maxLength\":100,\"minLength\":1,\"type\":\"string\"},\"terminal\":{\"description\":\"Leave it out: the hooks of Claude Code set it, with source. Where the session runs in its terminal app (herdr:\\u003cterminal\\u003e, tty:\\u003cdevice\\u003e), kept for the session\",\"example\":\"herdr:t1k\",\"pattern\":\"^(herdr:[A-Za-z0-9_-]{1,64}|tty:/dev/tty[A-Za-z0-9]{1,16})$\",\"type\":\"string\"}},\"type\":\"object\"}"),
 		Fields: []*genregistry.ToolFieldMetadata{
-			declarations.field11(),
-			declarations.field12(),
-			declarations.field13(),
+			declarations.field14(),
+			declarations.field15(),
+			declarations.field16(),
+			declarations.field17(),
+			declarations.field18(),
+			declarations.field19(),
 		},
 	}
 }
 
-// field11 constructs one generated field declaration.
-func (registryDeclarations) field11() *genregistry.ToolFieldMetadata {
+// field14 constructs one generated field declaration.
+func (registryDeclarations) field14() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	return &genregistry.ToolFieldMetadata{
 		JSONType: &registryText1,
 	}
 }
 
-// field12 constructs one generated field declaration.
-func (registryDeclarations) field12() *genregistry.ToolFieldMetadata {
+// field15 constructs one generated field declaration.
+func (registryDeclarations) field15() *genregistry.ToolFieldMetadata {
 	registryText1 := "integer"
 	registryText2 := "ID of the notification to acknowledge"
 	return &genregistry.ToolFieldMetadata{
@@ -196,8 +241,8 @@ func (registryDeclarations) field12() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field13 constructs one generated field declaration.
-func (registryDeclarations) field13() *genregistry.ToolFieldMetadata {
+// field16 constructs one generated field declaration.
+func (registryDeclarations) field16() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Acknowledge all the open notifications of this source"
 	return &genregistry.ToolFieldMetadata{
@@ -209,8 +254,47 @@ func (registryDeclarations) field13() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// schema14 constructs one generated schema declaration.
-func (declarations registryDeclarations) schema14() *genregistry.ToolSchema {
+// field17 constructs one generated field declaration.
+func (registryDeclarations) field17() *genregistry.ToolFieldMetadata {
+	registryText1 := "string"
+	registryText2 := "Leave it out: the hooks of Claude Code set it, with source, when the user answers in the session. The bundle identifier of the app the session runs in, kept for the session"
+	return &genregistry.ToolFieldMetadata{
+		Path: []*genregistry.ToolFieldPathSegment{
+			{Segment: genregistry.NewToolFieldSegmentField("app")},
+		},
+		JSONType:    &registryText1,
+		Description: &registryText2,
+	}
+}
+
+// field18 constructs one generated field declaration.
+func (registryDeclarations) field18() *genregistry.ToolFieldMetadata {
+	registryText1 := "string"
+	registryText2 := "Leave it out: the hooks of Claude Code set it, with source. The git branch the session works on, kept for the session"
+	return &genregistry.ToolFieldMetadata{
+		Path: []*genregistry.ToolFieldPathSegment{
+			{Segment: genregistry.NewToolFieldSegmentField("branch")},
+		},
+		JSONType:    &registryText1,
+		Description: &registryText2,
+	}
+}
+
+// field19 constructs one generated field declaration.
+func (registryDeclarations) field19() *genregistry.ToolFieldMetadata {
+	registryText1 := "string"
+	registryText2 := "Leave it out: the hooks of Claude Code set it, with source. Where the session runs in its terminal app (herdr:<terminal>, tty:<device>), kept for the session"
+	return &genregistry.ToolFieldMetadata{
+		Path: []*genregistry.ToolFieldPathSegment{
+			{Segment: genregistry.NewToolFieldSegmentField("terminal")},
+		},
+		JSONType:    &registryText1,
+		Description: &registryText2,
+	}
+}
+
+// schema20 constructs one generated schema declaration.
+func (declarations registryDeclarations) schema20() *genregistry.ToolSchema {
 	registryText1 := "List the notifications sent to the user, the newest first, with how each was told (or that the user muted them)"
 	return &genregistry.ToolSchema{
 		Name:                   "climenole.list_notifications",
@@ -234,37 +318,37 @@ func (declarations registryDeclarations) schema14() *genregistry.ToolSchema {
 					Terms:  map[string]int{"climenole": 1, "each": 1, "first": 1, "how": 1, "list": 3, "muted": 1, "newest": 1, "notifications": 3, "or": 1, "sent": 1, "that": 1, "the": 4, "them": 1, "to": 1, "told": 1, "user": 2, "was": 1, "with": 1},
 				},
 				PayloadSchema: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"limit\":{\"default\":20,\"description\":\"Maximum number of notifications\",\"format\":\"int64\",\"maximum\":200,\"minimum\":1,\"type\":\"integer\"}},\"type\":\"object\"}"),
-				Payload:       declarations.metadata41(),
+				Payload:       declarations.metadata47(),
 			},
-			Payload: declarations.metadata15(),
-			Result:  declarations.metadata18(),
+			Payload: declarations.metadata21(),
+			Result:  declarations.metadata24(),
 		},
 	}
 }
 
-// metadata15 constructs one generated metadata declaration.
-func (declarations registryDeclarations) metadata15() *genregistry.ToolTypeMetadata {
+// metadata21 constructs one generated metadata declaration.
+func (declarations registryDeclarations) metadata21() *genregistry.ToolTypeMetadata {
 	registryText1 := "ListNotificationsPayload"
 	return &genregistry.ToolTypeMetadata{
 		Name:                     &registryText1,
 		SchemaWithoutRootExample: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"limit\":{\"default\":20,\"description\":\"Maximum number of notifications\",\"format\":\"int64\",\"maximum\":200,\"minimum\":1,\"type\":\"integer\"}},\"type\":\"object\"}"),
 		Fields: []*genregistry.ToolFieldMetadata{
-			declarations.field16(),
-			declarations.field17(),
+			declarations.field22(),
+			declarations.field23(),
 		},
 	}
 }
 
-// field16 constructs one generated field declaration.
-func (registryDeclarations) field16() *genregistry.ToolFieldMetadata {
+// field22 constructs one generated field declaration.
+func (registryDeclarations) field22() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	return &genregistry.ToolFieldMetadata{
 		JSONType: &registryText1,
 	}
 }
 
-// field17 constructs one generated field declaration.
-func (registryDeclarations) field17() *genregistry.ToolFieldMetadata {
+// field23 constructs one generated field declaration.
+func (registryDeclarations) field23() *genregistry.ToolFieldMetadata {
 	registryText1 := "integer"
 	registryText2 := "Maximum number of notifications"
 	return &genregistry.ToolFieldMetadata{
@@ -276,19 +360,13 @@ func (registryDeclarations) field17() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// metadata18 constructs one generated metadata declaration.
-func (declarations registryDeclarations) metadata18() *genregistry.ToolTypeMetadata {
+// metadata24 constructs one generated metadata declaration.
+func (declarations registryDeclarations) metadata24() *genregistry.ToolTypeMetadata {
 	registryText1 := "ListNotificationsResult"
 	return &genregistry.ToolTypeMetadata{
 		Name:                     &registryText1,
 		SchemaWithoutRootExample: []byte("{\"$defs\":{\"Notification\":{\"additionalProperties\":false,\"description\":\"A notification sent to the user\",\"properties\":{\"acknowledged_at\":{\"description\":\"When it was acknowledged; left out while it is open\",\"format\":\"date-time\",\"type\":\"string\"},\"app\":{\"description\":\"The bundle identifier of the app brought to the front when the user clicks the notification\",\"example\":\"com.apple.Terminal\",\"maxLength\":255,\"pattern\":\"^[A-Za-z0-9][A-Za-z0-9.-]*$\",\"type\":\"string\"},\"at\":{\"description\":\"When it was sent\",\"example\":\"2026-12-08T15:00:00+09:00\",\"format\":\"date-time\",\"type\":\"string\"},\"branch\":{\"description\":\"The git branch of the session it came from\",\"example\":\"feat/todo\",\"maxLength\":200,\"type\":\"string\"},\"channels\":{\"description\":\"How it was told; empty when the user muted the notifications, none of the channels worked, or it told nothing new of its session (from the hooks, after Claude told the same in the same turn), or it is a success that ended a turn shorter than hooks.quiet_turn_seconds of the config; it is then acknowledged\",\"items\":{\"enum\":[\"notification\",\"banner\",\"flash\",\"sound\",\"speech\"],\"type\":\"string\"},\"type\":\"array\"},\"id\":{\"description\":\"ID of the notification\",\"format\":\"int64\",\"type\":\"integer\"},\"level\":{\"description\":\"How much it asks of the user, which chooses how it is told when channels is left out: info (a notification), success (a notification and a sound), warning (a banner and a sound), error and attention (a banner, a sound and a flash of the screen). attention is for when Claude waits for the user: a question, a permission, a choice\",\"enum\":[\"info\",\"success\",\"warning\",\"error\",\"attention\"],\"type\":\"string\"},\"message\":{\"description\":\"Message\",\"example\":\"All 128 tests passed.\",\"type\":\"string\"},\"muted\":{\"description\":\"The user muted the notifications, or made them quiet for a while (quiet_until): it was kept in the history but not told\",\"type\":\"boolean\"},\"quiet_until\":{\"description\":\"Until when the user made the notifications quiet, when it was not told for that; the open ones are summed up when it is over\",\"format\":\"date-time\",\"type\":\"string\"},\"reminded\":{\"description\":\"How many times it was told again, after a snooze or by repeat\",\"format\":\"int64\",\"type\":\"integer\"},\"repeat_until\":{\"description\":\"Until when it is told again, every every_minutes of repeat, while it is open; left out when it does not repeat, or no longer\",\"format\":\"date-time\",\"type\":\"string\"},\"snoozed_until\":{\"description\":\"When it is told again, after the user snoozed it; left out when it is not snoozed\",\"format\":\"date-time\",\"type\":\"string\"},\"source\":{\"description\":\"What the notification is about, shown with the title: the name of the directory of the project (the last element of the working directory), so that the user knows which session it came from. When the user answers in that session, the hooks of Claude Code acknowledge the open notifications of the same source\",\"example\":\"climenole\",\"type\":\"string\"},\"status\":{\"description\":\"open until the user (or Claude, or a hook when the user answered in the session) acknowledges it\",\"enum\":[\"open\",\"acknowledged\"],\"type\":\"string\"},\"terminal\":{\"description\":\"Where the session runs in its terminal app, to go back to it on a click\",\"example\":\"herdr:t1k\",\"pattern\":\"^(herdr:[A-Za-z0-9_-]{1,64}|tty:/dev/tty[A-Za-z0-9]{1,16})$\",\"type\":\"string\"},\"title\":{\"description\":\"Title\",\"example\":\"Build finished\",\"type\":\"string\"},\"todo\":{\"description\":\"What Claude wants the user to do, when it said\",\"example\":\"Approve the migration plan\",\"maxLength\":200,\"minLength\":1,\"type\":\"string\"}},\"required\":[\"id\",\"at\",\"title\",\"message\",\"level\",\"channels\",\"muted\",\"status\",\"reminded\"],\"title\":\"Notification\",\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"description\":\"Notifications sent, the newest first\",\"properties\":{\"notifications\":{\"items\":{\"$ref\":\"#/$defs/Notification\"},\"type\":\"array\"}},\"required\":[\"notifications\"],\"type\":\"object\"}"),
 		Fields: []*genregistry.ToolFieldMetadata{
-			declarations.field19(),
-			declarations.field20(),
-			declarations.field21(),
-			declarations.field22(),
-			declarations.field23(),
-			declarations.field24(),
 			declarations.field25(),
 			declarations.field26(),
 			declarations.field27(),
@@ -305,12 +383,18 @@ func (declarations registryDeclarations) metadata18() *genregistry.ToolTypeMetad
 			declarations.field38(),
 			declarations.field39(),
 			declarations.field40(),
+			declarations.field41(),
+			declarations.field42(),
+			declarations.field43(),
+			declarations.field44(),
+			declarations.field45(),
+			declarations.field46(),
 		},
 	}
 }
 
-// field19 constructs one generated field declaration.
-func (registryDeclarations) field19() *genregistry.ToolFieldMetadata {
+// field25 constructs one generated field declaration.
+func (registryDeclarations) field25() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Notifications sent, the newest first"
 	return &genregistry.ToolFieldMetadata{
@@ -319,8 +403,8 @@ func (registryDeclarations) field19() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field20 constructs one generated field declaration.
-func (registryDeclarations) field20() *genregistry.ToolFieldMetadata {
+// field26 constructs one generated field declaration.
+func (registryDeclarations) field26() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	return &genregistry.ToolFieldMetadata{
 		Path: []*genregistry.ToolFieldPathSegment{
@@ -330,8 +414,8 @@ func (registryDeclarations) field20() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field21 constructs one generated field declaration.
-func (registryDeclarations) field21() *genregistry.ToolFieldMetadata {
+// field27 constructs one generated field declaration.
+func (registryDeclarations) field27() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "A notification sent to the user"
 	return &genregistry.ToolFieldMetadata{
@@ -344,8 +428,8 @@ func (registryDeclarations) field21() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field22 constructs one generated field declaration.
-func (registryDeclarations) field22() *genregistry.ToolFieldMetadata {
+// field28 constructs one generated field declaration.
+func (registryDeclarations) field28() *genregistry.ToolFieldMetadata {
 	registryText1 := "integer"
 	registryText2 := "ID of the notification"
 	return &genregistry.ToolFieldMetadata{
@@ -359,8 +443,8 @@ func (registryDeclarations) field22() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field23 constructs one generated field declaration.
-func (registryDeclarations) field23() *genregistry.ToolFieldMetadata {
+// field29 constructs one generated field declaration.
+func (registryDeclarations) field29() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "When it was sent"
 	return &genregistry.ToolFieldMetadata{
@@ -374,8 +458,8 @@ func (registryDeclarations) field23() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field24 constructs one generated field declaration.
-func (registryDeclarations) field24() *genregistry.ToolFieldMetadata {
+// field30 constructs one generated field declaration.
+func (registryDeclarations) field30() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Title"
 	return &genregistry.ToolFieldMetadata{
@@ -389,8 +473,8 @@ func (registryDeclarations) field24() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field25 constructs one generated field declaration.
-func (registryDeclarations) field25() *genregistry.ToolFieldMetadata {
+// field31 constructs one generated field declaration.
+func (registryDeclarations) field31() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Message"
 	return &genregistry.ToolFieldMetadata{
@@ -404,8 +488,8 @@ func (registryDeclarations) field25() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field26 constructs one generated field declaration.
-func (registryDeclarations) field26() *genregistry.ToolFieldMetadata {
+// field32 constructs one generated field declaration.
+func (registryDeclarations) field32() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "What Claude wants the user to do, when it said"
 	return &genregistry.ToolFieldMetadata{
@@ -419,8 +503,8 @@ func (registryDeclarations) field26() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field27 constructs one generated field declaration.
-func (registryDeclarations) field27() *genregistry.ToolFieldMetadata {
+// field33 constructs one generated field declaration.
+func (registryDeclarations) field33() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "How much it asks of the user, which chooses how it is told when channels is left out: info (a notification), success (a notification and a sound), warning (a banner and a sound), error and attention (a banner, a sound and a flash of the screen). attention is for when Claude waits for the user: a question, a permission, a choice"
 	return &genregistry.ToolFieldMetadata{
@@ -434,8 +518,8 @@ func (registryDeclarations) field27() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field28 constructs one generated field declaration.
-func (registryDeclarations) field28() *genregistry.ToolFieldMetadata {
+// field34 constructs one generated field declaration.
+func (registryDeclarations) field34() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "What the notification is about, shown with the title: the name of the directory of the project (the last element of the working directory), so that the user knows which session it came from. When the user answers in that session, the hooks of Claude Code acknowledge the open notifications of the same source"
 	return &genregistry.ToolFieldMetadata{
@@ -449,8 +533,8 @@ func (registryDeclarations) field28() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field29 constructs one generated field declaration.
-func (registryDeclarations) field29() *genregistry.ToolFieldMetadata {
+// field35 constructs one generated field declaration.
+func (registryDeclarations) field35() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "The bundle identifier of the app brought to the front when the user clicks the notification"
 	return &genregistry.ToolFieldMetadata{
@@ -464,8 +548,8 @@ func (registryDeclarations) field29() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field30 constructs one generated field declaration.
-func (registryDeclarations) field30() *genregistry.ToolFieldMetadata {
+// field36 constructs one generated field declaration.
+func (registryDeclarations) field36() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "The git branch of the session it came from"
 	return &genregistry.ToolFieldMetadata{
@@ -479,8 +563,8 @@ func (registryDeclarations) field30() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field31 constructs one generated field declaration.
-func (registryDeclarations) field31() *genregistry.ToolFieldMetadata {
+// field37 constructs one generated field declaration.
+func (registryDeclarations) field37() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Where the session runs in its terminal app, to go back to it on a click"
 	return &genregistry.ToolFieldMetadata{
@@ -494,8 +578,8 @@ func (registryDeclarations) field31() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field32 constructs one generated field declaration.
-func (registryDeclarations) field32() *genregistry.ToolFieldMetadata {
+// field38 constructs one generated field declaration.
+func (registryDeclarations) field38() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "How it was told; empty when the user muted the notifications, none of the channels worked, or it told nothing new of its session (from the hooks, after Claude told the same in the same turn), or it is a success that ended a turn shorter than hooks.quiet_turn_seconds of the config; it is then acknowledged"
 	return &genregistry.ToolFieldMetadata{
@@ -509,8 +593,8 @@ func (registryDeclarations) field32() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field33 constructs one generated field declaration.
-func (registryDeclarations) field33() *genregistry.ToolFieldMetadata {
+// field39 constructs one generated field declaration.
+func (registryDeclarations) field39() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "How it was told; empty when the user muted the notifications, none of the channels worked, or it told nothing new of its session (from the hooks, after Claude told the same in the same turn), or it is a success that ended a turn shorter than hooks.quiet_turn_seconds of the config; it is then acknowledged"
 	return &genregistry.ToolFieldMetadata{
@@ -525,8 +609,8 @@ func (registryDeclarations) field33() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field34 constructs one generated field declaration.
-func (registryDeclarations) field34() *genregistry.ToolFieldMetadata {
+// field40 constructs one generated field declaration.
+func (registryDeclarations) field40() *genregistry.ToolFieldMetadata {
 	registryText1 := "boolean"
 	registryText2 := "The user muted the notifications, or made them quiet for a while (quiet_until): it was kept in the history but not told"
 	return &genregistry.ToolFieldMetadata{
@@ -540,8 +624,8 @@ func (registryDeclarations) field34() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field35 constructs one generated field declaration.
-func (registryDeclarations) field35() *genregistry.ToolFieldMetadata {
+// field41 constructs one generated field declaration.
+func (registryDeclarations) field41() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Until when the user made the notifications quiet, when it was not told for that; the open ones are summed up when it is over"
 	return &genregistry.ToolFieldMetadata{
@@ -555,8 +639,8 @@ func (registryDeclarations) field35() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field36 constructs one generated field declaration.
-func (registryDeclarations) field36() *genregistry.ToolFieldMetadata {
+// field42 constructs one generated field declaration.
+func (registryDeclarations) field42() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "open until the user (or Claude, or a hook when the user answered in the session) acknowledges it"
 	return &genregistry.ToolFieldMetadata{
@@ -570,8 +654,8 @@ func (registryDeclarations) field36() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field37 constructs one generated field declaration.
-func (registryDeclarations) field37() *genregistry.ToolFieldMetadata {
+// field43 constructs one generated field declaration.
+func (registryDeclarations) field43() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "When it was acknowledged; left out while it is open"
 	return &genregistry.ToolFieldMetadata{
@@ -585,8 +669,8 @@ func (registryDeclarations) field37() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field38 constructs one generated field declaration.
-func (registryDeclarations) field38() *genregistry.ToolFieldMetadata {
+// field44 constructs one generated field declaration.
+func (registryDeclarations) field44() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "When it is told again, after the user snoozed it; left out when it is not snoozed"
 	return &genregistry.ToolFieldMetadata{
@@ -600,8 +684,8 @@ func (registryDeclarations) field38() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field39 constructs one generated field declaration.
-func (registryDeclarations) field39() *genregistry.ToolFieldMetadata {
+// field45 constructs one generated field declaration.
+func (registryDeclarations) field45() *genregistry.ToolFieldMetadata {
 	registryText1 := "integer"
 	registryText2 := "How many times it was told again, after a snooze or by repeat"
 	return &genregistry.ToolFieldMetadata{
@@ -615,8 +699,8 @@ func (registryDeclarations) field39() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field40 constructs one generated field declaration.
-func (registryDeclarations) field40() *genregistry.ToolFieldMetadata {
+// field46 constructs one generated field declaration.
+func (registryDeclarations) field46() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Until when it is told again, every every_minutes of repeat, while it is open; left out when it does not repeat, or no longer"
 	return &genregistry.ToolFieldMetadata{
@@ -630,29 +714,29 @@ func (registryDeclarations) field40() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// metadata41 constructs one generated metadata declaration.
-func (declarations registryDeclarations) metadata41() *genregistry.ToolTypeMetadata {
+// metadata47 constructs one generated metadata declaration.
+func (declarations registryDeclarations) metadata47() *genregistry.ToolTypeMetadata {
 	registryText1 := "ListNotificationsPayload"
 	return &genregistry.ToolTypeMetadata{
 		Name:                     &registryText1,
 		SchemaWithoutRootExample: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"limit\":{\"default\":20,\"description\":\"Maximum number of notifications\",\"format\":\"int64\",\"maximum\":200,\"minimum\":1,\"type\":\"integer\"}},\"type\":\"object\"}"),
 		Fields: []*genregistry.ToolFieldMetadata{
-			declarations.field42(),
-			declarations.field43(),
+			declarations.field48(),
+			declarations.field49(),
 		},
 	}
 }
 
-// field42 constructs one generated field declaration.
-func (registryDeclarations) field42() *genregistry.ToolFieldMetadata {
+// field48 constructs one generated field declaration.
+func (registryDeclarations) field48() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	return &genregistry.ToolFieldMetadata{
 		JSONType: &registryText1,
 	}
 }
 
-// field43 constructs one generated field declaration.
-func (registryDeclarations) field43() *genregistry.ToolFieldMetadata {
+// field49 constructs one generated field declaration.
+func (registryDeclarations) field49() *genregistry.ToolFieldMetadata {
 	registryText1 := "integer"
 	registryText2 := "Maximum number of notifications"
 	return &genregistry.ToolFieldMetadata{
@@ -664,8 +748,8 @@ func (registryDeclarations) field43() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// schema44 constructs one generated schema declaration.
-func (declarations registryDeclarations) schema44() *genregistry.ToolSchema {
+// schema50 constructs one generated schema declaration.
+func (declarations registryDeclarations) schema50() *genregistry.ToolSchema {
 	registryText1 := "Tap the user on the shoulder: tell the user that a long task finished or failed, or that you wait for an answer, with a notification, a banner, a flash of the screen, a sound or a voice. Use it once at the end of a task or when you start to wait, not for each step"
 	return &genregistry.ToolSchema{
 		Name:                   "climenole.notify",
@@ -689,27 +773,21 @@ func (declarations registryDeclarations) schema44() *genregistry.ToolSchema {
 					Terms:  map[string]int{"a": 7, "an": 1, "answer": 1, "at": 1, "banner": 1, "climenole": 1, "each": 1, "end": 1, "failed": 1, "finished": 1, "flash": 1, "for": 2, "it": 1, "long": 1, "not": 1, "notification": 1, "notify": 2, "of": 2, "on": 1, "once": 1, "or": 4, "screen": 1, "shoulder": 1, "sound": 1, "start": 1, "step": 1, "tap": 1, "task": 2, "tell": 1, "that": 2, "the": 5, "to": 1, "use": 1, "user": 2, "voice": 1, "wait": 2, "when": 1, "with": 1, "you": 2},
 				},
 				PayloadSchema: []byte("{\"$defs\":{\"Repeat\":{\"additionalProperties\":false,\"description\":\"Tell the notification again every every_minutes, until it is acknowledged or for_minutes are over\",\"properties\":{\"every_minutes\":{\"description\":\"Minutes between the times it is told\",\"example\":10,\"format\":\"int64\",\"maximum\":60,\"minimum\":1,\"type\":\"integer\"},\"for_minutes\":{\"description\":\"Minutes after which it is no longer told again; at least every_minutes\",\"example\":60,\"format\":\"int64\",\"maximum\":120,\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"every_minutes\",\"for_minutes\"],\"title\":\"Repeat\",\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"app\":{\"description\":\"Leave it out: the hooks of Claude Code set it. The bundle identifier of the app the session runs in (such as com.apple.Terminal), brought to the front when the user clicks the notification; when left out, the one the hooks told last for the same source\",\"example\":\"com.apple.Terminal\",\"maxLength\":255,\"pattern\":\"^[A-Za-z0-9][A-Za-z0-9.-]*$\",\"type\":\"string\"},\"branch\":{\"description\":\"Leave it out: the hooks of Claude Code set it. The git branch the session works on, shown with source; when left out, the one the hooks told last for the same source\",\"example\":\"feat/todo\",\"maxLength\":200,\"type\":\"string\"},\"channels\":{\"description\":\"How to tell it, instead of the ones of the level: notification (the notification center of macOS), banner (a banner at the top right of the screen that stays until clicked for error and attention), flash (the edges of the screen glow for a moment), sound (a sound of the system), speech (the message read aloud). Leave it out to let the user's settings decide\",\"items\":{\"enum\":[\"notification\",\"banner\",\"flash\",\"sound\",\"speech\"],\"type\":\"string\"},\"type\":\"array\"},\"level\":{\"default\":\"info\",\"description\":\"How much it asks of the user, which chooses how it is told when channels is left out: info (a notification), success (a notification and a sound), warning (a banner and a sound), error and attention (a banner, a sound and a flash of the screen). attention is for when Claude waits for the user: a question, a permission, a choice\",\"enum\":[\"info\",\"success\",\"warning\",\"error\",\"attention\"],\"type\":\"string\"},\"message\":{\"description\":\"What happened, in one or two short sentences\",\"example\":\"The tests passed. Ready to commit?\",\"maxLength\":1000,\"minLength\":1,\"type\":\"string\"},\"repeat\":{\"$ref\":\"#/$defs/Repeat\",\"description\":\"Only when you cannot go on without the decision of the user and it is urgent (such as a production operation that waits for an approval): tell it again every every_minutes until the user acknowledges it (or answers in the session), for for_minutes at most. The second time adds a flash of the screen, the third a voice. At most 3 notifications repeat at a time. Leave it out otherwise\"},\"sound\":{\"description\":\"A sound of the system to play instead of the one of the level: Basso, Blow, Bottle, Frog, Funk, Glass, Hero, Morse, Ping, Pop, Purr, Sosumi, Submarine or Tink\",\"enum\":[\"Basso\",\"Blow\",\"Bottle\",\"Frog\",\"Funk\",\"Glass\",\"Hero\",\"Morse\",\"Ping\",\"Pop\",\"Purr\",\"Sosumi\",\"Submarine\",\"Tink\"],\"type\":\"string\"},\"source\":{\"description\":\"What the notification is about, shown with the title: the name of the directory of the project (the last element of the working directory), so that the user knows which session it came from. When the user answers in that session, the hooks of Claude Code acknowledge the open notifications of the same source\",\"example\":\"climenole\",\"maxLength\":100,\"type\":\"string\"},\"terminal\":{\"description\":\"Leave it out: the hooks of Claude Code set it. Where the session runs in its terminal app, to go back to it when the user clicks the notification: herdr:\\u003cterminal\\u003e for Herdr, or tty:\\u003cdevice\\u003e for Terminal and iTerm2; when left out, the one the hooks told last for the same source\",\"example\":\"herdr:t1k\",\"pattern\":\"^(herdr:[A-Za-z0-9_-]{1,64}|tty:/dev/tty[A-Za-z0-9]{1,16})$\",\"type\":\"string\"},\"title\":{\"description\":\"Title; by default the one of the level (Done, Failed, Waiting for you, ...)\",\"example\":\"Tests finished\",\"maxLength\":200,\"type\":\"string\"},\"todo\":{\"description\":\"What you want the user to do, as a short imperative sentence the user can check off, in the language of the conversation, such as \\\"Approve the migration plan\\\" or \\\"Choose the name of the package\\\". Give it with level attention and error: it heads the item in the TODO list of the user, and message below it tells what happened. Leave it out when nothing is asked of the user\",\"example\":\"Approve the migration plan\",\"maxLength\":200,\"minLength\":1,\"type\":\"string\"}},\"required\":[\"message\"],\"type\":\"object\"}"),
-				Payload:       declarations.metadata82(),
+				Payload:       declarations.metadata88(),
 			},
-			Payload: declarations.metadata45(),
-			Result:  declarations.metadata61(),
+			Payload: declarations.metadata51(),
+			Result:  declarations.metadata67(),
 		},
 	}
 }
 
-// metadata45 constructs one generated metadata declaration.
-func (declarations registryDeclarations) metadata45() *genregistry.ToolTypeMetadata {
+// metadata51 constructs one generated metadata declaration.
+func (declarations registryDeclarations) metadata51() *genregistry.ToolTypeMetadata {
 	registryText1 := "NotifyPayload"
 	return &genregistry.ToolTypeMetadata{
 		Name:                     &registryText1,
 		SchemaWithoutRootExample: []byte("{\"$defs\":{\"Repeat\":{\"additionalProperties\":false,\"description\":\"Tell the notification again every every_minutes, until it is acknowledged or for_minutes are over\",\"properties\":{\"every_minutes\":{\"description\":\"Minutes between the times it is told\",\"example\":10,\"format\":\"int64\",\"maximum\":60,\"minimum\":1,\"type\":\"integer\"},\"for_minutes\":{\"description\":\"Minutes after which it is no longer told again; at least every_minutes\",\"example\":60,\"format\":\"int64\",\"maximum\":120,\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"every_minutes\",\"for_minutes\"],\"title\":\"Repeat\",\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"app\":{\"description\":\"Leave it out: the hooks of Claude Code set it. The bundle identifier of the app the session runs in (such as com.apple.Terminal), brought to the front when the user clicks the notification; when left out, the one the hooks told last for the same source\",\"example\":\"com.apple.Terminal\",\"maxLength\":255,\"pattern\":\"^[A-Za-z0-9][A-Za-z0-9.-]*$\",\"type\":\"string\"},\"branch\":{\"description\":\"Leave it out: the hooks of Claude Code set it. The git branch the session works on, shown with source; when left out, the one the hooks told last for the same source\",\"example\":\"feat/todo\",\"maxLength\":200,\"type\":\"string\"},\"channels\":{\"description\":\"How to tell it, instead of the ones of the level: notification (the notification center of macOS), banner (a banner at the top right of the screen that stays until clicked for error and attention), flash (the edges of the screen glow for a moment), sound (a sound of the system), speech (the message read aloud). Leave it out to let the user's settings decide\",\"items\":{\"enum\":[\"notification\",\"banner\",\"flash\",\"sound\",\"speech\"],\"type\":\"string\"},\"type\":\"array\"},\"level\":{\"default\":\"info\",\"description\":\"How much it asks of the user, which chooses how it is told when channels is left out: info (a notification), success (a notification and a sound), warning (a banner and a sound), error and attention (a banner, a sound and a flash of the screen). attention is for when Claude waits for the user: a question, a permission, a choice\",\"enum\":[\"info\",\"success\",\"warning\",\"error\",\"attention\"],\"type\":\"string\"},\"message\":{\"description\":\"What happened, in one or two short sentences\",\"example\":\"The tests passed. Ready to commit?\",\"maxLength\":1000,\"minLength\":1,\"type\":\"string\"},\"repeat\":{\"$ref\":\"#/$defs/Repeat\",\"description\":\"Only when you cannot go on without the decision of the user and it is urgent (such as a production operation that waits for an approval): tell it again every every_minutes until the user acknowledges it (or answers in the session), for for_minutes at most. The second time adds a flash of the screen, the third a voice. At most 3 notifications repeat at a time. Leave it out otherwise\"},\"sound\":{\"description\":\"A sound of the system to play instead of the one of the level: Basso, Blow, Bottle, Frog, Funk, Glass, Hero, Morse, Ping, Pop, Purr, Sosumi, Submarine or Tink\",\"enum\":[\"Basso\",\"Blow\",\"Bottle\",\"Frog\",\"Funk\",\"Glass\",\"Hero\",\"Morse\",\"Ping\",\"Pop\",\"Purr\",\"Sosumi\",\"Submarine\",\"Tink\"],\"type\":\"string\"},\"source\":{\"description\":\"What the notification is about, shown with the title: the name of the directory of the project (the last element of the working directory), so that the user knows which session it came from. When the user answers in that session, the hooks of Claude Code acknowledge the open notifications of the same source\",\"example\":\"climenole\",\"maxLength\":100,\"type\":\"string\"},\"terminal\":{\"description\":\"Leave it out: the hooks of Claude Code set it. Where the session runs in its terminal app, to go back to it when the user clicks the notification: herdr:\\u003cterminal\\u003e for Herdr, or tty:\\u003cdevice\\u003e for Terminal and iTerm2; when left out, the one the hooks told last for the same source\",\"example\":\"herdr:t1k\",\"pattern\":\"^(herdr:[A-Za-z0-9_-]{1,64}|tty:/dev/tty[A-Za-z0-9]{1,16})$\",\"type\":\"string\"},\"title\":{\"description\":\"Title; by default the one of the level (Done, Failed, Waiting for you, ...)\",\"example\":\"Tests finished\",\"maxLength\":200,\"type\":\"string\"},\"todo\":{\"description\":\"What you want the user to do, as a short imperative sentence the user can check off, in the language of the conversation, such as \\\"Approve the migration plan\\\" or \\\"Choose the name of the package\\\". Give it with level attention and error: it heads the item in the TODO list of the user, and message below it tells what happened. Leave it out when nothing is asked of the user\",\"example\":\"Approve the migration plan\",\"maxLength\":200,\"minLength\":1,\"type\":\"string\"}},\"required\":[\"message\"],\"type\":\"object\"}"),
 		Fields: []*genregistry.ToolFieldMetadata{
-			declarations.field46(),
-			declarations.field47(),
-			declarations.field48(),
-			declarations.field49(),
-			declarations.field50(),
-			declarations.field51(),
 			declarations.field52(),
 			declarations.field53(),
 			declarations.field54(),
@@ -719,20 +797,26 @@ func (declarations registryDeclarations) metadata45() *genregistry.ToolTypeMetad
 			declarations.field58(),
 			declarations.field59(),
 			declarations.field60(),
+			declarations.field61(),
+			declarations.field62(),
+			declarations.field63(),
+			declarations.field64(),
+			declarations.field65(),
+			declarations.field66(),
 		},
 	}
 }
 
-// field46 constructs one generated field declaration.
-func (registryDeclarations) field46() *genregistry.ToolFieldMetadata {
+// field52 constructs one generated field declaration.
+func (registryDeclarations) field52() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	return &genregistry.ToolFieldMetadata{
 		JSONType: &registryText1,
 	}
 }
 
-// field47 constructs one generated field declaration.
-func (registryDeclarations) field47() *genregistry.ToolFieldMetadata {
+// field53 constructs one generated field declaration.
+func (registryDeclarations) field53() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "What happened, in one or two short sentences"
 	return &genregistry.ToolFieldMetadata{
@@ -744,8 +828,8 @@ func (registryDeclarations) field47() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field48 constructs one generated field declaration.
-func (registryDeclarations) field48() *genregistry.ToolFieldMetadata {
+// field54 constructs one generated field declaration.
+func (registryDeclarations) field54() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Title; by default the one of the level (Done, Failed, Waiting for you, ...)"
 	return &genregistry.ToolFieldMetadata{
@@ -757,8 +841,8 @@ func (registryDeclarations) field48() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field49 constructs one generated field declaration.
-func (registryDeclarations) field49() *genregistry.ToolFieldMetadata {
+// field55 constructs one generated field declaration.
+func (registryDeclarations) field55() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "How much it asks of the user, which chooses how it is told when channels is left out: info (a notification), success (a notification and a sound), warning (a banner and a sound), error and attention (a banner, a sound and a flash of the screen). attention is for when Claude waits for the user: a question, a permission, a choice"
 	return &genregistry.ToolFieldMetadata{
@@ -770,8 +854,8 @@ func (registryDeclarations) field49() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field50 constructs one generated field declaration.
-func (registryDeclarations) field50() *genregistry.ToolFieldMetadata {
+// field56 constructs one generated field declaration.
+func (registryDeclarations) field56() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "What the notification is about, shown with the title: the name of the directory of the project (the last element of the working directory), so that the user knows which session it came from. When the user answers in that session, the hooks of Claude Code acknowledge the open notifications of the same source"
 	return &genregistry.ToolFieldMetadata{
@@ -783,8 +867,8 @@ func (registryDeclarations) field50() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field51 constructs one generated field declaration.
-func (registryDeclarations) field51() *genregistry.ToolFieldMetadata {
+// field57 constructs one generated field declaration.
+func (registryDeclarations) field57() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "How to tell it, instead of the ones of the level: notification (the notification center of macOS), banner (a banner at the top right of the screen that stays until clicked for error and attention), flash (the edges of the screen glow for a moment), sound (a sound of the system), speech (the message read aloud). Leave it out to let the user's settings decide"
 	return &genregistry.ToolFieldMetadata{
@@ -796,8 +880,8 @@ func (registryDeclarations) field51() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field52 constructs one generated field declaration.
-func (registryDeclarations) field52() *genregistry.ToolFieldMetadata {
+// field58 constructs one generated field declaration.
+func (registryDeclarations) field58() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "How to tell it, instead of the ones of the level: notification (the notification center of macOS), banner (a banner at the top right of the screen that stays until clicked for error and attention), flash (the edges of the screen glow for a moment), sound (a sound of the system), speech (the message read aloud). Leave it out to let the user's settings decide"
 	return &genregistry.ToolFieldMetadata{
@@ -810,8 +894,8 @@ func (registryDeclarations) field52() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field53 constructs one generated field declaration.
-func (registryDeclarations) field53() *genregistry.ToolFieldMetadata {
+// field59 constructs one generated field declaration.
+func (registryDeclarations) field59() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "A sound of the system to play instead of the one of the level: Basso, Blow, Bottle, Frog, Funk, Glass, Hero, Morse, Ping, Pop, Purr, Sosumi, Submarine or Tink"
 	return &genregistry.ToolFieldMetadata{
@@ -823,8 +907,8 @@ func (registryDeclarations) field53() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field54 constructs one generated field declaration.
-func (registryDeclarations) field54() *genregistry.ToolFieldMetadata {
+// field60 constructs one generated field declaration.
+func (registryDeclarations) field60() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Only when you cannot go on without the decision of the user and it is urgent (such as a production operation that waits for an approval): tell it again every every_minutes until the user acknowledges it (or answers in the session), for for_minutes at most. The second time adds a flash of the screen, the third a voice. At most 3 notifications repeat at a time. Leave it out otherwise"
 	return &genregistry.ToolFieldMetadata{
@@ -836,8 +920,8 @@ func (registryDeclarations) field54() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field55 constructs one generated field declaration.
-func (registryDeclarations) field55() *genregistry.ToolFieldMetadata {
+// field61 constructs one generated field declaration.
+func (registryDeclarations) field61() *genregistry.ToolFieldMetadata {
 	registryText1 := "integer"
 	registryText2 := "Minutes between the times it is told"
 	return &genregistry.ToolFieldMetadata{
@@ -850,8 +934,8 @@ func (registryDeclarations) field55() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field56 constructs one generated field declaration.
-func (registryDeclarations) field56() *genregistry.ToolFieldMetadata {
+// field62 constructs one generated field declaration.
+func (registryDeclarations) field62() *genregistry.ToolFieldMetadata {
 	registryText1 := "integer"
 	registryText2 := "Minutes after which it is no longer told again; at least every_minutes"
 	return &genregistry.ToolFieldMetadata{
@@ -864,8 +948,8 @@ func (registryDeclarations) field56() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field57 constructs one generated field declaration.
-func (registryDeclarations) field57() *genregistry.ToolFieldMetadata {
+// field63 constructs one generated field declaration.
+func (registryDeclarations) field63() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Leave it out: the hooks of Claude Code set it. The bundle identifier of the app the session runs in (such as com.apple.Terminal), brought to the front when the user clicks the notification; when left out, the one the hooks told last for the same source"
 	return &genregistry.ToolFieldMetadata{
@@ -877,8 +961,8 @@ func (registryDeclarations) field57() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field58 constructs one generated field declaration.
-func (registryDeclarations) field58() *genregistry.ToolFieldMetadata {
+// field64 constructs one generated field declaration.
+func (registryDeclarations) field64() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Leave it out: the hooks of Claude Code set it. The git branch the session works on, shown with source; when left out, the one the hooks told last for the same source"
 	return &genregistry.ToolFieldMetadata{
@@ -890,8 +974,8 @@ func (registryDeclarations) field58() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field59 constructs one generated field declaration.
-func (registryDeclarations) field59() *genregistry.ToolFieldMetadata {
+// field65 constructs one generated field declaration.
+func (registryDeclarations) field65() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Leave it out: the hooks of Claude Code set it. Where the session runs in its terminal app, to go back to it when the user clicks the notification: herdr:<terminal> for Herdr, or tty:<device> for Terminal and iTerm2; when left out, the one the hooks told last for the same source"
 	return &genregistry.ToolFieldMetadata{
@@ -903,8 +987,8 @@ func (registryDeclarations) field59() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field60 constructs one generated field declaration.
-func (registryDeclarations) field60() *genregistry.ToolFieldMetadata {
+// field66 constructs one generated field declaration.
+func (registryDeclarations) field66() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "What you want the user to do, as a short imperative sentence the user can check off, in the language of the conversation, such as \"Approve the migration plan\" or \"Choose the name of the package\". Give it with level attention and error: it heads the item in the TODO list of the user, and message below it tells what happened. Leave it out when nothing is asked of the user"
 	return &genregistry.ToolFieldMetadata{
@@ -916,19 +1000,13 @@ func (registryDeclarations) field60() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// metadata61 constructs one generated metadata declaration.
-func (declarations registryDeclarations) metadata61() *genregistry.ToolTypeMetadata {
+// metadata67 constructs one generated metadata declaration.
+func (declarations registryDeclarations) metadata67() *genregistry.ToolTypeMetadata {
 	registryText1 := "NotifyResult"
 	return &genregistry.ToolTypeMetadata{
 		Name:                     &registryText1,
 		SchemaWithoutRootExample: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"description\":\"A notification sent to the user\",\"properties\":{\"acknowledged_at\":{\"description\":\"When it was acknowledged; left out while it is open\",\"format\":\"date-time\",\"type\":\"string\"},\"app\":{\"description\":\"The bundle identifier of the app brought to the front when the user clicks the notification\",\"example\":\"com.apple.Terminal\",\"maxLength\":255,\"pattern\":\"^[A-Za-z0-9][A-Za-z0-9.-]*$\",\"type\":\"string\"},\"at\":{\"description\":\"When it was sent\",\"example\":\"2026-12-08T15:00:00+09:00\",\"format\":\"date-time\",\"type\":\"string\"},\"branch\":{\"description\":\"The git branch of the session it came from\",\"example\":\"feat/todo\",\"maxLength\":200,\"type\":\"string\"},\"channels\":{\"description\":\"How it was told; empty when the user muted the notifications, none of the channels worked, or it told nothing new of its session (from the hooks, after Claude told the same in the same turn), or it is a success that ended a turn shorter than hooks.quiet_turn_seconds of the config; it is then acknowledged\",\"items\":{\"enum\":[\"notification\",\"banner\",\"flash\",\"sound\",\"speech\"],\"type\":\"string\"},\"type\":\"array\"},\"id\":{\"description\":\"ID of the notification\",\"format\":\"int64\",\"type\":\"integer\"},\"level\":{\"description\":\"How much it asks of the user, which chooses how it is told when channels is left out: info (a notification), success (a notification and a sound), warning (a banner and a sound), error and attention (a banner, a sound and a flash of the screen). attention is for when Claude waits for the user: a question, a permission, a choice\",\"enum\":[\"info\",\"success\",\"warning\",\"error\",\"attention\"],\"type\":\"string\"},\"message\":{\"description\":\"Message\",\"example\":\"All 128 tests passed.\",\"type\":\"string\"},\"muted\":{\"description\":\"The user muted the notifications, or made them quiet for a while (quiet_until): it was kept in the history but not told\",\"type\":\"boolean\"},\"quiet_until\":{\"description\":\"Until when the user made the notifications quiet, when it was not told for that; the open ones are summed up when it is over\",\"format\":\"date-time\",\"type\":\"string\"},\"reminded\":{\"description\":\"How many times it was told again, after a snooze or by repeat\",\"format\":\"int64\",\"type\":\"integer\"},\"repeat_until\":{\"description\":\"Until when it is told again, every every_minutes of repeat, while it is open; left out when it does not repeat, or no longer\",\"format\":\"date-time\",\"type\":\"string\"},\"snoozed_until\":{\"description\":\"When it is told again, after the user snoozed it; left out when it is not snoozed\",\"format\":\"date-time\",\"type\":\"string\"},\"source\":{\"description\":\"What the notification is about, shown with the title: the name of the directory of the project (the last element of the working directory), so that the user knows which session it came from. When the user answers in that session, the hooks of Claude Code acknowledge the open notifications of the same source\",\"example\":\"climenole\",\"type\":\"string\"},\"status\":{\"description\":\"open until the user (or Claude, or a hook when the user answered in the session) acknowledges it\",\"enum\":[\"open\",\"acknowledged\"],\"type\":\"string\"},\"terminal\":{\"description\":\"Where the session runs in its terminal app, to go back to it on a click\",\"example\":\"herdr:t1k\",\"pattern\":\"^(herdr:[A-Za-z0-9_-]{1,64}|tty:/dev/tty[A-Za-z0-9]{1,16})$\",\"type\":\"string\"},\"title\":{\"description\":\"Title\",\"example\":\"Build finished\",\"type\":\"string\"},\"todo\":{\"description\":\"What Claude wants the user to do, when it said\",\"example\":\"Approve the migration plan\",\"maxLength\":200,\"minLength\":1,\"type\":\"string\"}},\"required\":[\"id\",\"at\",\"title\",\"message\",\"level\",\"channels\",\"muted\",\"status\",\"reminded\"],\"type\":\"object\"}"),
 		Fields: []*genregistry.ToolFieldMetadata{
-			declarations.field62(),
-			declarations.field63(),
-			declarations.field64(),
-			declarations.field65(),
-			declarations.field66(),
-			declarations.field67(),
 			declarations.field68(),
 			declarations.field69(),
 			declarations.field70(),
@@ -943,12 +1021,18 @@ func (declarations registryDeclarations) metadata61() *genregistry.ToolTypeMetad
 			declarations.field79(),
 			declarations.field80(),
 			declarations.field81(),
+			declarations.field82(),
+			declarations.field83(),
+			declarations.field84(),
+			declarations.field85(),
+			declarations.field86(),
+			declarations.field87(),
 		},
 	}
 }
 
-// field62 constructs one generated field declaration.
-func (registryDeclarations) field62() *genregistry.ToolFieldMetadata {
+// field68 constructs one generated field declaration.
+func (registryDeclarations) field68() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "A notification sent to the user"
 	return &genregistry.ToolFieldMetadata{
@@ -957,8 +1041,8 @@ func (registryDeclarations) field62() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field63 constructs one generated field declaration.
-func (registryDeclarations) field63() *genregistry.ToolFieldMetadata {
+// field69 constructs one generated field declaration.
+func (registryDeclarations) field69() *genregistry.ToolFieldMetadata {
 	registryText1 := "integer"
 	registryText2 := "ID of the notification"
 	return &genregistry.ToolFieldMetadata{
@@ -970,8 +1054,8 @@ func (registryDeclarations) field63() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field64 constructs one generated field declaration.
-func (registryDeclarations) field64() *genregistry.ToolFieldMetadata {
+// field70 constructs one generated field declaration.
+func (registryDeclarations) field70() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "When it was sent"
 	return &genregistry.ToolFieldMetadata{
@@ -983,8 +1067,8 @@ func (registryDeclarations) field64() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field65 constructs one generated field declaration.
-func (registryDeclarations) field65() *genregistry.ToolFieldMetadata {
+// field71 constructs one generated field declaration.
+func (registryDeclarations) field71() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Title"
 	return &genregistry.ToolFieldMetadata{
@@ -996,8 +1080,8 @@ func (registryDeclarations) field65() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field66 constructs one generated field declaration.
-func (registryDeclarations) field66() *genregistry.ToolFieldMetadata {
+// field72 constructs one generated field declaration.
+func (registryDeclarations) field72() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Message"
 	return &genregistry.ToolFieldMetadata{
@@ -1009,8 +1093,8 @@ func (registryDeclarations) field66() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field67 constructs one generated field declaration.
-func (registryDeclarations) field67() *genregistry.ToolFieldMetadata {
+// field73 constructs one generated field declaration.
+func (registryDeclarations) field73() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "What Claude wants the user to do, when it said"
 	return &genregistry.ToolFieldMetadata{
@@ -1022,8 +1106,8 @@ func (registryDeclarations) field67() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field68 constructs one generated field declaration.
-func (registryDeclarations) field68() *genregistry.ToolFieldMetadata {
+// field74 constructs one generated field declaration.
+func (registryDeclarations) field74() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "How much it asks of the user, which chooses how it is told when channels is left out: info (a notification), success (a notification and a sound), warning (a banner and a sound), error and attention (a banner, a sound and a flash of the screen). attention is for when Claude waits for the user: a question, a permission, a choice"
 	return &genregistry.ToolFieldMetadata{
@@ -1035,8 +1119,8 @@ func (registryDeclarations) field68() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field69 constructs one generated field declaration.
-func (registryDeclarations) field69() *genregistry.ToolFieldMetadata {
+// field75 constructs one generated field declaration.
+func (registryDeclarations) field75() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "What the notification is about, shown with the title: the name of the directory of the project (the last element of the working directory), so that the user knows which session it came from. When the user answers in that session, the hooks of Claude Code acknowledge the open notifications of the same source"
 	return &genregistry.ToolFieldMetadata{
@@ -1048,8 +1132,8 @@ func (registryDeclarations) field69() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field70 constructs one generated field declaration.
-func (registryDeclarations) field70() *genregistry.ToolFieldMetadata {
+// field76 constructs one generated field declaration.
+func (registryDeclarations) field76() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "The bundle identifier of the app brought to the front when the user clicks the notification"
 	return &genregistry.ToolFieldMetadata{
@@ -1061,8 +1145,8 @@ func (registryDeclarations) field70() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field71 constructs one generated field declaration.
-func (registryDeclarations) field71() *genregistry.ToolFieldMetadata {
+// field77 constructs one generated field declaration.
+func (registryDeclarations) field77() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "The git branch of the session it came from"
 	return &genregistry.ToolFieldMetadata{
@@ -1074,8 +1158,8 @@ func (registryDeclarations) field71() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field72 constructs one generated field declaration.
-func (registryDeclarations) field72() *genregistry.ToolFieldMetadata {
+// field78 constructs one generated field declaration.
+func (registryDeclarations) field78() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Where the session runs in its terminal app, to go back to it on a click"
 	return &genregistry.ToolFieldMetadata{
@@ -1087,8 +1171,8 @@ func (registryDeclarations) field72() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field73 constructs one generated field declaration.
-func (registryDeclarations) field73() *genregistry.ToolFieldMetadata {
+// field79 constructs one generated field declaration.
+func (registryDeclarations) field79() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "How it was told; empty when the user muted the notifications, none of the channels worked, or it told nothing new of its session (from the hooks, after Claude told the same in the same turn), or it is a success that ended a turn shorter than hooks.quiet_turn_seconds of the config; it is then acknowledged"
 	return &genregistry.ToolFieldMetadata{
@@ -1100,8 +1184,8 @@ func (registryDeclarations) field73() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field74 constructs one generated field declaration.
-func (registryDeclarations) field74() *genregistry.ToolFieldMetadata {
+// field80 constructs one generated field declaration.
+func (registryDeclarations) field80() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "How it was told; empty when the user muted the notifications, none of the channels worked, or it told nothing new of its session (from the hooks, after Claude told the same in the same turn), or it is a success that ended a turn shorter than hooks.quiet_turn_seconds of the config; it is then acknowledged"
 	return &genregistry.ToolFieldMetadata{
@@ -1114,8 +1198,8 @@ func (registryDeclarations) field74() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field75 constructs one generated field declaration.
-func (registryDeclarations) field75() *genregistry.ToolFieldMetadata {
+// field81 constructs one generated field declaration.
+func (registryDeclarations) field81() *genregistry.ToolFieldMetadata {
 	registryText1 := "boolean"
 	registryText2 := "The user muted the notifications, or made them quiet for a while (quiet_until): it was kept in the history but not told"
 	return &genregistry.ToolFieldMetadata{
@@ -1127,8 +1211,8 @@ func (registryDeclarations) field75() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field76 constructs one generated field declaration.
-func (registryDeclarations) field76() *genregistry.ToolFieldMetadata {
+// field82 constructs one generated field declaration.
+func (registryDeclarations) field82() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Until when the user made the notifications quiet, when it was not told for that; the open ones are summed up when it is over"
 	return &genregistry.ToolFieldMetadata{
@@ -1140,8 +1224,8 @@ func (registryDeclarations) field76() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field77 constructs one generated field declaration.
-func (registryDeclarations) field77() *genregistry.ToolFieldMetadata {
+// field83 constructs one generated field declaration.
+func (registryDeclarations) field83() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "open until the user (or Claude, or a hook when the user answered in the session) acknowledges it"
 	return &genregistry.ToolFieldMetadata{
@@ -1153,8 +1237,8 @@ func (registryDeclarations) field77() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field78 constructs one generated field declaration.
-func (registryDeclarations) field78() *genregistry.ToolFieldMetadata {
+// field84 constructs one generated field declaration.
+func (registryDeclarations) field84() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "When it was acknowledged; left out while it is open"
 	return &genregistry.ToolFieldMetadata{
@@ -1166,8 +1250,8 @@ func (registryDeclarations) field78() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field79 constructs one generated field declaration.
-func (registryDeclarations) field79() *genregistry.ToolFieldMetadata {
+// field85 constructs one generated field declaration.
+func (registryDeclarations) field85() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "When it is told again, after the user snoozed it; left out when it is not snoozed"
 	return &genregistry.ToolFieldMetadata{
@@ -1179,8 +1263,8 @@ func (registryDeclarations) field79() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field80 constructs one generated field declaration.
-func (registryDeclarations) field80() *genregistry.ToolFieldMetadata {
+// field86 constructs one generated field declaration.
+func (registryDeclarations) field86() *genregistry.ToolFieldMetadata {
 	registryText1 := "integer"
 	registryText2 := "How many times it was told again, after a snooze or by repeat"
 	return &genregistry.ToolFieldMetadata{
@@ -1192,8 +1276,8 @@ func (registryDeclarations) field80() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field81 constructs one generated field declaration.
-func (registryDeclarations) field81() *genregistry.ToolFieldMetadata {
+// field87 constructs one generated field declaration.
+func (registryDeclarations) field87() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Until when it is told again, every every_minutes of repeat, while it is open; left out when it does not repeat, or no longer"
 	return &genregistry.ToolFieldMetadata{
@@ -1205,19 +1289,13 @@ func (registryDeclarations) field81() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// metadata82 constructs one generated metadata declaration.
-func (declarations registryDeclarations) metadata82() *genregistry.ToolTypeMetadata {
+// metadata88 constructs one generated metadata declaration.
+func (declarations registryDeclarations) metadata88() *genregistry.ToolTypeMetadata {
 	registryText1 := "NotifyPayload"
 	return &genregistry.ToolTypeMetadata{
 		Name:                     &registryText1,
 		SchemaWithoutRootExample: []byte("{\"$defs\":{\"Repeat\":{\"additionalProperties\":false,\"description\":\"Tell the notification again every every_minutes, until it is acknowledged or for_minutes are over\",\"properties\":{\"every_minutes\":{\"description\":\"Minutes between the times it is told\",\"example\":10,\"format\":\"int64\",\"maximum\":60,\"minimum\":1,\"type\":\"integer\"},\"for_minutes\":{\"description\":\"Minutes after which it is no longer told again; at least every_minutes\",\"example\":60,\"format\":\"int64\",\"maximum\":120,\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"every_minutes\",\"for_minutes\"],\"title\":\"Repeat\",\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"app\":{\"description\":\"Leave it out: the hooks of Claude Code set it. The bundle identifier of the app the session runs in (such as com.apple.Terminal), brought to the front when the user clicks the notification; when left out, the one the hooks told last for the same source\",\"example\":\"com.apple.Terminal\",\"maxLength\":255,\"pattern\":\"^[A-Za-z0-9][A-Za-z0-9.-]*$\",\"type\":\"string\"},\"branch\":{\"description\":\"Leave it out: the hooks of Claude Code set it. The git branch the session works on, shown with source; when left out, the one the hooks told last for the same source\",\"example\":\"feat/todo\",\"maxLength\":200,\"type\":\"string\"},\"channels\":{\"description\":\"How to tell it, instead of the ones of the level: notification (the notification center of macOS), banner (a banner at the top right of the screen that stays until clicked for error and attention), flash (the edges of the screen glow for a moment), sound (a sound of the system), speech (the message read aloud). Leave it out to let the user's settings decide\",\"items\":{\"enum\":[\"notification\",\"banner\",\"flash\",\"sound\",\"speech\"],\"type\":\"string\"},\"type\":\"array\"},\"level\":{\"default\":\"info\",\"description\":\"How much it asks of the user, which chooses how it is told when channels is left out: info (a notification), success (a notification and a sound), warning (a banner and a sound), error and attention (a banner, a sound and a flash of the screen). attention is for when Claude waits for the user: a question, a permission, a choice\",\"enum\":[\"info\",\"success\",\"warning\",\"error\",\"attention\"],\"type\":\"string\"},\"message\":{\"description\":\"What happened, in one or two short sentences\",\"example\":\"The tests passed. Ready to commit?\",\"maxLength\":1000,\"minLength\":1,\"type\":\"string\"},\"repeat\":{\"$ref\":\"#/$defs/Repeat\",\"description\":\"Only when you cannot go on without the decision of the user and it is urgent (such as a production operation that waits for an approval): tell it again every every_minutes until the user acknowledges it (or answers in the session), for for_minutes at most. The second time adds a flash of the screen, the third a voice. At most 3 notifications repeat at a time. Leave it out otherwise\"},\"sound\":{\"description\":\"A sound of the system to play instead of the one of the level: Basso, Blow, Bottle, Frog, Funk, Glass, Hero, Morse, Ping, Pop, Purr, Sosumi, Submarine or Tink\",\"enum\":[\"Basso\",\"Blow\",\"Bottle\",\"Frog\",\"Funk\",\"Glass\",\"Hero\",\"Morse\",\"Ping\",\"Pop\",\"Purr\",\"Sosumi\",\"Submarine\",\"Tink\"],\"type\":\"string\"},\"source\":{\"description\":\"What the notification is about, shown with the title: the name of the directory of the project (the last element of the working directory), so that the user knows which session it came from. When the user answers in that session, the hooks of Claude Code acknowledge the open notifications of the same source\",\"example\":\"climenole\",\"maxLength\":100,\"type\":\"string\"},\"terminal\":{\"description\":\"Leave it out: the hooks of Claude Code set it. Where the session runs in its terminal app, to go back to it when the user clicks the notification: herdr:\\u003cterminal\\u003e for Herdr, or tty:\\u003cdevice\\u003e for Terminal and iTerm2; when left out, the one the hooks told last for the same source\",\"example\":\"herdr:t1k\",\"pattern\":\"^(herdr:[A-Za-z0-9_-]{1,64}|tty:/dev/tty[A-Za-z0-9]{1,16})$\",\"type\":\"string\"},\"title\":{\"description\":\"Title; by default the one of the level (Done, Failed, Waiting for you, ...)\",\"example\":\"Tests finished\",\"maxLength\":200,\"type\":\"string\"},\"todo\":{\"description\":\"What you want the user to do, as a short imperative sentence the user can check off, in the language of the conversation, such as \\\"Approve the migration plan\\\" or \\\"Choose the name of the package\\\". Give it with level attention and error: it heads the item in the TODO list of the user, and message below it tells what happened. Leave it out when nothing is asked of the user\",\"example\":\"Approve the migration plan\",\"maxLength\":200,\"minLength\":1,\"type\":\"string\"}},\"required\":[\"message\"],\"type\":\"object\"}"),
 		Fields: []*genregistry.ToolFieldMetadata{
-			declarations.field83(),
-			declarations.field84(),
-			declarations.field85(),
-			declarations.field86(),
-			declarations.field87(),
-			declarations.field88(),
 			declarations.field89(),
 			declarations.field90(),
 			declarations.field91(),
@@ -1227,20 +1305,26 @@ func (declarations registryDeclarations) metadata82() *genregistry.ToolTypeMetad
 			declarations.field95(),
 			declarations.field96(),
 			declarations.field97(),
+			declarations.field98(),
+			declarations.field99(),
+			declarations.field100(),
+			declarations.field101(),
+			declarations.field102(),
+			declarations.field103(),
 		},
 	}
 }
 
-// field83 constructs one generated field declaration.
-func (registryDeclarations) field83() *genregistry.ToolFieldMetadata {
+// field89 constructs one generated field declaration.
+func (registryDeclarations) field89() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	return &genregistry.ToolFieldMetadata{
 		JSONType: &registryText1,
 	}
 }
 
-// field84 constructs one generated field declaration.
-func (registryDeclarations) field84() *genregistry.ToolFieldMetadata {
+// field90 constructs one generated field declaration.
+func (registryDeclarations) field90() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "What happened, in one or two short sentences"
 	return &genregistry.ToolFieldMetadata{
@@ -1252,8 +1336,8 @@ func (registryDeclarations) field84() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field85 constructs one generated field declaration.
-func (registryDeclarations) field85() *genregistry.ToolFieldMetadata {
+// field91 constructs one generated field declaration.
+func (registryDeclarations) field91() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Title; by default the one of the level (Done, Failed, Waiting for you, ...)"
 	return &genregistry.ToolFieldMetadata{
@@ -1265,8 +1349,8 @@ func (registryDeclarations) field85() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field86 constructs one generated field declaration.
-func (registryDeclarations) field86() *genregistry.ToolFieldMetadata {
+// field92 constructs one generated field declaration.
+func (registryDeclarations) field92() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "How much it asks of the user, which chooses how it is told when channels is left out: info (a notification), success (a notification and a sound), warning (a banner and a sound), error and attention (a banner, a sound and a flash of the screen). attention is for when Claude waits for the user: a question, a permission, a choice"
 	return &genregistry.ToolFieldMetadata{
@@ -1278,8 +1362,8 @@ func (registryDeclarations) field86() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field87 constructs one generated field declaration.
-func (registryDeclarations) field87() *genregistry.ToolFieldMetadata {
+// field93 constructs one generated field declaration.
+func (registryDeclarations) field93() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "What the notification is about, shown with the title: the name of the directory of the project (the last element of the working directory), so that the user knows which session it came from. When the user answers in that session, the hooks of Claude Code acknowledge the open notifications of the same source"
 	return &genregistry.ToolFieldMetadata{
@@ -1291,8 +1375,8 @@ func (registryDeclarations) field87() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field88 constructs one generated field declaration.
-func (registryDeclarations) field88() *genregistry.ToolFieldMetadata {
+// field94 constructs one generated field declaration.
+func (registryDeclarations) field94() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "How to tell it, instead of the ones of the level: notification (the notification center of macOS), banner (a banner at the top right of the screen that stays until clicked for error and attention), flash (the edges of the screen glow for a moment), sound (a sound of the system), speech (the message read aloud). Leave it out to let the user's settings decide"
 	return &genregistry.ToolFieldMetadata{
@@ -1304,8 +1388,8 @@ func (registryDeclarations) field88() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field89 constructs one generated field declaration.
-func (registryDeclarations) field89() *genregistry.ToolFieldMetadata {
+// field95 constructs one generated field declaration.
+func (registryDeclarations) field95() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "How to tell it, instead of the ones of the level: notification (the notification center of macOS), banner (a banner at the top right of the screen that stays until clicked for error and attention), flash (the edges of the screen glow for a moment), sound (a sound of the system), speech (the message read aloud). Leave it out to let the user's settings decide"
 	return &genregistry.ToolFieldMetadata{
@@ -1318,8 +1402,8 @@ func (registryDeclarations) field89() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field90 constructs one generated field declaration.
-func (registryDeclarations) field90() *genregistry.ToolFieldMetadata {
+// field96 constructs one generated field declaration.
+func (registryDeclarations) field96() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "A sound of the system to play instead of the one of the level: Basso, Blow, Bottle, Frog, Funk, Glass, Hero, Morse, Ping, Pop, Purr, Sosumi, Submarine or Tink"
 	return &genregistry.ToolFieldMetadata{
@@ -1331,8 +1415,8 @@ func (registryDeclarations) field90() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field91 constructs one generated field declaration.
-func (registryDeclarations) field91() *genregistry.ToolFieldMetadata {
+// field97 constructs one generated field declaration.
+func (registryDeclarations) field97() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Only when you cannot go on without the decision of the user and it is urgent (such as a production operation that waits for an approval): tell it again every every_minutes until the user acknowledges it (or answers in the session), for for_minutes at most. The second time adds a flash of the screen, the third a voice. At most 3 notifications repeat at a time. Leave it out otherwise"
 	return &genregistry.ToolFieldMetadata{
@@ -1344,8 +1428,8 @@ func (registryDeclarations) field91() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field92 constructs one generated field declaration.
-func (registryDeclarations) field92() *genregistry.ToolFieldMetadata {
+// field98 constructs one generated field declaration.
+func (registryDeclarations) field98() *genregistry.ToolFieldMetadata {
 	registryText1 := "integer"
 	registryText2 := "Minutes between the times it is told"
 	return &genregistry.ToolFieldMetadata{
@@ -1358,8 +1442,8 @@ func (registryDeclarations) field92() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field93 constructs one generated field declaration.
-func (registryDeclarations) field93() *genregistry.ToolFieldMetadata {
+// field99 constructs one generated field declaration.
+func (registryDeclarations) field99() *genregistry.ToolFieldMetadata {
 	registryText1 := "integer"
 	registryText2 := "Minutes after which it is no longer told again; at least every_minutes"
 	return &genregistry.ToolFieldMetadata{
@@ -1372,8 +1456,8 @@ func (registryDeclarations) field93() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field94 constructs one generated field declaration.
-func (registryDeclarations) field94() *genregistry.ToolFieldMetadata {
+// field100 constructs one generated field declaration.
+func (registryDeclarations) field100() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Leave it out: the hooks of Claude Code set it. The bundle identifier of the app the session runs in (such as com.apple.Terminal), brought to the front when the user clicks the notification; when left out, the one the hooks told last for the same source"
 	return &genregistry.ToolFieldMetadata{
@@ -1385,8 +1469,8 @@ func (registryDeclarations) field94() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field95 constructs one generated field declaration.
-func (registryDeclarations) field95() *genregistry.ToolFieldMetadata {
+// field101 constructs one generated field declaration.
+func (registryDeclarations) field101() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Leave it out: the hooks of Claude Code set it. The git branch the session works on, shown with source; when left out, the one the hooks told last for the same source"
 	return &genregistry.ToolFieldMetadata{
@@ -1398,8 +1482,8 @@ func (registryDeclarations) field95() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field96 constructs one generated field declaration.
-func (registryDeclarations) field96() *genregistry.ToolFieldMetadata {
+// field102 constructs one generated field declaration.
+func (registryDeclarations) field102() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Leave it out: the hooks of Claude Code set it. Where the session runs in its terminal app, to go back to it when the user clicks the notification: herdr:<terminal> for Herdr, or tty:<device> for Terminal and iTerm2; when left out, the one the hooks told last for the same source"
 	return &genregistry.ToolFieldMetadata{
@@ -1411,8 +1495,8 @@ func (registryDeclarations) field96() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field97 constructs one generated field declaration.
-func (registryDeclarations) field97() *genregistry.ToolFieldMetadata {
+// field103 constructs one generated field declaration.
+func (registryDeclarations) field103() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "What you want the user to do, as a short imperative sentence the user can check off, in the language of the conversation, such as \"Approve the migration plan\" or \"Choose the name of the package\". Give it with level attention and error: it heads the item in the TODO list of the user, and message below it tells what happened. Leave it out when nothing is asked of the user"
 	return &genregistry.ToolFieldMetadata{

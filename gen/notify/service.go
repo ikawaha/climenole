@@ -77,6 +77,17 @@ type AckPayload struct {
 	ID *int64
 	// Acknowledge all the open notifications of this source
 	Source *string
+	// Leave it out: the hooks of Claude Code set it, with source, when the user
+	// answers in the session. The bundle identifier of the app the session runs
+	// in, kept for the session
+	App *string
+	// Leave it out: the hooks of Claude Code set it, with source. The git branch
+	// the session works on, kept for the session
+	Branch *string
+	// Leave it out: the hooks of Claude Code set it, with source. Where the
+	// session runs in its terminal app (herdr:<terminal>, tty:<device>), kept for
+	// the session
+	Terminal *string
 }
 
 // AckResult is the result type of the notify service ack method.

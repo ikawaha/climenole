@@ -1,6 +1,9 @@
 package main
 
 import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -130,4 +133,41 @@ func TestAncestorTTY(t *testing.T) {
 	if got := ancestorTTY(); got != "" && !ttyDevice.MatchString(got) && !strings.HasPrefix(got, "/dev/") {
 		t.Errorf("tty %q", got)
 	}
+}
+
+func TestHookAckTellsWhere(t *testing.T) {
+	// When the user answers, the hook acknowledges the source, and tells
+	// where the session runs, as it does with a notification.
+	var got map[string]string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/notifications/ack" {
+			t.Errorf("path %s", r.URL.Path)
+		}
+		json.NewDecoder(r.Body).Decode(&got)
+		w.Write([]byte(`{"acknowledged":[]}`))
+	}))
+	defer srv.Close()
+	t.Setenv("CLIMENOLE_ADDR", strings.TrimPrefix(srv.URL, "http://"))
+	t.Setenv("__CFBundleIdentifier", "dev.herdr.app")
+	t.Setenv("HC_TERMINAL_ID", "t1k")
+	dir := filepath.Join(t.TempDir(), "proj")
+	if err := os.Mkdir(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	in := `{"hook_event_name":"UserPromptSubmit","cwd":` + jsonString(dir) + `}`
+	cmdHook(nil, strings.NewReader(in))
+	want := map[string]string{"source": "proj", "app": "dev.herdr.app", "terminal": "herdr:t1k"}
+	if len(got) != len(want) {
+		t.Fatalf("ack = %v, want %v", got, want)
+	}
+	for k, v := range want {
+		if got[k] != v {
+			t.Errorf("ack[%s] = %q, want %q", k, got[k], v)
+		}
+	}
+}
+
+func jsonString(s string) string {
+	b, _ := json.Marshal(s)
+	return string(b)
 }

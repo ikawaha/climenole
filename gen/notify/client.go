@@ -59,7 +59,7 @@ func (c *Client) Send(ctx context.Context, p *SendPayload) (res *Notification, e
 // Ack calls the "ack" endpoint of the "notify" service.
 // Ack may return the following errors:
 //   - "not_found" (type *goa.ServiceError): No notification has the id
-//   - "bad_request" (type *goa.ServiceError): Neither id nor source is given, or both are
+//   - "bad_request" (type *goa.ServiceError): Neither id nor source is given, or both are, or app, branch or terminal is given with id
 //   - error: internal error
 func (c *Client) Ack(ctx context.Context, p *AckPayload) (res *AckResult, err error) {
 	var ires any

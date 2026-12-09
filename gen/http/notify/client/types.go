@@ -80,6 +80,17 @@ type AckRequestBody struct {
 	ID *int64 `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
 	// Acknowledge all the open notifications of this source
 	Source *string `form:"source,omitempty" json:"source,omitempty" xml:"source,omitempty"`
+	// Leave it out: the hooks of Claude Code set it, with source, when the user
+	// answers in the session. The bundle identifier of the app the session runs
+	// in, kept for the session
+	App *string `form:"app,omitempty" json:"app,omitempty" xml:"app,omitempty"`
+	// Leave it out: the hooks of Claude Code set it, with source. The git branch
+	// the session works on, kept for the session
+	Branch *string `form:"branch,omitempty" json:"branch,omitempty" xml:"branch,omitempty"`
+	// Leave it out: the hooks of Claude Code set it, with source. Where the
+	// session runs in its terminal app (herdr:<terminal>, tty:<device>), kept for
+	// the session
+	Terminal *string `form:"terminal,omitempty" json:"terminal,omitempty" xml:"terminal,omitempty"`
 }
 
 // SnoozeRequestBody is the type of the "notify" service "snooze" endpoint HTTP
@@ -512,8 +523,11 @@ func NewSendRequestBody(p *notify.SendPayload) *SendRequestBody {
 // endpoint of the "notify" service.
 func NewAckRequestBody(p *notify.AckPayload) *AckRequestBody {
 	body := &AckRequestBody{
-		ID:     p.ID,
-		Source: p.Source,
+		ID:       p.ID,
+		Source:   p.Source,
+		App:      p.App,
+		Branch:   p.Branch,
+		Terminal: p.Terminal,
 	}
 	return body
 }

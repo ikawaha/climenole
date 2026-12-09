@@ -45,6 +45,17 @@ type AckPayloadTransport struct {
 	ID *AckPayloadInt64Transport `json:"id,omitempty"`
 	// Acknowledge all the open notifications of this source
 	Source *string `json:"source,omitempty"`
+	// Leave it out: the hooks of Claude Code set it, with source, when the user
+	// answers in the session. The bundle identifier of the app the session runs
+	// in, kept for the session
+	App *string `json:"app,omitempty"`
+	// Leave it out: the hooks of Claude Code set it, with source. The git branch
+	// the session works on, kept for the session
+	Branch *string `json:"branch,omitempty"`
+	// Leave it out: the hooks of Claude Code set it, with source. Where the
+	// session runs in its terminal app (herdr:<terminal>, tty:<device>), kept for
+	// the session
+	Terminal *string `json:"terminal,omitempty"`
 }
 
 // ValidateAckPayloadTransport checks decoded JSON before it becomes a service value.
@@ -59,6 +70,20 @@ func ValidateAckPayloadTransport(value *AckPayloadTransport) (err error) {
 		if utf8.RuneCountInString(*value.Source) > 100 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.source", *value.Source, utf8.RuneCountInString(*value.Source), 100, false))
 		}
+	}
+	if value.App != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.app", *value.App, "^[A-Za-z0-9][A-Za-z0-9.-]*$"))
+		if utf8.RuneCountInString(*value.App) > 255 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.app", *value.App, utf8.RuneCountInString(*value.App), 255, false))
+		}
+	}
+	if value.Branch != nil {
+		if utf8.RuneCountInString(*value.Branch) > 200 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.branch", *value.Branch, utf8.RuneCountInString(*value.Branch), 200, false))
+		}
+	}
+	if value.Terminal != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.terminal", *value.Terminal, "^(herdr:[A-Za-z0-9_-]{1,64}|tty:/dev/tty[A-Za-z0-9]{1,16})$"))
 	}
 	return err
 }
@@ -641,7 +666,10 @@ func DecodeAckPayload(data []byte) (out *notify.AckPayload, err error) {
 	}
 	{
 		out = &notify.AckPayload{
-			Source: body.Source,
+			Source:   body.Source,
+			App:      body.App,
+			Branch:   body.Branch,
+			Terminal: body.Terminal,
 		}
 		if body.ID != nil {
 			id := int64(*body.ID)
