@@ -23,7 +23,7 @@ import (
 //	command (subcommand1|subcommand2|...)
 func UsageCommands() []string {
 	return []string{
-		"notify (send|ack|snooze|set-quiet|get-quiet|list-todos|go-back|list-sessions|tool-started|go-back-to-session|list)",
+		"notify (send|ack|snooze|set-quiet|get-quiet|list-todos|go-back|list-sessions|tool-started|session-ended|go-back-to-session|list)",
 	}
 }
 
@@ -89,6 +89,9 @@ func ParseEndpoint(
 		notifyToolStartedFlags    = flag.NewFlagSet("tool-started", flag.ExitOnError)
 		notifyToolStartedBodyFlag = new(cliStringFlag)
 
+		notifySessionEndedFlags    = flag.NewFlagSet("session-ended", flag.ExitOnError)
+		notifySessionEndedBodyFlag = new(cliStringFlag)
+
 		notifyGoBackToSessionFlags    = flag.NewFlagSet("go-back-to-session", flag.ExitOnError)
 		notifyGoBackToSessionBodyFlag = new(cliStringFlag)
 
@@ -102,6 +105,7 @@ func ParseEndpoint(
 	notifySetQuietFlags.Var(notifySetQuietBodyFlag, "body", "")
 	notifyGoBackFlags.Var(notifyGoBackIDFlag, "id", "ID of the notification")
 	notifyToolStartedFlags.Var(notifyToolStartedBodyFlag, "body", "")
+	notifySessionEndedFlags.Var(notifySessionEndedBodyFlag, "body", "")
 	notifyGoBackToSessionFlags.Var(notifyGoBackToSessionBodyFlag, "body", "")
 
 	notifyFlags.Usage = notifyUsage
@@ -114,6 +118,7 @@ func ParseEndpoint(
 	notifyGoBackFlags.Usage = notifyGoBackUsage
 	notifyListSessionsFlags.Usage = notifyListSessionsUsage
 	notifyToolStartedFlags.Usage = notifyToolStartedUsage
+	notifySessionEndedFlags.Usage = notifySessionEndedUsage
 	notifyGoBackToSessionFlags.Usage = notifyGoBackToSessionUsage
 	notifyListFlags.Usage = notifyListUsage
 
@@ -178,6 +183,9 @@ func ParseEndpoint(
 			case "tool-started":
 				epf = notifyToolStartedFlags
 
+			case "session-ended":
+				epf = notifySessionEndedFlags
+
 			case "go-back-to-session":
 				epf = notifyGoBackToSessionFlags
 
@@ -233,6 +241,9 @@ func ParseEndpoint(
 			case "tool-started":
 				endpoint = c.ToolStarted()
 				data, err = notifyc.BuildToolStartedPayload(notifyToolStartedBodyFlag.value)
+			case "session-ended":
+				endpoint = c.SessionEnded()
+				data, err = notifyc.BuildSessionEndedPayload(notifySessionEndedBodyFlag.value)
 			case "go-back-to-session":
 				endpoint = c.GoBackToSession()
 				data, err = notifyc.BuildGoBackToSessionPayload(notifyGoBackToSessionBodyFlag.value)
@@ -263,6 +274,7 @@ func notifyUsage() {
 	fmt.Fprintln(os.Stderr, `    go-back: Go back to the session a notification came from, as a click on it does: bring its app to the front, and its terminal (the pane of Herdr, the tab of Terminal or iTerm2). It does not acknowledge the notification.`)
 	fmt.Fprintln(os.Stderr, `    list-sessions: List the sessions of Claude told of in the last 12 hours, by their state: the waiting ones first, the one that waits the longest first; then the failed, the stalled, the working and the finished ones, the latest first.`)
 	fmt.Fprintln(os.Stderr, `    tool-started: Tell that a tool of a session of Claude starts (the PreToolUse hook), so that a session is not taken to have stalled while its tools run, such as a long build. It acknowledges nothing.`)
+	fmt.Fprintln(os.Stderr, `    session-ended: Tell that a session of Claude ended (the SessionEnd hook, or the user, of a session that ended without it): its open notifications are acknowledged, and the ones whose session is not known when no other session of the source is left, and the session is listed no more.`)
 	fmt.Fprintln(os.Stderr, `    go-back-to-session: Go back to a session of Claude, as a click on one of its notifications does: bring its app to the front, and its terminal.`)
 	fmt.Fprintln(os.Stderr, `    list: List the notifications sent, the newest first.`)
 	fmt.Fprintln(os.Stderr)
@@ -425,6 +437,24 @@ func notifyToolStartedUsage() {
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
 	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "notify tool-started --body '{\n      \"session\": \"9f1c2d3e-4b5a-6c7d-8e9f-0a1b2c3d4e5f\",\n      \"source\": \"fb\"\n   }'")
+}
+
+func notifySessionEndedUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] notify session-ended", os.Args[0])
+	fmt.Fprint(os.Stderr, " -body JSON")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Tell that a session of Claude ended (the SessionEnd hook, or the user, of a session that ended without it): its open notifications are acknowledged, and the ones whose session is not known when no other session of the source is left, and the session is listed no more.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -body JSON: `)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "notify session-ended --body '{\n      \"session\": \"9f1c2d3e-4b5a-6c7d-8e9f-0a1b2c3d4e5f\",\n      \"source\": \"a\"\n   }'")
 }
 
 func notifyGoBackToSessionUsage() {

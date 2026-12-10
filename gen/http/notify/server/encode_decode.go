@@ -448,6 +448,45 @@ func DecodeToolStartedRequest(mux goahttp.Muxer, decoder func(*http.Request) goa
 	}
 }
 
+// EncodeSessionEndedResponse returns an encoder for responses returned by the
+// notify session_ended endpoint.
+func EncodeSessionEndedResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		w.WriteHeader(http.StatusNoContent)
+		return nil
+	}
+}
+
+// DecodeSessionEndedRequest returns a decoder for requests sent to the notify
+// session_ended endpoint.
+func DecodeSessionEndedRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*notify.SessionEndedPayload, error) {
+	return func(r *http.Request) (*notify.SessionEndedPayload, error) {
+		var payload *notify.SessionEndedPayload
+		var (
+			body SessionEndedRequestBody
+			err  error
+		)
+		err = decoder(r).Decode(&body)
+		if err != nil {
+			if errors.Is(err, io.EOF) {
+				return payload, goa.MissingPayloadError()
+			}
+			var gerr *goa.ServiceError
+			if errors.As(err, &gerr) {
+				return payload, gerr
+			}
+			return payload, goa.DecodePayloadError(err.Error())
+		}
+		err = ValidateSessionEndedRequestBody(&body)
+		if err != nil {
+			return payload, err
+		}
+		payload = NewSessionEndedPayload(&body)
+
+		return payload, nil
+	}
+}
+
 // EncodeGoBackToSessionResponse returns an encoder for responses returned by
 // the notify go_back_to_session endpoint.
 func EncodeGoBackToSessionResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {

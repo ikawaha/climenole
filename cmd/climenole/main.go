@@ -242,7 +242,8 @@ type hookInput struct {
 // Stop (Claude finished its answer) as success, SubagentStop as info.
 // UserPromptSubmit (the user answered) and PostToolUse (a tool ran, as after
 // the user gave a permission) acknowledge the open notifications of the
-// session, by its source. It never fails, so that the hook never stops
+// session, by its source. SessionEnd acknowledges them too, and the session
+// is listed no more. It never fails, so that the hook never stops
 // Claude: it only tells on stderr what went wrong.
 func cmdHook(args []string, stdin io.Reader) {
 	fs := flag.NewFlagSet("hook", flag.ContinueOnError)
@@ -258,6 +259,13 @@ func cmdHook(args []string, stdin io.Reader) {
 		fmt.Fprintln(os.Stderr, "climenole hook: read the input:", err)
 	}
 	a := hookAction(in)
+	if a.ended != "" {
+		body := map[string]string{"source": a.ended, "session": a.session}
+		if err := postJSON("/api/sessions/ended", body, 2*time.Second, nil); err != nil {
+			fmt.Fprintln(os.Stderr, "climenole hook:", err)
+		}
+		return
+	}
 	if a.started != "" {
 		body := map[string]string{"source": a.started}
 		if a.session != "" {
@@ -398,13 +406,14 @@ func gitBranch(dir string) string {
 }
 
 // action is what a hook event does: send a notification, acknowledge the
-// open notifications of a source (of the session, when it is known), or
-// tell that a tool of the session starts; none for an event climenole does
-// not tell of.
+// open notifications of a source (of the session, when it is known), tell
+// that a tool of the session starts, or that the session ended; none for
+// an event climenole does not tell of.
 type action struct {
 	send      sendPayload
 	ack       string
 	started   string
+	ended     string
 	session   string
 	toolEnded bool
 }
@@ -439,6 +448,14 @@ func hookAction(in hookInput) action {
 			return action{}
 		}
 		return action{started: source, session: session}
+	case "SessionEnd":
+		// The session is gone (/exit, /clear, the terminal closed): its
+		// TODOs have nobody left to answer them. Without its ID, which
+		// session ended is not known.
+		if source == "" || session == "" {
+			return action{}
+		}
+		return action{ended: source, session: session}
 	case "Notification":
 		p.Level = service.Attention
 		p.Message = in.Message

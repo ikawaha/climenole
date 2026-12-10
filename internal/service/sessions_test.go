@@ -593,3 +593,92 @@ func TestStalled(t *testing.T) {
 		t.Errorf("with 0: %s, want working", state().State)
 	}
 }
+
+func TestSessionEnded(t *testing.T) {
+	ctx := context.Background()
+	s := New(&recorder{})
+	at := time.Date(2026, 12, 10, 10, 0, 0, 0, time.UTC)
+	s.now = func() time.Time { return at }
+	send := func(session, level, message string) *notify.Notification {
+		t.Helper()
+		p := &notify.SendPayload{Message: message, Level: level, Source: ptr("proj")}
+		if session != "" { // from the hooks
+			p.Session, p.Terminal = ptr(session), ptr("tty:/dev/ttys00"+session)
+		}
+		n, err := s.Send(ctx, p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		at = at.Add(time.Second)
+		return n
+	}
+	open := func() []int64 {
+		t.Helper()
+		res, _ := s.ListTodos(ctx)
+		var ids []int64
+		for _, n := range res.Todos {
+			ids = append(ids, n.ID)
+		}
+		return ids
+	}
+	end := func(session string) {
+		t.Helper()
+		if err := s.SessionEnded(ctx, &notify.SessionEndedPayload{Source: "proj", Session: ptr(session)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	a := send("1", Attention, "Claude needs your permission")
+	b := send("2", Error, "The build failed")
+	c := send("", Error, "The tests failed") // by the tool: no session
+
+	// 1 ends: only its TODO goes; the one of the tool may be of 2, which
+	// is still there.
+	end("1")
+	if got := open(); len(got) != 2 || got[0] != b.ID || got[1] != c.ID {
+		t.Errorf("open = %v, want %d and %d", got, b.ID, c.ID)
+	}
+	if _, ok := s.SessionOf("proj", "1"); ok {
+		t.Error("the session ended is still known")
+	}
+	if l := s.Sessions(); len(l) != 1 || l[0].ID != "2" {
+		t.Errorf("sessions = %+v, want only 2", l)
+	}
+
+	// 2, the last of the source, ends: the one of the tool goes too.
+	end("2")
+	if got := open(); len(got) != 0 {
+		t.Errorf("open = %v, want none", got)
+	}
+	if l := s.Sessions(); len(l) != 0 {
+		t.Errorf("sessions = %+v, want none", l)
+	}
+	if n := s.find(a.ID); n.wire.Status != Acknowledged {
+		t.Errorf("%d is %s, want acknowledged", a.ID, n.wire.Status)
+	}
+
+	// A session not known (the app restarted) ends: nothing fails.
+	end("3")
+
+	// A session that waits with nothing open (its notification was
+	// acknowledged by a click), killed without SessionEnd: the user
+	// forgets it.
+	d := send("4", Attention, "Claude is waiting for your input")
+	s.Ack(ctx, &notify.AckPayload{ID: ptr(d.ID)})
+	if k, _ := s.SessionOf("proj", "4"); k.State != Waiting {
+		t.Fatalf("4 = %+v, want waiting", k)
+	}
+	end("4")
+	if l := s.Sessions(); len(l) != 0 {
+		t.Errorf("sessions = %+v, want none", l)
+	}
+
+	// And one whose ID is not known.
+	send("", Attention, "Claude is waiting for you")
+	if err := s.SessionEnded(ctx, &notify.SessionEndedPayload{Source: "proj"}); err != nil {
+		t.Fatal(err)
+	}
+	if l, got := s.Sessions(), open(); len(l) != 0 || len(got) != 0 {
+		t.Errorf("sessions = %+v, open = %v; want none", l, got)
+	}
+}

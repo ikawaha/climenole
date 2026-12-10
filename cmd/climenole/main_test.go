@@ -53,6 +53,13 @@ func TestHookActionSession(t *testing.T) {
 	if a := hookAction(hookInput{HookEventName: "PreToolUse", Cwd: "/a/proj", ToolName: "mcp__climenole__notify"}); a.started != "" {
 		t.Errorf("PreToolUse of climenole: %+v, want nothing", a)
 	}
+	if a := hookAction(hookInput{HookEventName: "SessionEnd", Cwd: "/a/proj", SessionID: id}); a.ended != "proj" || a.session != id || a.ack != "" || a.send.Message != "" {
+		t.Errorf("SessionEnd: %+v, want ended", a)
+	}
+	// Without the ID, which session ended is not known: nothing is sent.
+	if a := hookAction(hookInput{HookEventName: "SessionEnd", Cwd: "/a/proj"}); a.ended != "" || a.send.Message != "" {
+		t.Errorf("SessionEnd without an ID: %+v, want nothing", a)
+	}
 	// What the API would refuse is left out, not sent.
 	if a := hookAction(hookInput{HookEventName: "Stop", Cwd: "/a/proj", SessionID: "a b"}); a.send.Session != "" {
 		t.Errorf("not an ID: session %q", a.send.Session)

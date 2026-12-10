@@ -397,6 +397,26 @@ paths:
                                       terminal: herdr:t1k
                                       todo: Impedit qui quia repellat minima.
                                       updated: "1972-04-06T00:39:37Z"
+    /api/sessions/ended:
+        post:
+            tags:
+                - notify
+            summary: session_ended notify
+            description: 'Tell that a session of Claude ended (the SessionEnd hook, or the user, of a session that ended without it): its open notifications are acknowledged, and the ones whose session is not known when no other session of the source is left, and the session is listed no more.'
+            operationId: notify#session_ended
+            requestBody:
+                description: Request body for session_ended.
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/ToolStartedRequestBody'
+                        example:
+                            session: 9f1c2d3e-4b5a-6c7d-8e9f-0a1b2c3d4e5f
+                            source: a
+            responses:
+                "204":
+                    description: No Content response.
     /api/sessions/go-back:
         post:
             tags:

@@ -28,6 +28,7 @@ type Server struct {
 	GoBack          http.Handler
 	ListSessions    http.Handler
 	ToolStarted     http.Handler
+	SessionEnded    http.Handler
 	GoBackToSession http.Handler
 	List            http.Handler
 }
@@ -68,6 +69,7 @@ func New(
 			{"GoBack", "POST", "/api/notifications/{id}/go-back"},
 			{"ListSessions", "GET", "/api/sessions"},
 			{"ToolStarted", "POST", "/api/sessions/tool-started"},
+			{"SessionEnded", "POST", "/api/sessions/ended"},
 			{"GoBackToSession", "POST", "/api/sessions/go-back"},
 			{"List", "GET", "/api/notifications"},
 		},
@@ -80,6 +82,7 @@ func New(
 		GoBack:          NewGoBackHandler(e.GoBack, mux, decoder, encoder, errhandler, formatter),
 		ListSessions:    NewListSessionsHandler(e.ListSessions, mux, decoder, encoder, errhandler, formatter),
 		ToolStarted:     NewToolStartedHandler(e.ToolStarted, mux, decoder, encoder, errhandler, formatter),
+		SessionEnded:    NewSessionEndedHandler(e.SessionEnded, mux, decoder, encoder, errhandler, formatter),
 		GoBackToSession: NewGoBackToSessionHandler(e.GoBackToSession, mux, decoder, encoder, errhandler, formatter),
 		List:            NewListHandler(e.List, mux, decoder, encoder, errhandler, formatter),
 	}
@@ -99,6 +102,7 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.GoBack = m(s.GoBack)
 	s.ListSessions = m(s.ListSessions)
 	s.ToolStarted = m(s.ToolStarted)
+	s.SessionEnded = m(s.SessionEnded)
 	s.GoBackToSession = m(s.GoBackToSession)
 	s.List = m(s.List)
 }
@@ -117,6 +121,7 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountGoBackHandler(mux, h.GoBack)
 	MountListSessionsHandler(mux, h.ListSessions)
 	MountToolStartedHandler(mux, h.ToolStarted)
+	MountSessionEndedHandler(mux, h.SessionEnded)
 	MountGoBackToSessionHandler(mux, h.GoBackToSession)
 	MountListHandler(mux, h.List)
 }
@@ -559,6 +564,59 @@ func NewToolStartedHandler(
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
 		ctx = context.WithValue(ctx, goa.MethodKey, "tool_started")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "notify")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountSessionEndedHandler configures the mux to serve the "notify" service
+// "session_ended" endpoint.
+func MountSessionEndedHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/api/sessions/ended", f)
+}
+
+// NewSessionEndedHandler creates a HTTP handler which loads the HTTP request
+// and calls the "notify" service "session_ended" endpoint.
+func NewSessionEndedHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeSessionEndedRequest(mux, decoder)
+		encodeResponse = EncodeSessionEndedResponse(encoder)
+		encodeError    = goahttp.ErrorEncoder(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "session_ended")
 		ctx = context.WithValue(ctx, goa.ServiceKey, "notify")
 		payload, err := decodeRequest(r)
 		if err != nil {

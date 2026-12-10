@@ -771,6 +771,73 @@ func DecodeToolStartedResponse(decoder func(*http.Response) goahttp.Decoder, res
 	}
 }
 
+// BuildSessionEndedRequest instantiates a HTTP request object with method and
+// path set to call the "notify" service "session_ended" endpoint
+func (c *Client) BuildSessionEndedRequest(ctx context.Context, v any) (*http.Request, error) {
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: SessionEndedNotifyPath()}
+	req, err := http.NewRequest("POST", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("notify", "session_ended", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeSessionEndedRequest returns an encoder for requests sent to the notify
+// session_ended server.
+func EncodeSessionEndedRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*notify.SessionEndedPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("notify", "session_ended", "*notify.SessionEndedPayload", v)
+		}
+		body := NewSessionEndedRequestBody(p)
+		if err := encoder(req).Encode(&body); err != nil {
+			return goahttp.ErrEncodingError("notify", "session_ended", err)
+		}
+		return nil
+	}
+}
+
+// DecodeSessionEndedResponse returns a decoder for responses returned by the
+// notify session_ended endpoint. restoreBody controls whether the response
+// body should be restored after having been read.
+func DecodeSessionEndedResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("notify", "session_ended", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("notify", "session_ended", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusNoContent:
+			return nil, nil
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("notify", "session_ended", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("notify", "session_ended", resp.StatusCode, string(body))
+		}
+	}
+}
+
 // BuildGoBackToSessionRequest instantiates a HTTP request object with method
 // and path set to call the "notify" service "go_back_to_session" endpoint
 func (c *Client) BuildGoBackToSessionRequest(ctx context.Context, v any) (*http.Request, error) {

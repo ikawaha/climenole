@@ -301,7 +301,8 @@ var _ = Service("notify", func() {
 	})
 
 	// list_todos, go_back, list_sessions and go_back_to_session are for the
-	// user (launchers such as Raycast), not tools.
+	// user (launchers such as Raycast), and tool_started and session_ended
+	// for the hooks, not tools.
 	Method("list_todos", func() {
 		Description("List the TODOs of the user that are open: the notifications of error and attention not acknowledged, the oldest first.")
 		Result(func() {
@@ -348,6 +349,21 @@ var _ = Service("notify", func() {
 		})
 		HTTP(func() {
 			POST("/api/sessions/tool-started")
+			Response(StatusNoContent)
+		})
+	})
+
+	Method("session_ended", func() {
+		Description("Tell that a session of Claude ended (the SessionEnd hook, or the user, of a session that ended without it): its open notifications are acknowledged, and the ones whose session is not known when no other session of the source is left, and the session is listed no more.")
+		Payload(func() {
+			RequiredAttribute("source", String, "The source of the session", func() {
+				MinLength(1)
+				MaxLength(100)
+			})
+			Attribute("session", String, "The ID of the session of Claude Code, as list_sessions gives it; left out for a session whose ID is not known", sessionDSL)
+		})
+		HTTP(func() {
+			POST("/api/sessions/ended")
 			Response(StatusNoContent)
 		})
 	})

@@ -66,6 +66,14 @@ export default function Command() {
     );
   }
 
+  // markDone acknowledges the TODO n: it is listed no more.
+  const markDone = (n: Notification) =>
+    attempt("Cannot mark it as done", async () => {
+      await post("/api/notifications/ack", { id: n.id });
+      await showToast({ title: "Done" });
+      reload();
+    });
+
   const reloadAction = (
     <Action title="Reload" icon={Icon.ArrowClockwise} shortcut={{ modifiers: ["cmd"], key: "r" }} onAction={reload} />
   );
@@ -104,7 +112,9 @@ export default function Command() {
                           if (res.went) {
                             await closeMainWindow();
                           } else {
-                            await notKnown();
+                            // As after the session ended: nowhere to go
+                            // back to, and the TODO may be over.
+                            await notKnown({ title: "Mark as Done", onAction: () => markDone(n) });
                           }
                         })
                       }
@@ -113,13 +123,7 @@ export default function Command() {
                       title="Mark as Done"
                       icon={Icon.CheckCircle}
                       shortcut={{ modifiers: ["cmd"], key: "d" }}
-                      onAction={() =>
-                        attempt("Cannot mark it as done", async () => {
-                          await post("/api/notifications/ack", { id: n.id });
-                          await showToast({ title: "Done" });
-                          reload();
-                        })
-                      }
+                      onAction={() => markDone(n)}
                     />
                     <ActionPanel.Submenu title="Snooze" icon={Icon.Clock} shortcut={{ modifiers: ["cmd"], key: "s" }}>
                       {[5, 15, 60].map((minutes) => (
@@ -179,6 +183,21 @@ export default function Command() {
                           } else {
                             await notKnown();
                           }
+                        })
+                      }
+                    />
+                    <Action
+                      title="Forget the Session"
+                      icon={Icon.XMarkCircle}
+                      shortcut={{ modifiers: ["cmd"], key: "d" }}
+                      onAction={() =>
+                        // For a session that ended without telling it (killed,
+                        // or before the SessionEnd hook): it is listed no more,
+                        // and its open notifications are acknowledged.
+                        attempt("Cannot forget the session", async () => {
+                          await post("/api/sessions/ended", { source: k.source, session: k.session });
+                          await showToast({ title: "Forgotten" });
+                          reload();
                         })
                       }
                     />

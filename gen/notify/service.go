@@ -53,6 +53,11 @@ type Service interface {
 	// that a session is not taken to have stalled while its tools run, such as a
 	// long build. It acknowledges nothing.
 	ToolStarted(context.Context, *ToolStartedPayload) (err error)
+	// Tell that a session of Claude ended (the SessionEnd hook, or the user, of a
+	// session that ended without it): its open notifications are acknowledged, and
+	// the ones whose session is not known when no other session of the source is
+	// left, and the session is listed no more.
+	SessionEnded(context.Context, *SessionEndedPayload) (err error)
 	// Go back to a session of Claude, as a click on one of its notifications does:
 	// bring its app to the front, and its terminal.
 	GoBackToSession(context.Context, *GoBackToSessionPayload) (res *GoBackToSessionResult, err error)
@@ -74,7 +79,7 @@ const ServiceName = "notify"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [11]string{"send", "ack", "snooze", "set_quiet", "get_quiet", "list_todos", "go_back", "list_sessions", "tool_started", "go_back_to_session", "list"}
+var MethodNames = [12]string{"send", "ack", "snooze", "set_quiet", "get_quiet", "list_todos", "go_back", "list_sessions", "tool_started", "session_ended", "go_back_to_session", "list"}
 
 // AckPayload is the payload type of the notify service ack method.
 type AckPayload struct {
@@ -327,6 +332,16 @@ type Session struct {
 	Message *string
 	// The last time the session was told of
 	Updated string
+}
+
+// SessionEndedPayload is the payload type of the notify service session_ended
+// method.
+type SessionEndedPayload struct {
+	// The source of the session
+	Source string
+	// The ID of the session of Claude Code, as list_sessions gives it; left out
+	// for a session whose ID is not known
+	Session *string
 }
 
 // SetQuietPayload is the payload type of the notify service set_quiet method.

@@ -24,12 +24,13 @@ type Client struct {
 	GoBackEndpoint          goa.Endpoint
 	ListSessionsEndpoint    goa.Endpoint
 	ToolStartedEndpoint     goa.Endpoint
+	SessionEndedEndpoint    goa.Endpoint
 	GoBackToSessionEndpoint goa.Endpoint
 	ListEndpoint            goa.Endpoint
 }
 
 // NewClient initializes a "notify" service client given the endpoints.
-func NewClient(send, ack, snooze, setQuiet, getQuiet, listTodos, goBack, listSessions, toolStarted, goBackToSession, list goa.Endpoint) *Client {
+func NewClient(send, ack, snooze, setQuiet, getQuiet, listTodos, goBack, listSessions, toolStarted, sessionEnded, goBackToSession, list goa.Endpoint) *Client {
 	return &Client{
 		SendEndpoint:            send,
 		AckEndpoint:             ack,
@@ -40,6 +41,7 @@ func NewClient(send, ack, snooze, setQuiet, getQuiet, listTodos, goBack, listSes
 		GoBackEndpoint:          goBack,
 		ListSessionsEndpoint:    listSessions,
 		ToolStartedEndpoint:     toolStarted,
+		SessionEndedEndpoint:    sessionEnded,
 		GoBackToSessionEndpoint: goBackToSession,
 		ListEndpoint:            list,
 	}
@@ -141,6 +143,12 @@ func (c *Client) ListSessions(ctx context.Context) (res *ListSessionsResult, err
 // ToolStarted calls the "tool_started" endpoint of the "notify" service.
 func (c *Client) ToolStarted(ctx context.Context, p *ToolStartedPayload) (err error) {
 	_, err = c.ToolStartedEndpoint(ctx, p)
+	return
+}
+
+// SessionEnded calls the "session_ended" endpoint of the "notify" service.
+func (c *Client) SessionEnded(ctx context.Context, p *SessionEndedPayload) (err error) {
+	_, err = c.SessionEndedEndpoint(ctx, p)
 	return
 }
 

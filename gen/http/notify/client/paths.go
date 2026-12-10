@@ -54,6 +54,11 @@ func ToolStartedNotifyPath() string {
 	return "/api/sessions/tool-started"
 }
 
+// SessionEndedNotifyPath returns the URL path to the notify service session_ended HTTP endpoint.
+func SessionEndedNotifyPath() string {
+	return "/api/sessions/ended"
+}
+
 // GoBackToSessionNotifyPath returns the URL path to the notify service go_back_to_session HTTP endpoint.
 func GoBackToSessionNotifyPath() string {
 	return "/api/sessions/go-back"

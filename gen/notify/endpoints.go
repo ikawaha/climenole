@@ -24,6 +24,7 @@ type Endpoints struct {
 	GoBack          goa.Endpoint
 	ListSessions    goa.Endpoint
 	ToolStarted     goa.Endpoint
+	SessionEnded    goa.Endpoint
 	GoBackToSession goa.Endpoint
 	List            goa.Endpoint
 }
@@ -40,6 +41,7 @@ func NewEndpoints(s Service) *Endpoints {
 		GoBack:          NewGoBackEndpoint(s),
 		ListSessions:    NewListSessionsEndpoint(s),
 		ToolStarted:     NewToolStartedEndpoint(s),
+		SessionEnded:    NewSessionEndedEndpoint(s),
 		GoBackToSession: NewGoBackToSessionEndpoint(s),
 		List:            NewListEndpoint(s),
 	}
@@ -56,6 +58,7 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.GoBack = m(e.GoBack)
 	e.ListSessions = m(e.ListSessions)
 	e.ToolStarted = m(e.ToolStarted)
+	e.SessionEnded = m(e.SessionEnded)
 	e.GoBackToSession = m(e.GoBackToSession)
 	e.List = m(e.List)
 }
@@ -135,6 +138,15 @@ func NewToolStartedEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
 		p := req.(*ToolStartedPayload)
 		return nil, s.ToolStarted(ctx, p)
+	}
+}
+
+// NewSessionEndedEndpoint returns an endpoint function that calls the method
+// "session_ended" of service "notify".
+func NewSessionEndedEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*SessionEndedPayload)
+		return nil, s.SessionEnded(ctx, p)
 	}
 }
 
