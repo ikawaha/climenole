@@ -135,6 +135,13 @@ func main() {
 		a.svc.Quiet(until)
 	}
 
+	// macOS reopens the app when the user clicks its notification in the
+	// notification center, and Wails then shows every hidden window: the
+	// TODO window, the banner, the flash. The app has no Dock icon to
+	// reopen it by, so the hook keeps them as they are.
+	a.wails.Event.RegisterApplicationEventHook(events.Mac.ApplicationShouldHandleReopen, func(e *application.ApplicationEvent) {
+		e.Cancel()
+	})
 	a.wails.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
 		go a.allowNotifications()
 		a.watchConfig()
