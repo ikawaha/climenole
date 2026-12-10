@@ -66,6 +66,21 @@ func TestHookActionSession(t *testing.T) {
 	}
 }
 
+func TestHookActionProjectDir(t *testing.T) {
+	// A cd in the middle of the session keeps its source: the directory it
+	// started in, when Claude Code tells it.
+	if a := hookAction(hookInput{HookEventName: "Stop", Cwd: "/a/proj/raycast", ProjectDir: "/a/proj"}); a.send.Source != "proj" {
+		t.Errorf("after a cd: source %q, want proj", a.send.Source)
+	}
+	if a := hookAction(hookInput{HookEventName: "UserPromptSubmit", Cwd: "/b/other", ProjectDir: "/a/proj"}); a.ack != "proj" {
+		t.Errorf("after a cd: ack %q, want proj", a.ack)
+	}
+	// Without it, the working directory.
+	if a := hookAction(hookInput{HookEventName: "Stop", Cwd: "/a/proj/raycast"}); a.send.Source != "raycast" {
+		t.Errorf("without the project dir: source %q, want raycast", a.send.Source)
+	}
+}
+
 func TestQuietMinutes(t *testing.T) {
 	tests := []struct {
 		in   string
