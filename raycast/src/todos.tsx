@@ -186,6 +186,21 @@ export default function Command() {
                         })
                       }
                     />
+                    <Action
+                      title="Forget the Session"
+                      icon={Icon.XMarkCircle}
+                      shortcut={{ modifiers: ["cmd"], key: "d" }}
+                      onAction={() =>
+                        // For a session that ended without telling it (killed,
+                        // or before the SessionEnd hook): it is listed no more,
+                        // and its open notifications are acknowledged.
+                        attempt("Cannot forget the session", async () => {
+                          await post("/api/sessions/ended", { source: k.source, session: k.session });
+                          await showToast({ title: "Forgotten" });
+                          reload();
+                        })
+                      }
+                    />
                     <Action.CopyToClipboard
                       title="Copy the Source"
                       content={k.source}

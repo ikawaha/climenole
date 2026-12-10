@@ -12,6 +12,9 @@ export async function post(path: string, body?: unknown): Promise<Record<string,
   if (!res.ok) {
     throw new Error(`${res.status} ${await res.text()}`);
   }
+  if (res.status === 204) {
+    return {};
+  }
   return (await res.json()) as Record<string, unknown>;
 }
 

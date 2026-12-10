@@ -295,7 +295,9 @@ func BuildSessionEndedPayload(notifySessionEndedBody *string) (*notify.SessionEn
 		if utf8.RuneCountInString(body.Source) > 100 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.source", body.Source, utf8.RuneCountInString(body.Source), 100, false))
 		}
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.session", body.Session, "^[A-Za-z0-9_-]{1,64}$"))
+		if body.Session != nil {
+			err = goa.MergeErrors(err, goa.ValidatePattern("body.session", *body.Session, "^[A-Za-z0-9_-]{1,64}$"))
+		}
 		if err != nil {
 			return nil, err
 		}

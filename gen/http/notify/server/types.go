@@ -134,7 +134,8 @@ type ToolStartedRequestBody struct {
 type SessionEndedRequestBody struct {
 	// The source of the session
 	Source *string `form:"source,omitempty" json:"source,omitempty" xml:"source,omitempty"`
-	// The ID of the session of Claude Code
+	// The ID of the session of Claude Code, as list_sessions gives it; left out
+	// for a session whose ID is not known
 	Session *string `form:"session,omitempty" json:"session,omitempty" xml:"session,omitempty"`
 }
 
@@ -884,7 +885,7 @@ func NewToolStartedPayload(body *ToolStartedRequestBody) *notify.ToolStartedPayl
 func NewSessionEndedPayload(body *SessionEndedRequestBody) *notify.SessionEndedPayload {
 	v := &notify.SessionEndedPayload{
 		Source:  *body.Source,
-		Session: *body.Session,
+		Session: body.Session,
 	}
 
 	return v
@@ -1068,9 +1069,6 @@ func ValidateToolStartedRequestBody(body *ToolStartedRequestBody) (err error) {
 func ValidateSessionEndedRequestBody(body *SessionEndedRequestBody) (err error) {
 	if body.Source == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("source", "body"))
-	}
-	if body.Session == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("session", "body"))
 	}
 	if body.Source != nil {
 		if utf8.RuneCountInString(*body.Source) < 1 {

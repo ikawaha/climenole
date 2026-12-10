@@ -53,9 +53,10 @@ type Service interface {
 	// that a session is not taken to have stalled while its tools run, such as a
 	// long build. It acknowledges nothing.
 	ToolStarted(context.Context, *ToolStartedPayload) (err error)
-	// Tell that a session of Claude ended (the SessionEnd hook): its open
-	// notifications are acknowledged, and the ones whose session is not known when
-	// no other session of the source is left, and the session is listed no more.
+	// Tell that a session of Claude ended (the SessionEnd hook, or the user, of a
+	// session that ended without it): its open notifications are acknowledged, and
+	// the ones whose session is not known when no other session of the source is
+	// left, and the session is listed no more.
 	SessionEnded(context.Context, *SessionEndedPayload) (err error)
 	// Go back to a session of Claude, as a click on one of its notifications does:
 	// bring its app to the front, and its terminal.
@@ -338,8 +339,9 @@ type Session struct {
 type SessionEndedPayload struct {
 	// The source of the session
 	Source string
-	// The ID of the session of Claude Code
-	Session string
+	// The ID of the session of Claude Code, as list_sessions gives it; left out
+	// for a session whose ID is not known
+	Session *string
 }
 
 // SetQuietPayload is the payload type of the notify service set_quiet method.

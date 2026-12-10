@@ -354,13 +354,13 @@ var _ = Service("notify", func() {
 	})
 
 	Method("session_ended", func() {
-		Description("Tell that a session of Claude ended (the SessionEnd hook): its open notifications are acknowledged, and the ones whose session is not known when no other session of the source is left, and the session is listed no more.")
+		Description("Tell that a session of Claude ended (the SessionEnd hook, or the user, of a session that ended without it): its open notifications are acknowledged, and the ones whose session is not known when no other session of the source is left, and the session is listed no more.")
 		Payload(func() {
 			RequiredAttribute("source", String, "The source of the session", func() {
 				MinLength(1)
 				MaxLength(100)
 			})
-			RequiredAttribute("session", String, "The ID of the session of Claude Code", sessionDSL)
+			Attribute("session", String, "The ID of the session of Claude Code, as list_sessions gives it; left out for a session whose ID is not known", sessionDSL)
 		})
 		HTTP(func() {
 			POST("/api/sessions/ended")

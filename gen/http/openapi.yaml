@@ -272,7 +272,7 @@ paths:
             tags:
                 - notify
             summary: session_ended notify
-            description: 'Tell that a session of Claude ended (the SessionEnd hook): its open notifications are acknowledged, and the ones whose session is not known when no other session of the source is left, and the session is listed no more.'
+            description: 'Tell that a session of Claude ended (the SessionEnd hook, or the user, of a session that ended without it): its open notifications are acknowledged, and the ones whose session is not known when no other session of the source is left, and the session is listed no more.'
             operationId: notify#session_ended
             parameters:
                 - name: session_ended_request_body
@@ -282,7 +282,6 @@ paths:
                     $ref: '#/definitions/NotifySessionEndedRequestBody'
                     required:
                         - source
-                        - session
             responses:
                 "204":
                     description: No Content response.
@@ -1210,7 +1209,7 @@ definitions:
         properties:
             session:
                 type: string
-                description: The ID of the session of Claude Code
+                description: The ID of the session of Claude Code, as list_sessions gives it; left out for a session whose ID is not known
                 example: 9f1c2d3e-4b5a-6c7d-8e9f-0a1b2c3d4e5f
                 pattern: ^[A-Za-z0-9_-]{1,64}$
             source:
@@ -1224,7 +1223,6 @@ definitions:
             source: a
         required:
             - source
-            - session
     NotifySetQuietRequestBody:
         title: NotifySetQuietRequestBody
         type: object

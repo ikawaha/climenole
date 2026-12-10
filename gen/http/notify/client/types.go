@@ -134,8 +134,9 @@ type ToolStartedRequestBody struct {
 type SessionEndedRequestBody struct {
 	// The source of the session
 	Source string `form:"source" json:"source" xml:"source"`
-	// The ID of the session of Claude Code
-	Session string `form:"session" json:"session" xml:"session"`
+	// The ID of the session of Claude Code, as list_sessions gives it; left out
+	// for a session whose ID is not known
+	Session *string `form:"session,omitempty" json:"session,omitempty" xml:"session,omitempty"`
 }
 
 // GoBackToSessionRequestBody is the type of the "notify" service

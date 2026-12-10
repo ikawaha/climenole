@@ -238,14 +238,19 @@ func (s *Service) ToolStarted(_ context.Context, p *notify.ToolStartedPayload) e
 	return nil
 }
 
-// SessionEnded keeps that a session of Claude ended (the SessionEnd hook):
+// SessionEnded keeps that a session of Claude ended (the SessionEnd hook,
+// or the user, of a session killed without it):
 // nobody is left to answer its open notifications, so they are
 // acknowledged, and the session is listed no more. The open notifications
 // whose session is not known (Claude sent them by the tool) are
 // acknowledged too when no other session of the source is left, as they
 // may be of one still running.
 func (s *Service) SessionEnded(_ context.Context, p *notify.SessionEndedPayload) error {
-	key := sessionKey{p.Source, p.Session}
+	id := ""
+	if p.Session != nil {
+		id = *p.Session
+	}
+	key := sessionKey{p.Source, id}
 	var done []*notify.Notification
 	s.mu.Lock()
 	if t := s.stallTimers[key]; t != nil {
@@ -259,7 +264,7 @@ func (s *Service) SessionEnded(_ context.Context, p *notify.SessionEndedPayload)
 	}
 	for _, e := range s.history {
 		if e.wire.Status == Open && e.notice.Source == p.Source &&
-			(e.notice.Session == p.Session || (e.notice.Session == "" && !others)) {
+			(e.notice.Session == id || (e.notice.Session == "" && !others)) {
 			done = append(done, s.ackLocked(e))
 		}
 	}

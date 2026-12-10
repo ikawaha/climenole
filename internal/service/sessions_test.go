@@ -623,7 +623,7 @@ func TestSessionEnded(t *testing.T) {
 	}
 	end := func(session string) {
 		t.Helper()
-		if err := s.SessionEnded(ctx, &notify.SessionEndedPayload{Source: "proj", Session: session}); err != nil {
+		if err := s.SessionEnded(ctx, &notify.SessionEndedPayload{Source: "proj", Session: ptr(session)}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -659,4 +659,26 @@ func TestSessionEnded(t *testing.T) {
 
 	// A session not known (the app restarted) ends: nothing fails.
 	end("3")
+
+	// A session that waits with nothing open (its notification was
+	// acknowledged by a click), killed without SessionEnd: the user
+	// forgets it.
+	d := send("4", Attention, "Claude is waiting for your input")
+	s.Ack(ctx, &notify.AckPayload{ID: ptr(d.ID)})
+	if k, _ := s.SessionOf("proj", "4"); k.State != Waiting {
+		t.Fatalf("4 = %+v, want waiting", k)
+	}
+	end("4")
+	if l := s.Sessions(); len(l) != 0 {
+		t.Errorf("sessions = %+v, want none", l)
+	}
+
+	// And one whose ID is not known.
+	send("", Attention, "Claude is waiting for you")
+	if err := s.SessionEnded(ctx, &notify.SessionEndedPayload{Source: "proj"}); err != nil {
+		t.Fatal(err)
+	}
+	if l, got := s.Sessions(), open(); len(l) != 0 || len(got) != 0 {
+		t.Errorf("sessions = %+v, open = %v; want none", l, got)
+	}
 }
