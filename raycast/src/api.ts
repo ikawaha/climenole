@@ -24,11 +24,17 @@ export async function attempt(title: string, f: () => Promise<void>) {
   }
 }
 
-export const notKnown = () =>
+// notKnown tells that climenole does not know where the session runs, as
+// after it ended; action is what the toast offers instead, such as to mark
+// the TODO as done.
+export const notKnown = (action?: Toast.ActionOptions) =>
   showToast({
     style: Toast.Style.Failure,
     title: "Where the session runs is not known",
-    message: "The hooks of Claude Code tell it, to the app of climenole.",
+    message: action
+      ? "The session may have ended. The hooks of Claude Code tell where it runs."
+      : "The hooks of Claude Code tell it, to the app of climenole.",
+    primaryAction: action,
   });
 
 // ago is how long ago at was, shortly.

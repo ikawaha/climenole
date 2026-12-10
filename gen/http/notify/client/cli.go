@@ -276,6 +276,38 @@ func BuildToolStartedPayload(notifyToolStartedBody *string) (*notify.ToolStarted
 	return v, nil
 }
 
+// BuildSessionEndedPayload builds the payload for the notify session_ended
+// endpoint from CLI flags.
+func BuildSessionEndedPayload(notifySessionEndedBody *string) (*notify.SessionEndedPayload, error) {
+	var err error
+	var body SessionEndedRequestBody
+	{
+		if notifySessionEndedBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*notifySessionEndedBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"session\": \"9f1c2d3e-4b5a-6c7d-8e9f-0a1b2c3d4e5f\",\n      \"source\": \"a\"\n   }'")
+		}
+		if utf8.RuneCountInString(body.Source) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.source", body.Source, utf8.RuneCountInString(body.Source), 1, true))
+		}
+		if utf8.RuneCountInString(body.Source) > 100 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.source", body.Source, utf8.RuneCountInString(body.Source), 100, false))
+		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.session", body.Session, "^[A-Za-z0-9_-]{1,64}$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &notify.SessionEndedPayload{
+		Source:  body.Source,
+		Session: body.Session,
+	}
+
+	return v, nil
+}
+
 // BuildGoBackToSessionPayload builds the payload for the notify
 // go_back_to_session endpoint from CLI flags.
 func BuildGoBackToSessionPayload(notifyGoBackToSessionBody *string) (*notify.GoBackToSessionPayload, error) {

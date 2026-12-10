@@ -208,7 +208,8 @@ To be told on the events of Claude Code as well, add hooks to `~/.claude/setting
     "Stop": [{ "hooks": [{ "type": "command", "command": "climenole hook" }] }],
     "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "climenole hook" }] }],
     "PreToolUse": [{ "hooks": [{ "type": "command", "command": "climenole hook" }] }],
-    "PostToolUse": [{ "hooks": [{ "type": "command", "command": "climenole hook" }] }]
+    "PostToolUse": [{ "hooks": [{ "type": "command", "command": "climenole hook" }] }],
+    "SessionEnd": [{ "hooks": [{ "type": "command", "command": "climenole hook" }] }]
   }
 }
 ```
@@ -221,6 +222,7 @@ To be told on the events of Claude Code as well, add hooks to `~/.claude/setting
 | `UserPromptSubmit` (you answered) | — | acknowledges the open notifications of the session, and tells where it runs |
 | `PostToolUse` (a tool ran, as after you gave a permission) | — | the same |
 | `PreToolUse` (a tool starts) | — | tells that the tool runs, so that the session is not taken to have stalled meanwhile |
+| `SessionEnd` (the session ended: `/exit`, `/clear`, the terminal closed) | — | acknowledges the open notifications of the session, and lists it no more |
 
 With both the MCP tool and the hooks, a turn is told once: when Claude told that it finished, waits or failed, the `Stop` hook at the end of the turn is kept in the history but not told, and while a session waits, the reminder of the `Notification` hook ("Claude is waiting for your input") is not told again nor made a TODO of its own. A permission asked is told, as only the hook can tell it. The hooks are there for when Claude forgets the tool, and for what it cannot tell.
 
@@ -238,7 +240,7 @@ hooks:
   stall_minutes: 5
 ```
 
-A session is told by its `source` (the name of the working directory), and by the ID of the session of Claude Code, which the hooks tell: two sessions in the same directory are two sessions, and an answer in one of them takes away only its own notifications. What Claude sends by the tool has no ID: it goes to the session of its source told of last, and an answer in any session of the source takes it away. A new session in the same terminal (`/clear`) ends the one before. With `UserPromptSubmit` and `PostToolUse`, a banner does not stay after you answered, and a snoozed notification does not come back. Giving a permission does not run `UserPromptSubmit`, so `PostToolUse` is needed to take away the notification of a permission (it runs `climenole hook` once for each tool).
+A session is told by its `source` (the name of the working directory), and by the ID of the session of Claude Code, which the hooks tell: two sessions in the same directory are two sessions, and an answer in one of them takes away only its own notifications. What Claude sends by the tool has no ID: it goes to the session of its source told of last, and an answer in any session of the source takes it away. A new session in the same terminal (`/clear`) ends the one before. With `UserPromptSubmit` and `PostToolUse`, a banner does not stay after you answered, and a snoozed notification does not come back. Giving a permission does not run `UserPromptSubmit`, so `PostToolUse` is needed to take away the notification of a permission (it runs `climenole hook` once for each tool). With `SessionEnd`, the TODOs of a session that ended do not stay with nobody to answer them; those Claude sent by the tool go too when no other session of the source is left. A session killed does not run `SessionEnd`: mark its TODOs as done by hand (⌘D in Raycast, or from the toast when it cannot go back).
 
 The hooks also tell the git branch of the session, shown with the source ("climenole · feat/todo") on banners, notifications and the TODO list, with a color for each source; the TODO list groups its items by source. They tell which app the session runs in (the terminal, from `__CFBundleIdentifier`), and climenole keeps it for the source: click a banner, or a notification in the notification center, and that app comes to the front, also for the notifications Claude sends by the tool: in Herdr, Terminal and iTerm2, the very terminal or tab of the session (the hooks tell `HC_TERMINAL_ID` of Herdr, or the terminal device of Claude Code). Terminal and iTerm2 ask once to let climenole control them. `UserPromptSubmit` and `PostToolUse` tell them too, so after a restart of the app the session is known again as soon as you answer, or a tool runs. The × of a banner only closes it.
 

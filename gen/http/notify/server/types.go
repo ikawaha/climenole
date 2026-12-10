@@ -129,6 +129,15 @@ type ToolStartedRequestBody struct {
 	Session *string `form:"session,omitempty" json:"session,omitempty" xml:"session,omitempty"`
 }
 
+// SessionEndedRequestBody is the type of the "notify" service "session_ended"
+// endpoint HTTP request body.
+type SessionEndedRequestBody struct {
+	// The source of the session
+	Source *string `form:"source,omitempty" json:"source,omitempty" xml:"source,omitempty"`
+	// The ID of the session of Claude Code
+	Session *string `form:"session,omitempty" json:"session,omitempty" xml:"session,omitempty"`
+}
+
 // GoBackToSessionRequestBody is the type of the "notify" service
 // "go_back_to_session" endpoint HTTP request body.
 type GoBackToSessionRequestBody struct {
@@ -870,6 +879,17 @@ func NewToolStartedPayload(body *ToolStartedRequestBody) *notify.ToolStartedPayl
 	return v
 }
 
+// NewSessionEndedPayload builds a notify service session_ended endpoint
+// payload.
+func NewSessionEndedPayload(body *SessionEndedRequestBody) *notify.SessionEndedPayload {
+	v := &notify.SessionEndedPayload{
+		Source:  *body.Source,
+		Session: *body.Session,
+	}
+
+	return v
+}
+
 // NewGoBackToSessionPayload builds a notify service go_back_to_session
 // endpoint payload.
 func NewGoBackToSessionPayload(body *GoBackToSessionRequestBody) *notify.GoBackToSessionPayload {
@@ -1028,6 +1048,29 @@ func ValidateSetQuietRequestBody(body *SetQuietRequestBody) (err error) {
 func ValidateToolStartedRequestBody(body *ToolStartedRequestBody) (err error) {
 	if body.Source == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("source", "body"))
+	}
+	if body.Source != nil {
+		if utf8.RuneCountInString(*body.Source) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.source", *body.Source, utf8.RuneCountInString(*body.Source), 1, true))
+		}
+		if utf8.RuneCountInString(*body.Source) > 100 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.source", *body.Source, utf8.RuneCountInString(*body.Source), 100, false))
+		}
+	}
+	if body.Session != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.session", *body.Session, "^[A-Za-z0-9_-]{1,64}$"))
+	}
+	return
+}
+
+// ValidateSessionEndedRequestBody runs the validations defined on
+// SessionEndedRequestBody
+func ValidateSessionEndedRequestBody(body *SessionEndedRequestBody) (err error) {
+	if body.Source == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source", "body"))
+	}
+	if body.Session == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("session", "body"))
 	}
 	if body.Source != nil {
 		if utf8.RuneCountInString(*body.Source) < 1 {
