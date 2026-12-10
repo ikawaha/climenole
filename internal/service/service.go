@@ -145,8 +145,7 @@ type Service struct {
 	// sessions are the app, the branch and the terminal of each session,
 	// as the hooks told last, for the notifications of the session that do
 	// not tell, and its state.
-	sessions        map[sessionKey]session
-	sessionWatchers []func()
+	sessions map[sessionKey]session
 	// quietTurn is how short a turn is not told to have finished; 0 for
 	// every turn told.
 	quietTurn time.Duration

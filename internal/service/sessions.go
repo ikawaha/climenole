@@ -99,13 +99,6 @@ func (s *Service) getLocked(key sessionKey) session {
 	return s.sessions[sessionKey{key.source, ""}]
 }
 
-// WatchSessions calls f when the state of a session changes.
-func (s *Service) WatchSessions(f func()) {
-	s.mu.Lock()
-	s.sessionWatchers = append(s.sessionWatchers, f)
-	s.mu.Unlock()
-}
-
 // turnGuess is how long a turn is taken to last when the session has not
 // told when it began: without the hook of UserPromptSubmit.
 const turnGuess = 2 * time.Minute
@@ -169,7 +162,6 @@ func (s *Service) track(key sessionKey, n Notice) {
 	}
 	s.mu.Lock()
 	k := s.getLocked(key)
-	before := k
 	switch n.Level {
 	case Attention:
 		if k.state != Waiting {
@@ -202,11 +194,7 @@ func (s *Service) track(key sessionKey, n Notice) {
 		k.told = n.At
 	}
 	s.keepLocked(key, k)
-	changed := k.state != before.state || k.todo != before.todo || k.message != before.message
 	s.mu.Unlock()
-	if changed {
-		s.sessionsChanged()
-	}
 }
 
 // answered keeps that the user answered in the session of key, or that a
@@ -214,8 +202,7 @@ func (s *Service) track(key sessionKey, n Notice) {
 func (s *Service) answered(key sessionKey, at time.Time, toolEnded bool) {
 	s.mu.Lock()
 	k := s.getLocked(key)
-	changed := k.state != Working
-	if changed {
+	if k.state != Working {
 		k.state, k.since, k.todo, k.message = Working, at, "", ""
 	}
 	if toolEnded {
@@ -226,9 +213,6 @@ func (s *Service) answered(key sessionKey, at time.Time, toolEnded bool) {
 	k.updated, k.turn, k.active = at, at, at
 	s.keepLocked(key, k)
 	s.mu.Unlock()
-	if changed {
-		s.sessionsChanged()
-	}
 }
 
 // ToolStarted keeps that a tool of a session starts (the PreToolUse hook):
@@ -242,20 +226,15 @@ func (s *Service) ToolStarted(_ context.Context, p *notify.ToolStartedPayload) e
 	s.mu.Lock()
 	key := s.keyLocked(p.Source, id)
 	k := s.getLocked(key)
-	changed := false
 	switch k.state {
 	case "", Finished, Stalled:
 		k.state, k.since, k.todo, k.message = Working, at, "", ""
-		changed = true
 	}
 	k.pre = true
 	k.tools++
 	k.updated, k.active = at, at
 	s.keepLocked(key, k)
 	s.mu.Unlock()
-	if changed {
-		s.sessionsChanged()
-	}
 	return nil
 }
 
@@ -312,7 +291,6 @@ func (s *Service) checkStall(key sessionKey) {
 	s.sessions[key] = k
 	msg := s.stallMessage(int(s.stallAfter.Round(time.Minute) / time.Minute))
 	s.mu.Unlock()
-	s.sessionsChanged()
 	p := &notify.SendPayload{Level: Warning, Message: msg, Source: &key.source}
 	if key.id != "" {
 		p.Session = &key.id
@@ -344,15 +322,6 @@ func (s *Service) keepLocked(key sessionKey, k session) {
 	}
 	s.sessions[key] = k
 	s.armLocked(key, k)
-}
-
-func (s *Service) sessionsChanged() {
-	s.mu.Lock()
-	watchers := slices.Clone(s.sessionWatchers)
-	s.mu.Unlock()
-	for _, f := range watchers {
-		f()
-	}
 }
 
 // Sessions are the sessions told of within sessionTTL whose state is known:
