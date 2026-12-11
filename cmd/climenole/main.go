@@ -235,6 +235,20 @@ type hookInput struct {
 	StopHookActive   bool   `json:"stop_hook_active"`
 	ToolName         string `json:"tool_name"`
 	SessionID        string `json:"session_id"`
+	// ProjectDir is CLAUDE_PROJECT_DIR, which Claude Code gives its
+	// hooks: the directory the session started in.
+	ProjectDir string `json:"-"`
+}
+
+// dir is the directory the source and the branch of the session come
+// from: the one it started in, so that a cd of Claude in the middle of the
+// session (into a sub directory, or another repository) does not make it
+// another session. The working directory when it is not known.
+func (in hookInput) dir() string {
+	if in.ProjectDir != "" {
+		return in.ProjectDir
+	}
+	return in.Cwd
 }
 
 // cmdHook tells climenole the event of a hook of Claude Code. Notification
@@ -258,6 +272,7 @@ func cmdHook(args []string, stdin io.Reader) {
 	if err := json.NewDecoder(io.LimitReader(stdin, 1<<20)).Decode(&in); err != nil && !errors.Is(err, io.EOF) {
 		fmt.Fprintln(os.Stderr, "climenole hook: read the input:", err)
 	}
+	in.ProjectDir = os.Getenv("CLAUDE_PROJECT_DIR")
 	a := hookAction(in)
 	if a.ended != "" {
 		body := map[string]string{"source": a.ended, "session": a.session}
@@ -289,7 +304,7 @@ func cmdHook(args []string, stdin io.Reader) {
 		if app := terminalApp(os.Getenv); app != "" {
 			body["app"] = app
 		}
-		if branch := gitBranch(in.Cwd); branch != "" {
+		if branch := gitBranch(in.dir()); branch != "" {
 			body["branch"] = branch
 		}
 		if terminal := sessionTerminal(os.Getenv, ancestorTTY); terminal != "" {
@@ -312,7 +327,7 @@ func cmdHook(args []string, stdin io.Reader) {
 	}
 	p.Channels = channels
 	p.App = terminalApp(os.Getenv)
-	p.Branch = gitBranch(in.Cwd)
+	p.Branch = gitBranch(in.dir())
 	p.Terminal = sessionTerminal(os.Getenv, ancestorTTY)
 	if err := post(p, 2*time.Second); err != nil {
 		fmt.Fprintln(os.Stderr, "climenole hook:", err)
@@ -424,8 +439,8 @@ var sessionID = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
 // hookAction is the action of a hook event.
 func hookAction(in hookInput) action {
 	source := ""
-	if in.Cwd != "" {
-		source = filepath.Base(in.Cwd)
+	if d := in.dir(); d != "" {
+		source = filepath.Base(d)
 	}
 	session := ""
 	if sessionID.MatchString(in.SessionID) {
