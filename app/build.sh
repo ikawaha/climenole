@@ -3,6 +3,9 @@
 # Signed ad hoc, for this Mac only. The app serves the MCP tools itself;
 # register it with `flapper mcp -add` or the item of its menu.
 set -eu
+# cd prints the directory it went to when CDPATH is set, which $(cd ...)
+# would take in.
+unset CDPATH
 
 cd "$(dirname "$0")"
 app="build/flapper.app"
