@@ -1,9 +1,9 @@
 // Package design defines the flapper API with the Goa DSL.
 //
-// flapper is named after the flapper (climenole) of Gulliver's Travels: the
-// servant of Laputa who strikes his master with a bladder when the master is
-// to listen. It lets Claude tap the user on the shoulder: a notification of
-// the OS, a banner, a flash of the screen, a sound or a voice.
+// flapper is named after the flapper of Gulliver's Travels: the servant of
+// Laputa who strikes his master with a bladder when the master is to listen.
+// It lets Claude tap the user on the shoulder: a notification of the OS, a
+// banner, a flash of the screen, a sound or a voice.
 //
 //   - api.go: the API and its server
 //   - notify.go: the notify service with its types and MCP tools
