@@ -21,6 +21,9 @@
 # flapper (TODOs, Sessions) into Raycast, which needs Node.js 22 or later:
 # -raycast imports it without asking, -no-raycast does not ask.
 set -eu
+# cd prints the directory it went to when CDPATH is set, which $(cd ...)
+# would take in.
+unset CDPATH
 
 repo=https://github.com/ikawaha/flapper.git
 id=io.github.ikawaha.flapper
