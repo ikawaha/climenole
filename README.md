@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="assets/logo/icon.png" width="128" height="128" alt="climenole: from Grandville's engraving of a flapper of Laputa, the flapper with his bladder on a stick, and his master with the bladder at his ear">
+  <img src="assets/logo/icon.png" width="128" height="128" alt="flapper: from Grandville's engraving of a flapper of Laputa, the flapper with his bladder on a stick, and his master with the bladder at his ear">
 </p>
 
-<h1 align="center">climenole</h1>
+<h1 align="center">flapper</h1>
 
 <blockquote>
   <p>It seems the minds of these people are so taken up with intense speculations, that they neither can speak, nor attend to the discourses of others, without being roused by some external taction upon the organs of speech and hearing; for which reason, those persons who are able to afford it always keep a <strong>flapper</strong> (the original is <em>climenole</em>) in their family, as one of their domestics; nor ever walk abroad, or make visits, without him.</p>
@@ -28,26 +28,26 @@
 
 ---
 
-climenole is a menu bar app that brings the news of Claude Code to your Mac. Claude only calls the MCP tool `notify`; climenole decides, by how much it asks of you, whether to tell it with the notification center, a banner at the top right, a glow on the edges of the screen, a sound, or a voice.
+flapper is a menu bar app that brings the news of Claude Code to your Mac. Claude only calls the MCP tool `notify`; flapper decides, by how much it asks of you, whether to tell it with the notification center, a banner at the top right, a glow on the edges of the screen, a sound, or a voice.
 
 <p align="center">
   <img src="assets/images/hero.svg" width="820" alt="When Claude starts waiting for permission to git push, the edges of the screen glow blue, a Waiting for you banner appears at the top right, and the Ping sound plays">
 </p>
 
-## Why climenole
+## Why flapper
 
 You hand Claude a long task and move to another window. Then you miss that it finished, or that it has been stopped for minutes asking for a permission. The bell of a terminal is not heard when its window is hidden.
 
 - **Claude tells you itself** — the MCP instructions ask for one notification at the end of a long task, on a failure, or when Claude starts to wait for you. Claude writes the message, so you see at a glance what happened and what is wanted
 - **The weight decides the way** — a finished task is a notification and a sound; a permission to give is a banner that stays until clicked, and a glow of the screen. `source` (the project) tells which session it came from
 - **It never takes your keys** — banners and the glow are panels that do not take the focus: what you type stays where it was, and clicks go through the glow. They show above full-screen apps and on every Space
-- **Hooks, to be sure** — call `climenole hook` from the `Notification` and `Stop` hooks of Claude Code, and you are told even when Claude forgets the tool. The same news twice within 3 seconds is told once
+- **Hooks, to be sure** — call `flapper hook` from the `Notification` and `Stop` hooks of Claude Code, and you are told even when Claude forgets the tool. The same news twice within 3 seconds is told once
 
 ```mermaid
 flowchart LR
   C["🤖 Claude Code"] -->|"MCP: notify"| S
   H["🪝 hooks · ⌨️ CLI"] -->|"REST"| S
-  subgraph A["🎈 climenole (menu bar)"]
+  subgraph A["🎈 flapper (menu bar)"]
     S["127.0.0.1:7320"] --> L{"level"}
   end
   L --> N["🔔 notification center"]
@@ -74,13 +74,13 @@ A click on a banner acknowledges it; its buttons "In 5 min" and "In 15 min" snoo
 { "message": "Waiting for your approval of the production migration", "level": "attention", "repeat": { "every_minutes": 10, "for_minutes": 60 } }
 ```
 
-**Quiet for a while**: in a meeting, make the notifications quiet with "Quiet for a while" in the menu (30 minutes, 1 hour, 2 hours, until 9 in the morning) or `climenole quiet 1h`. Meanwhile, the notifications are kept in the history and nothing is told, repeats and snoozes neither; when it is over, the ones still open are summed up in one ("N notifications came while it was quiet"). It goes on after a restart of the app, with a `z` beside the balloon in the menu bar. Claude learns from `muted` and `quiet_until` in the result of notify that you were not told. "Mute" stops them until you unmute.
+**Quiet for a while**: in a meeting, make the notifications quiet with "Quiet for a while" in the menu (30 minutes, 1 hour, 2 hours, until 9 in the morning) or `flapper quiet 1h`. Meanwhile, the notifications are kept in the history and nothing is told, repeats and snoozes neither; when it is over, the ones still open are summed up in one ("N notifications came while it was quiet"). It goes on after a restart of the app, with a `z` beside the balloon in the menu bar. Claude learns from `muted` and `quiet_until` in the result of notify that you were not told. "Mute" stops them until you unmute.
 
-Pass `channels` (`notification`, `banner`, `flash`, `sound`, `speech`) and `sound` to choose otherwise for one notification; change the defaults of the levels in the [configuration](#configuration). When the notification center does not allow climenole, notifications are shown as banners. On macOS, `speech` reads in the voice of the system, or, for a text in another language than the system (English on a Mac in Japanese), in a voice of that language (Samantha, Kyoko).
+Pass `channels` (`notification`, `banner`, `flash`, `sound`, `speech`) and `sound` to choose otherwise for one notification; change the defaults of the levels in the [configuration](#configuration). When the notification center does not allow flapper, notifications are shown as banners. On macOS, `speech` reads in the voice of the system, or, for a text in another language than the system (English on a Mac in Japanese), in a voice of that language (Samantha, Kyoko).
 
 ## Configuration
 
-Change how each level is told in `~/.config/climenole/config.yaml` (`$XDG_CONFIG_HOME/climenole/config.yaml`, or where `CLIMENOLE_CONFIG` says). What you leave out is the default. The app and `climenole serve` take a change without a restart.
+Change how each level is told in `~/.config/flapper/config.yaml` (`$XDG_CONFIG_HOME/flapper/config.yaml`, or where `FLAPPER_CONFIG` says). What you leave out is the default. The app and `flapper serve` take a change without a restart.
 
 ```yaml
 levels:
@@ -100,15 +100,15 @@ banner:
 With several displays, the edges of every screen glow, and banners appear on the screen with the mouse pointer.
 
 ```sh
-climenole config -init   # write an example
-climenole config         # check the config and print how each level is told
+flapper config -init   # write an example
+flapper config         # check the config and print how each level is told
 ```
 
-A config with a mistake (a field it does not know, a channel or a sound that does not exist) is not used: the one before stays, and the app tells why in its menu, `climenole serve` in its log.
+A config with a mistake (a field it does not know, a channel or a sound that does not exist) is not used: the one before stays, and the app tells why in its menu, `flapper serve` in its log.
 
 ### TODO
 
-The notifications of `error` and `attention`, for which you have something to do, are your TODOs until you acknowledge them. **TODO (N)…** in the menu opens a window of them: check one off when it is done, or click it to go back to the app it came from. The menu bar shows how many are open next to the balloon. They are kept in `~/.local/state/climenole/todos.json` across restarts; done ones stay below for 3 days.
+The notifications of `error` and `attention`, for which you have something to do, are your TODOs until you acknowledge them. **TODO (N)…** in the menu opens a window of them: check one off when it is done, or click it to go back to the app it came from. The menu bar shows how many are open next to the balloon. They are kept in `~/.local/state/flapper/todos.json` across restarts; done ones stay below for 3 days.
 
 📌 at the top right keeps the window on top of the other apps.
 
@@ -122,55 +122,55 @@ cd raycast && npm install && npm run dev   # imports it into Raycast; stop it wi
 
 To update it, run the install script again with `-raycast` (or `git pull` and the commands above).
 
-It uses `GET /api/todos`, `POST /api/notifications/{id}/go-back`, `GET /api/sessions` and `POST /api/sessions/go-back` of the REST API. Going back needs the app of climenole (not `climenole serve`), and where the session runs, which the hooks tell.
+It uses `GET /api/todos`, `POST /api/notifications/{id}/go-back`, `GET /api/sessions` and `POST /api/sessions/go-back` of the REST API. Going back needs the app of flapper (not `flapper serve`), and where the session runs, which the hooks tell.
 
 ### Forward to your phone while you are away
 
-climenole sends nothing outside the Mac by itself. Give it a command, and it runs the command on the notifications of `error` and `attention` while the Mac has not been used for 5 minutes, so that the command sends them on: to [ntfy](https://ntfy.sh), Pushover, a webhook of Slack, anything with a command line.
+flapper sends nothing outside the Mac by itself. Give it a command, and it runs the command on the notifications of `error` and `attention` while the Mac has not been used for 5 minutes, so that the command sends them on: to [ntfy](https://ntfy.sh), Pushover, a webhook of Slack, anything with a command line.
 
 ```yaml
 forward:
-  command: curl -fsS -H "Title: $CLIMENOLE_TITLE" -d "$CLIMENOLE_MESSAGE" https://ntfy.sh/<a long random topic>
+  command: curl -fsS -H "Title: $FLAPPER_TITLE" -d "$FLAPPER_MESSAGE" https://ntfy.sh/<a long random topic>
   levels: [error, attention]   # the default
   away_minutes: 5              # 0 to forward always
 ```
 
-- The notification is in `CLIMENOLE_ID`, `CLIMENOLE_LEVEL`, `CLIMENOLE_TITLE`, `CLIMENOLE_MESSAGE`, `CLIMENOLE_TODO`, `CLIMENOLE_SOURCE` and `CLIMENOLE_AT`. Quote them (`"$CLIMENOLE_MESSAGE"`); the text is never pasted into the command
-- The command runs by `/bin/sh -c` (on Windows, by PowerShell: use `$env:CLIMENOLE_MESSAGE`) in your home directory, one at a time, for a minute at most; a level whose `channels` are `[]` is forwarded all the same. Nothing is forwarded while muted or quiet
-- What Claude wrote leaves your Mac: send the title alone if the messages may hold what should not. A topic of ntfy.sh is read by anyone who knows its name, so make it long and random. When the command holds a secret, `chmod 600` the config; `climenole config` warns when others may read it
+- The notification is in `FLAPPER_ID`, `FLAPPER_LEVEL`, `FLAPPER_TITLE`, `FLAPPER_MESSAGE`, `FLAPPER_TODO`, `FLAPPER_SOURCE` and `FLAPPER_AT`. Quote them (`"$FLAPPER_MESSAGE"`); the text is never pasted into the command
+- The command runs by `/bin/sh -c` (on Windows, by PowerShell: use `$env:FLAPPER_MESSAGE`) in your home directory, one at a time, for a minute at most; a level whose `channels` are `[]` is forwarded all the same. Nothing is forwarded while muted or quiet
+- What Claude wrote leaves your Mac: send the title alone if the messages may hold what should not. A topic of ntfy.sh is read by anyone who knows its name, so make it long and random. When the command holds a secret, `chmod 600` the config; `flapper config` warns when others may read it
 
 ## Getting started
 
 **1. Install the app**
 
-The app is not distributed yet: an install script builds it from the source, installs it in `/Applications` with the `climenole` command, and opens it. Running it again updates both. It needs Go 1.27 or later, git, and the Xcode Command Line Tools.
+The app is not distributed yet: an install script builds it from the source, installs it in `/Applications` with the `flapper` command, and opens it. Running it again updates both. It needs Go 1.27 or later, git, and the Xcode Command Line Tools.
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/ikawaha/climenole/main/app/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/ikawaha/flapper/main/app/install.sh | sh
 ```
 
 Or, in a clone, read the script and run `./app/install.sh` there. `-user` installs the app in `~/Applications`; `-raycast` also imports the [extension of Raycast](#todo) without asking (when Raycast is installed, the script asks; `-no-raycast` does not); a ref (`sh -s -- main`) chooses what to build, the latest release by default, or `main` while there is none.
 
-The flapper appears in the menu bar and serves MCP on `127.0.0.1:7320`. Its menu has the latest news, mute, a test notification, a copy of the registration command, and start at login. To use the notification center, allow climenole in System Settings › Notifications.
+The flapper appears in the menu bar and serves MCP on `127.0.0.1:7320`. Its menu has the latest news, mute, a test notification, a copy of the registration command, and start at login. To use the notification center, allow flapper in System Settings › Notifications.
 
 **2. Register it with Claude Code**
 
 ```sh
-climenole mcp -add
-# = claude mcp add --transport http --scope user climenole http://127.0.0.1:7320/mcp
+flapper mcp -add
+# = claude mcp add --transport http --scope user flapper http://127.0.0.1:7320/mcp
 ```
 
 **3. Try it**
 
 ```sh
-climenole send -level attention -source myproj "Ready for your review"
+flapper send -level attention -source myproj "Ready for your review"
 ```
 
 Now give Claude a long task, and go do something else.
 
 ### Windows and Linux
 
-Without the app, `climenole serve` serves the same MCP tools and API on Windows and Linux too, and tells with what the system has. There are no banners nor glows: those levels are told as notifications.
+Without the app, `flapper serve` serves the same MCP tools and API on Windows and Linux too, and tells with what the system has. There are no banners nor glows: those levels are told as notifications.
 
 | | Notification | Sound | Voice |
 |---|---|---|---|
@@ -180,7 +180,7 @@ Without the app, `climenole serve` serves the same MCP tools and API on Windows 
 
 The names of the sounds stay those of macOS (`Glass`, `Ping`, ...); each system plays one of its own near it. `forward.away_minutes` knows the idle time only on macOS: elsewhere, the notifications are forwarded always.
 
-Running Claude Code in WSL and climenole on Windows, WSL reaches `127.0.0.1` of Windows only with the mirrored networking (`networkingMode=mirrored` in `.wslconfig`).
+Running Claude Code in WSL and flapper on Windows, WSL reaches `127.0.0.1` of Windows only with the mirrored networking (`networkingMode=mirrored` in `.wslconfig`).
 
 ### The app on Windows and Linux
 
@@ -188,8 +188,8 @@ The app builds on Windows and Linux too, but has been tried on macOS only: what 
 
 ```sh
 cd app
-go build -ldflags "-H windowsgui" -o climenole-app.exe .   # Windows: needs the WebView2 runtime (in Windows 11)
-go build -o climenole-app .                                # Linux: needs GTK 4 and WebKitGTK 6.0 (libgtk-4-dev, libwebkitgtk-6.0-dev)
+go build -ldflags "-H windowsgui" -o flapper-app.exe .   # Windows: needs the WebView2 runtime (in Windows 11)
+go build -o flapper-app .                                # Linux: needs GTK 4 and WebKitGTK 6.0 (libgtk-4-dev, libwebkitgtk-6.0-dev)
 ```
 
 - The balloon is blue in the tray, as there are no template icons; the count of TODOs is in its tooltip
@@ -204,12 +204,12 @@ To be told on the events of Claude Code as well, add hooks to `~/.claude/setting
 ```json
 {
   "hooks": {
-    "Notification": [{ "hooks": [{ "type": "command", "command": "climenole hook" }] }],
-    "Stop": [{ "hooks": [{ "type": "command", "command": "climenole hook" }] }],
-    "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "climenole hook" }] }],
-    "PreToolUse": [{ "hooks": [{ "type": "command", "command": "climenole hook" }] }],
-    "PostToolUse": [{ "hooks": [{ "type": "command", "command": "climenole hook" }] }],
-    "SessionEnd": [{ "hooks": [{ "type": "command", "command": "climenole hook" }] }]
+    "Notification": [{ "hooks": [{ "type": "command", "command": "flapper hook" }] }],
+    "Stop": [{ "hooks": [{ "type": "command", "command": "flapper hook" }] }],
+    "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "flapper hook" }] }],
+    "PreToolUse": [{ "hooks": [{ "type": "command", "command": "flapper hook" }] }],
+    "PostToolUse": [{ "hooks": [{ "type": "command", "command": "flapper hook" }] }],
+    "SessionEnd": [{ "hooks": [{ "type": "command", "command": "flapper hook" }] }]
   }
 }
 ```
@@ -240,11 +240,11 @@ hooks:
   stall_minutes: 5
 ```
 
-A session is told by its `source` (the name of the directory it started in, `CLAUDE_PROJECT_DIR`, so that a `cd` of Claude does not make it another session), and by the ID of the session of Claude Code, which the hooks tell: two sessions in the same directory are two sessions, and an answer in one of them takes away only its own notifications. What Claude sends by the tool has no ID: it goes to the session of its source told of last, and an answer in any session of the source takes it away. A new session in the same terminal (`/clear`) ends the one before. With `UserPromptSubmit` and `PostToolUse`, a banner does not stay after you answered, and a snoozed notification does not come back. Giving a permission does not run `UserPromptSubmit`, so `PostToolUse` is needed to take away the notification of a permission (it runs `climenole hook` once for each tool). With `SessionEnd`, the TODOs of a session that ended do not stay with nobody to answer them; those Claude sent by the tool go too when no other session of the source is left. A session killed does not run `SessionEnd`: mark its TODOs as done by hand (⌘D in Raycast, or from the toast when it cannot go back).
+A session is told by its `source` (the name of the directory it started in, `CLAUDE_PROJECT_DIR`, so that a `cd` of Claude does not make it another session), and by the ID of the session of Claude Code, which the hooks tell: two sessions in the same directory are two sessions, and an answer in one of them takes away only its own notifications. What Claude sends by the tool has no ID: it goes to the session of its source told of last, and an answer in any session of the source takes it away. A new session in the same terminal (`/clear`) ends the one before. With `UserPromptSubmit` and `PostToolUse`, a banner does not stay after you answered, and a snoozed notification does not come back. Giving a permission does not run `UserPromptSubmit`, so `PostToolUse` is needed to take away the notification of a permission (it runs `flapper hook` once for each tool). With `SessionEnd`, the TODOs of a session that ended do not stay with nobody to answer them; those Claude sent by the tool go too when no other session of the source is left. A session killed does not run `SessionEnd`: mark its TODOs as done by hand (⌘D in Raycast, or from the toast when it cannot go back).
 
-The hooks also tell the git branch of the session, shown with the source ("climenole · feat/todo") on banners, notifications and the TODO list, with a color for each source; the TODO list groups its items by source. They tell which app the session runs in (the terminal, from `__CFBundleIdentifier`), and climenole keeps it for the source: click a banner, or a notification in the notification center, and that app comes to the front, also for the notifications Claude sends by the tool: in Herdr, Terminal and iTerm2, the very terminal or tab of the session (the hooks tell `HC_TERMINAL_ID` of Herdr, or the terminal device of Claude Code). Terminal and iTerm2 ask once to let climenole control them. `UserPromptSubmit` and `PostToolUse` tell them too, so after a restart of the app the session is known again as soon as you answer, or a tool runs. The × of a banner only closes it.
+The hooks also tell the git branch of the session, shown with the source ("flapper · feat/todo") on banners, notifications and the TODO list, with a color for each source; the TODO list groups its items by source. They tell which app the session runs in (the terminal, from `__CFBundleIdentifier`), and flapper keeps it for the source: click a banner, or a notification in the notification center, and that app comes to the front, also for the notifications Claude sends by the tool: in Herdr, Terminal and iTerm2, the very terminal or tab of the session (the hooks tell `HC_TERMINAL_ID` of Herdr, or the terminal device of Claude Code). Terminal and iTerm2 ask once to let flapper control them. `UserPromptSubmit` and `PostToolUse` tell them too, so after a restart of the app the session is known again as soon as you answer, or a tool runs. The × of a banner only closes it.
 
-`climenole hook` never fails (exit code 0), even when climenole is not running, so it never stops Claude. `-level`, `-message` and `-channel` override the event.
+`flapper hook` never fails (exit code 0), even when flapper is not running, so it never stops Claude. `-level`, `-message` and `-channel` override the event.
 
 ### When 1Password waits to sign a commit
 
@@ -252,7 +252,7 @@ When git signs commits with 1Password (`gpg.ssh.program` is `op-ssh-sign`), a co
 
 ```sh
 mkdir -p ~/.claude/hooks
-curl -fsSL https://raw.githubusercontent.com/ikawaha/climenole/main/examples/1password-wait.sh -o ~/.claude/hooks/1password-wait.sh
+curl -fsSL https://raw.githubusercontent.com/ikawaha/flapper/main/examples/1password-wait.sh -o ~/.claude/hooks/1password-wait.sh
 ```
 
 ```json
@@ -264,18 +264,18 @@ curl -fsSL https://raw.githubusercontent.com/ikawaha/climenole/main/examples/1pa
 ## CLI
 
 ```sh
-climenole serve                         # serve without the app, also on Windows and Linux
-climenole send [-level L] [-title T] [-source S] [-channel C,...] [-sound NAME] MESSAGE
-climenole hook                          # tell the event of a hook, read from stdin: send, or acknowledge
-climenole send -repeat-every 10 -repeat-for 60 -level attention MESSAGE   # every 10 minutes until acknowledged
-climenole ack ID | -source S            # acknowledge a notification (-source: all the open ones of a session)
-climenole snooze ID MINUTES             # tell a notification again after minutes
-climenole quiet [1h30m | 90 | off]      # be quiet for a while, or stop (no argument: tell whether it is)
-climenole mcp [-add] [-scope user]      # the command that registers climenole with Claude Code
-climenole config [-init]                # check the config (-init writes an example)
+flapper serve                         # serve without the app, also on Windows and Linux
+flapper send [-level L] [-title T] [-source S] [-channel C,...] [-sound NAME] MESSAGE
+flapper hook                          # tell the event of a hook, read from stdin: send, or acknowledge
+flapper send -repeat-every 10 -repeat-for 60 -level attention MESSAGE   # every 10 minutes until acknowledged
+flapper ack ID | -source S            # acknowledge a notification (-source: all the open ones of a session)
+flapper snooze ID MINUTES             # tell a notification again after minutes
+flapper quiet [1h30m | 90 | off]      # be quiet for a while, or stop (no argument: tell whether it is)
+flapper mcp [-add] [-scope user]      # the command that registers flapper with Claude Code
+flapper config [-init]                # check the config (-init writes an example)
 ```
 
-`CLIMENOLE_ADDR` changes the address (loopback only).
+`FLAPPER_ADDR` changes the address (loopback only).
 
 ## Under the hood
 
@@ -286,9 +286,9 @@ design/            Goa + goa-ai design (the notify service, MCP tools notify · 
 gen/               generated code (do not edit)
 internal/service   history, defaults of the levels, mute, deduplication
 internal/server    REST (/api/notifications) and MCP (/mcp)
-internal/config    where the config (~/.config/climenole/config.yaml) and the state (~/.local/state/climenole/state.json) are; the config, read and watched
+internal/config    where the config (~/.config/flapper/config.yaml) and the state (~/.local/state/flapper/state.json) are; the config, read and watched
 internal/present   osascript · afplay · say (without the app)
-cmd/climenole      CLI
+cmd/flapper      CLI
 app/               Wails v3 menu bar app (banners, glow, notification center)
 ```
 
@@ -298,12 +298,12 @@ app/               Wails v3 menu bar app (banners, glow, notification center)
 ## Development
 
 ```sh
-go run goa.design/goa/v3/cmd/goa gen github.com/ikawaha/climenole/design
+go run goa.design/goa/v3/cmd/goa gen github.com/ikawaha/flapper/design
 go test ./...
 (cd app && go vet -tags private_mac_apis .)
 ```
 
-The app is built with the `private_mac_apis` tag, so that the webviews of the banners and the glow draw no background (`app/build.sh` gives it). `CLIMENOLE_DEBUG=1` turns on the debug log of Wails.
+The app is built with the `private_mac_apis` tag, so that the webviews of the banners and the glow draw no background (`app/build.sh` gives it). `FLAPPER_DEBUG=1` turns on the debug log of Wails.
 
 ## Credits
 

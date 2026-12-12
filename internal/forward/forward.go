@@ -1,11 +1,11 @@
 // Package forward runs a command of the user on the notifications of some
 // levels while the user is away from the Mac, so that the command sends them
-// on, as to a phone (ntfy, Pushover, a webhook of Slack). climenole knows no
+// on, as to a phone (ntfy, Pushover, a webhook of Slack). flapper knows no
 // service: the command does.
 //
 // The command is run by /bin/sh -c (PowerShell on Windows), one at a time
 // and in order, with the notification in environment variables
-// (CLIMENOLE_TITLE and others), never in the command line.
+// (FLAPPER_TITLE and others), never in the command line.
 package forward
 
 import (
@@ -22,7 +22,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/ikawaha/climenole/internal/service"
+	"github.com/ikawaha/flapper/internal/service"
 )
 
 // Timeout is how long the command may run.
@@ -52,7 +52,7 @@ type Rule struct {
 // Vars are the environment variables the command reads the notification
 // from.
 var Vars = []string{
-	"CLIMENOLE_ID", "CLIMENOLE_LEVEL", "CLIMENOLE_TITLE", "CLIMENOLE_MESSAGE", "CLIMENOLE_TODO", "CLIMENOLE_SOURCE", "CLIMENOLE_AT",
+	"FLAPPER_ID", "FLAPPER_LEVEL", "FLAPPER_TITLE", "FLAPPER_MESSAGE", "FLAPPER_TODO", "FLAPPER_SOURCE", "FLAPPER_AT",
 }
 
 // Forwarder forwards notifications by the rule it has.
@@ -168,13 +168,13 @@ func shellCommand(ctx context.Context, line string) *exec.Cmd {
 // Env is the environment variables of the command on n.
 func Env(n service.Notice) []string {
 	return []string{
-		"CLIMENOLE_ID=" + strconv.FormatInt(n.ID, 10),
-		"CLIMENOLE_LEVEL=" + n.Level,
-		"CLIMENOLE_TITLE=" + n.Title,
-		"CLIMENOLE_MESSAGE=" + n.Message,
-		"CLIMENOLE_TODO=" + n.Todo,
-		"CLIMENOLE_SOURCE=" + n.Source,
-		"CLIMENOLE_AT=" + n.At.Format(time.RFC3339),
+		"FLAPPER_ID=" + strconv.FormatInt(n.ID, 10),
+		"FLAPPER_LEVEL=" + n.Level,
+		"FLAPPER_TITLE=" + n.Title,
+		"FLAPPER_MESSAGE=" + n.Message,
+		"FLAPPER_TODO=" + n.Todo,
+		"FLAPPER_SOURCE=" + n.Source,
+		"FLAPPER_AT=" + n.At.Format(time.RFC3339),
 	}
 }
 
@@ -188,7 +188,7 @@ func run(ctx context.Context, line string, n service.Notice) {
 	if home, err := os.UserHomeDir(); err == nil {
 		cmd.Dir = home
 	}
-	// Variables of the same names the process has (as a climenole run by a
+	// Variables of the same names the process has (as a flapper run by a
 	// test) are not the notification's.
 	env := slices.DeleteFunc(os.Environ(), func(kv string) bool {
 		name, _, _ := strings.Cut(kv, "=")

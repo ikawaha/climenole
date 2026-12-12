@@ -1,4 +1,4 @@
-// The open TODOs of climenole, by the source they came from, followed by the
+// The open TODOs of flapper, by the source they came from, followed by the
 // sessions of Claude by their state: Enter goes back to the session, as a
 // click on the notification does. A session with an open TODO is not listed
 // again under the sessions.
@@ -54,8 +54,8 @@ export default function Command() {
       <List>
         <List.EmptyView
           icon={Icon.ExclamationMark}
-          title="climenole is not running"
-          description={`Start the app of climenole, or climenole serve (${base()}).`}
+          title="flapper is not running"
+          description={`Start the app of flapper, or flapper serve (${base()}).`}
           actions={
             <ActionPanel>
               <Action title="Reload" icon={Icon.ArrowClockwise} onAction={reload} />
@@ -83,7 +83,7 @@ export default function Command() {
       <List.EmptyView
         icon={Icon.CheckCircle}
         title="No TODOs or sessions"
-        description="The hooks of Claude Code tell climenole of the sessions."
+        description="The hooks of Claude Code tell flapper of the sessions."
       />
       {sources.map((source) => (
         <List.Section key={`todo\u0000${source}`} title={`TODOs · ${source || "No source"}`}>

@@ -29,10 +29,10 @@ func textsFor(lang string) texts {
 			mute:            "ミュート（解除するまで）",
 			muted:           "ミュートしています",
 			test:            "試しに通知",
-			testMessage:     "climenole の通知の試しです",
+			testMessage:     "flapper の通知の試しです",
 			copyMCP:         "claude mcp add のコマンドをコピー",
 			atLogin:         "ログイン時に起動",
-			quit:            "climenole を終了",
+			quit:            "flapper を終了",
 			configError:     "設定を使えません（前の設定のまま）",
 			snooze5:         "5 分後",
 			snooze15:        "15 分後",
@@ -65,10 +65,10 @@ func textsFor(lang string) texts {
 		mute:            "Mute (until unmuted)",
 		muted:           "muted",
 		test:            "Send a test",
-		testMessage:     "A test of climenole",
+		testMessage:     "A test of flapper",
 		copyMCP:         "Copy the claude mcp add command",
 		atLogin:         "Start at login",
-		quit:            "Quit climenole",
+		quit:            "Quit flapper",
 		configError:     "Config not used (the one before stays)",
 		snooze5:         "In 5 min",
 		snooze15:        "In 15 min",
@@ -96,7 +96,7 @@ func textsFor(lang string) texts {
 
 // systemLang is ja when the system prefers Japanese, else en.
 func systemLang() string {
-	for _, v := range []string{os.Getenv("CLIMENOLE_LANG"), os.Getenv("LC_ALL"), os.Getenv("LANG")} {
+	for _, v := range []string{os.Getenv("FLAPPER_LANG"), os.Getenv("LC_ALL"), os.Getenv("LANG")} {
 		if v != "" {
 			return langOf(v)
 		}

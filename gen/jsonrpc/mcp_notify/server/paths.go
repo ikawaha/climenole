@@ -3,7 +3,7 @@
 // JSON-RPC request path constructors for the mcp_notify service.
 //
 // Command:
-// $ goa gen github.com/ikawaha/climenole/design
+// $ goa gen github.com/ikawaha/flapper/design
 
 package server
 

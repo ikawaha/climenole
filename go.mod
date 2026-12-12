@@ -1,4 +1,4 @@
-module github.com/ikawaha/climenole
+module github.com/ikawaha/flapper
 
 go 1.27.4
 

@@ -1,15 +1,15 @@
-// Command climenole is the flapper of Claude: it taps the user on the
+// Command flapper is the flapper of Claude: it taps the user on the
 // shoulder when Claude tells it to, by MCP (the notify tool) or by a hook of
 // Claude Code.
 //
-//	climenole serve            serve without the app (notification center, sound, voice)
-//	climenole send MESSAGE     send a notification
-//	climenole hook             tell the event of a hook of Claude Code (stdin): send, or acknowledge
-//	climenole ack ID|-source S acknowledge notifications
-//	climenole snooze ID MIN    tell a notification again after minutes
-//	climenole quiet [DUR|off]  make the notifications quiet for a while, end it, or tell
-//	climenole mcp [-add]       print (or run) the command that registers climenole with Claude Code
-//	climenole config [-init]   check the config (~/.config/climenole/config.yaml) and print how each level is told
+//	flapper serve            serve without the app (notification center, sound, voice)
+//	flapper send MESSAGE     send a notification
+//	flapper hook             tell the event of a hook of Claude Code (stdin): send, or acknowledge
+//	flapper ack ID|-source S acknowledge notifications
+//	flapper snooze ID MIN    tell a notification again after minutes
+//	flapper quiet [DUR|off]  make the notifications quiet for a while, end it, or tell
+//	flapper mcp [-add]       print (or run) the command that registers flapper with Claude Code
+//	flapper config [-init]   check the config (~/.config/flapper/config.yaml) and print how each level is told
 package main
 
 import (
@@ -33,27 +33,27 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/ikawaha/climenole/internal/config"
-	"github.com/ikawaha/climenole/internal/forward"
-	"github.com/ikawaha/climenole/internal/present"
-	"github.com/ikawaha/climenole/internal/server"
-	"github.com/ikawaha/climenole/internal/service"
+	"github.com/ikawaha/flapper/internal/config"
+	"github.com/ikawaha/flapper/internal/forward"
+	"github.com/ikawaha/flapper/internal/present"
+	"github.com/ikawaha/flapper/internal/server"
+	"github.com/ikawaha/flapper/internal/service"
 )
 
-const usage = `climenole: the flapper of Claude
+const usage = `flapper: the flapper of Claude
 
 Usage:
-  climenole serve [-addr ADDR]           serve without the app: notification center, sound, voice
-  climenole send [flags] MESSAGE         send a notification (-repeat-every MIN -repeat-for MIN: until acknowledged)
-  climenole hook [flags]                 tell the event of a hook of Claude Code, read from stdin
-  climenole ack ID | -source SOURCE      acknowledge a notification, or all the open ones of a source
-  climenole snooze ID MINUTES            tell a notification again after minutes
-  climenole quiet [DURATION | off]       make the notifications quiet for a while (90, 1h30m), end it (off), or tell whether they are
-  climenole mcp [-add] [-scope SCOPE]    print (or run) the command that registers climenole with Claude Code
-  climenole config [-init]               check the config and print how each level is told; -init writes an example
+  flapper serve [-addr ADDR]           serve without the app: notification center, sound, voice
+  flapper send [flags] MESSAGE         send a notification (-repeat-every MIN -repeat-for MIN: until acknowledged)
+  flapper hook [flags]                 tell the event of a hook of Claude Code, read from stdin
+  flapper ack ID | -source SOURCE      acknowledge a notification, or all the open ones of a source
+  flapper snooze ID MINUTES            tell a notification again after minutes
+  flapper quiet [DURATION | off]       make the notifications quiet for a while (90, 1h30m), end it (off), or tell whether they are
+  flapper mcp [-add] [-scope SCOPE]    print (or run) the command that registers flapper with Claude Code
+  flapper config [-init]               check the config and print how each level is told; -init writes an example
 
-The address is 127.0.0.1:7320, or CLIMENOLE_ADDR.
-The config is $XDG_CONFIG_HOME/climenole/config.yaml (~/.config), or CLIMENOLE_CONFIG.
+The address is 127.0.0.1:7320, or FLAPPER_ADDR.
+The config is $XDG_CONFIG_HOME/flapper/config.yaml (~/.config), or FLAPPER_CONFIG.
 `
 
 func main() {
@@ -85,14 +85,14 @@ func main() {
 		err = fmt.Errorf("unknown command %q\n\n%s", cmd, usage)
 	}
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "climenole:", err)
+		fmt.Fprintln(os.Stderr, "flapper:", err)
 		os.Exit(1)
 	}
 }
 
-// addr is the address of climenole.
+// addr is the address of flapper.
 func addr() string {
-	if a := os.Getenv("CLIMENOLE_ADDR"); a != "" {
+	if a := os.Getenv("FLAPPER_ADDR"); a != "" {
 		return a
 	}
 	return server.DefaultAddr
@@ -126,7 +126,7 @@ func cmdServe(args []string) error {
 			slog.Info("config applied", "path", path)
 		},
 		func(err error) { slog.Error("config not applied; the one before stays", "err", err) })
-	slog.Info("climenole serves", "mcp", "http://"+*a+"/mcp")
+	slog.Info("flapper serves", "mcp", "http://"+*a+"/mcp")
 	return server.Serve(ctx, l, server.New(svc, *a))
 }
 
@@ -197,12 +197,12 @@ func cmdSend(args []string) error {
 	return post(p, 5*time.Second)
 }
 
-// post sends p to climenole.
+// post sends p to flapper.
 func post(p sendPayload, timeout time.Duration) error {
 	return postJSON("/api/notifications", p, timeout, nil)
 }
 
-// postJSON posts in as JSON to the path of climenole, and decodes the
+// postJSON posts in as JSON to the path of flapper, and decodes the
 // response into out unless it is nil.
 func postJSON(path string, in any, timeout time.Duration, out any) error {
 	b, err := json.Marshal(in)
@@ -212,7 +212,7 @@ func postJSON(path string, in any, timeout time.Duration, out any) error {
 	c := &http.Client{Timeout: timeout}
 	res, err := c.Post("http://"+addr()+path, "application/json", bytes.NewReader(b))
 	if err != nil {
-		return fmt.Errorf("climenole does not answer at %s (is the app or `climenole serve` running?): %w", addr(), err)
+		return fmt.Errorf("flapper does not answer at %s (is the app or `flapper serve` running?): %w", addr(), err)
 	}
 	defer res.Body.Close()
 	body, _ := io.ReadAll(io.LimitReader(res.Body, 1<<20))
@@ -226,7 +226,7 @@ func postJSON(path string, in any, timeout time.Duration, out any) error {
 }
 
 // hookInput is what Claude Code gives a hook on stdin; only the fields
-// climenole uses.
+// flapper uses.
 type hookInput struct {
 	HookEventName    string `json:"hook_event_name"`
 	Message          string `json:"message"`
@@ -251,7 +251,7 @@ func (in hookInput) dir() string {
 	return in.Cwd
 }
 
-// cmdHook tells climenole the event of a hook of Claude Code. Notification
+// cmdHook tells flapper the event of a hook of Claude Code. Notification
 // (Claude asks for a permission or waits for input) is sent as attention,
 // Stop (Claude finished its answer) as success, SubagentStop as info.
 // UserPromptSubmit (the user answered) and PostToolUse (a tool ran, as after
@@ -270,14 +270,14 @@ func cmdHook(args []string, stdin io.Reader) {
 	}
 	var in hookInput
 	if err := json.NewDecoder(io.LimitReader(stdin, 1<<20)).Decode(&in); err != nil && !errors.Is(err, io.EOF) {
-		fmt.Fprintln(os.Stderr, "climenole hook: read the input:", err)
+		fmt.Fprintln(os.Stderr, "flapper hook: read the input:", err)
 	}
 	in.ProjectDir = os.Getenv("CLAUDE_PROJECT_DIR")
 	a := hookAction(in)
 	if a.ended != "" {
 		body := map[string]string{"source": a.ended, "session": a.session}
 		if err := postJSON("/api/sessions/ended", body, 2*time.Second, nil); err != nil {
-			fmt.Fprintln(os.Stderr, "climenole hook:", err)
+			fmt.Fprintln(os.Stderr, "flapper hook:", err)
 		}
 		return
 	}
@@ -287,7 +287,7 @@ func cmdHook(args []string, stdin io.Reader) {
 			body["session"] = a.session
 		}
 		if err := postJSON("/api/sessions/tool-started", body, 2*time.Second, nil); err != nil {
-			fmt.Fprintln(os.Stderr, "climenole hook:", err)
+			fmt.Fprintln(os.Stderr, "flapper hook:", err)
 		}
 		return
 	}
@@ -311,7 +311,7 @@ func cmdHook(args []string, stdin io.Reader) {
 			body["terminal"] = terminal
 		}
 		if err := postJSON("/api/notifications/ack", body, 2*time.Second, nil); err != nil {
-			fmt.Fprintln(os.Stderr, "climenole hook:", err)
+			fmt.Fprintln(os.Stderr, "flapper hook:", err)
 		}
 		return
 	}
@@ -330,7 +330,7 @@ func cmdHook(args []string, stdin io.Reader) {
 	p.Branch = gitBranch(in.dir())
 	p.Terminal = sessionTerminal(os.Getenv, ancestorTTY)
 	if err := post(p, 2*time.Second); err != nil {
-		fmt.Fprintln(os.Stderr, "climenole hook:", err)
+		fmt.Fprintln(os.Stderr, "flapper hook:", err)
 	}
 }
 
@@ -423,7 +423,7 @@ func gitBranch(dir string) string {
 // action is what a hook event does: send a notification, acknowledge the
 // open notifications of a source (of the session, when it is known), tell
 // that a tool of the session starts, or that the session ended; none for
-// an event climenole does not tell of.
+// an event flapper does not tell of.
 type action struct {
 	send      sendPayload
 	ack       string
@@ -449,17 +449,17 @@ func hookAction(in hookInput) action {
 	p := sendPayload{Source: source, Session: session}
 	switch in.HookEventName {
 	case "UserPromptSubmit", "PostToolUse":
-		// The tools of climenole are no answer of the user: notify, run by
+		// The tools of flapper are no answer of the user: notify, run by
 		// Claude, would acknowledge the very notification it sent.
-		if source == "" || strings.HasPrefix(in.ToolName, "mcp__climenole__") {
+		if source == "" || strings.HasPrefix(in.ToolName, "mcp__flapper__") {
 			return action{}
 		}
 		return action{ack: source, session: session, toolEnded: in.HookEventName == "PostToolUse"}
 	case "PreToolUse":
 		// Not an acknowledgement: a PreToolUse hook may ask for a
 		// permission at the same time (examples/1password-wait.sh). The
-		// tools of climenole are not counted, as their end is not.
-		if source == "" || strings.HasPrefix(in.ToolName, "mcp__climenole__") {
+		// tools of flapper are not counted, as their end is not.
+		if source == "" || strings.HasPrefix(in.ToolName, "mcp__flapper__") {
 			return action{}
 		}
 		return action{started: source, session: session}
@@ -546,17 +546,17 @@ func cmdSnooze(args []string) error {
 
 func cmdMCP(args []string) error {
 	fs := flag.NewFlagSet("mcp", flag.ContinueOnError)
-	add := fs.Bool("add", false, "run the command instead of printing it; a climenole registered before is replaced")
+	add := fs.Bool("add", false, "run the command instead of printing it; a flapper registered before is replaced")
 	scope := fs.String("scope", "user", "scope of the registration: user, project or local")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	claudeArgs := []string{"mcp", "add", "--transport", "http", "--scope", *scope, "climenole", "http://" + addr() + "/mcp"}
+	claudeArgs := []string{"mcp", "add", "--transport", "http", "--scope", *scope, "flapper", "http://" + addr() + "/mcp"}
 	if !*add {
 		fmt.Println("claude " + strings.Join(claudeArgs, " "))
 		return nil
 	}
-	_ = exec.Command("claude", "mcp", "remove", "--scope", *scope, "climenole").Run()
+	_ = exec.Command("claude", "mcp", "remove", "--scope", *scope, "flapper").Run()
 	cmd := exec.Command("claude", claudeArgs...)
 	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
 	return cmd.Run()
@@ -592,7 +592,7 @@ func cmdConfig(args []string, out io.Writer) error {
 	}
 	state := "ok"
 	if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
-		state = "none: the defaults; climenole config -init writes an example"
+		state = "none: the defaults; flapper config -init writes an example"
 	}
 	fmt.Fprintf(out, "config: %s (%s)\n\n", path, state)
 	styles := c.Styles(service.DefaultStyles())
@@ -649,7 +649,7 @@ func cmdQuiet(args []string, out io.Writer) error {
 	case 0:
 		res, err := (&http.Client{Timeout: 5 * time.Second}).Get("http://" + addr() + "/api/quiet")
 		if err != nil {
-			return fmt.Errorf("climenole does not answer at %s: %w", addr(), err)
+			return fmt.Errorf("flapper does not answer at %s: %w", addr(), err)
 		}
 		defer res.Body.Close()
 		if err := json.NewDecoder(res.Body).Decode(&st); err != nil {

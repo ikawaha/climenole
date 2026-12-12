@@ -7,7 +7,7 @@ import (
 	"slices"
 	"time"
 
-	notify "github.com/ikawaha/climenole/gen/notify"
+	notify "github.com/ikawaha/flapper/gen/notify"
 )
 
 // The states of a session of Claude, as its notifications and the hooks

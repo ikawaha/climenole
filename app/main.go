@@ -1,5 +1,5 @@
-// Command climenole-app is the app of climenole on Wails v3: an item in the
-// menu bar that serves the MCP tools of climenole on 127.0.0.1:7320, and
+// Command flapper-app is the app of flapper on Wails v3: an item in the
+// menu bar that serves the MCP tools of flapper on 127.0.0.1:7320, and
 // tells the notifications of Claude with the notification center, a banner
 // at the top right of the screen, a flash of the edges of the screen, a sound
 // and a voice. Banners and flashes are panels that do not take the focus, so
@@ -26,11 +26,11 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/events"
 	"github.com/wailsapp/wails/v3/pkg/services/notifications"
 
-	notify "github.com/ikawaha/climenole/gen/notify"
-	"github.com/ikawaha/climenole/internal/config"
-	"github.com/ikawaha/climenole/internal/forward"
-	"github.com/ikawaha/climenole/internal/server"
-	"github.com/ikawaha/climenole/internal/service"
+	notify "github.com/ikawaha/flapper/gen/notify"
+	"github.com/ikawaha/flapper/internal/config"
+	"github.com/ikawaha/flapper/internal/forward"
+	"github.com/ikawaha/flapper/internal/server"
+	"github.com/ikawaha/flapper/internal/service"
 )
 
 //go:embed assets
@@ -62,7 +62,7 @@ type app struct {
 }
 
 func main() {
-	addr := os.Getenv("CLIMENOLE_ADDR")
+	addr := os.Getenv("FLAPPER_ADDR")
 	if addr == "" {
 		addr = server.DefaultAddr
 	}
@@ -82,7 +82,7 @@ func main() {
 		return fmt.Sprintf(a.texts.stalled, minutes)
 	})
 	a.svc.SetSummary(func(n int) service.Notice {
-		return service.Notice{Title: "climenole", Message: fmt.Sprintf(a.texts.quietSummary, n),
+		return service.Notice{Title: "flapper", Message: fmt.Sprintf(a.texts.quietSummary, n),
 			Level: service.Info, Channels: []string{service.Banner, service.Sound}, Sound: "Glass"}
 	})
 
@@ -91,7 +91,7 @@ func main() {
 		log.Fatal(err)
 	}
 	a.wails = application.New(application.Options{
-		Name:        "climenole",
+		Name:        "flapper",
 		Description: "the flapper of Claude",
 		Services:    []application.Service{application.NewService(a.notes)},
 		Assets:      application.AssetOptions{Handler: http.FileServerFS(sub)},
@@ -107,7 +107,7 @@ func main() {
 	a.todo = newTodoWindow(a.wails, a.texts, a.svc, a.set.TodoOnTop)
 	a.tray = a.wails.SystemTray.New()
 	setTrayIcon(a.tray)
-	a.tray.SetTooltip("climenole")
+	a.tray.SetTooltip("flapper")
 	a.updateMenu()
 	a.svc.Watch(func(n *notify.Notification) {
 		// A notification acknowledged or snoozed (by a hook, by Claude, by
@@ -197,7 +197,7 @@ func (a *app) serve() {
 		a.updateMenu()
 		return
 	}
-	log.Printf("climenole serves http://%s/mcp", a.addr)
+	log.Printf("flapper serves http://%s/mcp", a.addr)
 	if err := server.Serve(context.Background(), l, server.New(a.svc, a.addr)); err != nil {
 		log.Printf("serve: %v", err)
 	}
@@ -235,42 +235,42 @@ func (a *app) notifyAllowed() bool {
 
 // onMessage takes the messages of the pages.
 func (a *app) onMessage(w application.Window, msg string, _ *application.OriginInfo) {
-	if os.Getenv("CLIMENOLE_DEBUG") != "" {
+	if os.Getenv("FLAPPER_DEBUG") != "" {
 		log.Printf("message from %s: %s", w.Name(), msg)
 	}
 	switch {
-	case strings.HasPrefix(msg, "climenole:size:"):
+	case strings.HasPrefix(msg, "flapper:size:"):
 		var height int
-		fmt.Sscan(strings.TrimPrefix(msg, "climenole:size:"), &height)
+		fmt.Sscan(strings.TrimPrefix(msg, "flapper:size:"), &height)
 		a.banner.resize(height)
-	case strings.HasPrefix(msg, "climenole:open:"):
+	case strings.HasPrefix(msg, "flapper:open:"):
 		var id int64
-		if _, err := fmt.Sscan(strings.TrimPrefix(msg, "climenole:open:"), &id); err == nil {
+		if _, err := fmt.Sscan(strings.TrimPrefix(msg, "flapper:open:"), &id); err == nil {
 			go a.open(id)
 		}
-	case strings.HasPrefix(msg, "climenole:todo:done:"):
+	case strings.HasPrefix(msg, "flapper:todo:done:"):
 		var id int64
-		if _, err := fmt.Sscan(strings.TrimPrefix(msg, "climenole:todo:done:"), &id); err == nil {
+		if _, err := fmt.Sscan(strings.TrimPrefix(msg, "flapper:todo:done:"), &id); err == nil {
 			go a.svc.Ack(context.Background(), &notify.AckPayload{ID: &id})
 		}
-	case strings.HasPrefix(msg, "climenole:todo:go:"):
+	case strings.HasPrefix(msg, "flapper:todo:go:"):
 		var id int64
-		if _, err := fmt.Sscan(strings.TrimPrefix(msg, "climenole:todo:go:"), &id); err == nil {
+		if _, err := fmt.Sscan(strings.TrimPrefix(msg, "flapper:todo:go:"), &id); err == nil {
 			go goBack(a.svc.Origin(id))
 		}
-	case msg == "climenole:todo:ontop:on", msg == "climenole:todo:ontop:off":
-		on := msg == "climenole:todo:ontop:on"
+	case msg == "flapper:todo:ontop:on", msg == "flapper:todo:ontop:off":
+		on := msg == "flapper:todo:ontop:on"
 		a.todo.setOnTop(on)
 		a.set.setTodoOnTop(on)
-	case strings.HasPrefix(msg, "climenole:ack:"):
+	case strings.HasPrefix(msg, "flapper:ack:"):
 		var id int64
-		if _, err := fmt.Sscan(strings.TrimPrefix(msg, "climenole:ack:"), &id); err == nil {
+		if _, err := fmt.Sscan(strings.TrimPrefix(msg, "flapper:ack:"), &id); err == nil {
 			go a.svc.Ack(context.Background(), &notify.AckPayload{ID: &id})
 		}
-	case strings.HasPrefix(msg, "climenole:snooze:"):
+	case strings.HasPrefix(msg, "flapper:snooze:"):
 		var id int64
 		var minutes int
-		if _, err := fmt.Sscanf(strings.TrimPrefix(msg, "climenole:snooze:"), "%d:%d", &id, &minutes); err == nil {
+		if _, err := fmt.Sscanf(strings.TrimPrefix(msg, "flapper:snooze:"), "%d:%d", &id, &minutes); err == nil {
 			go a.svc.Snooze(context.Background(), &notify.SnoozePayload{ID: id, Minutes: minutes})
 		}
 	}
@@ -307,8 +307,8 @@ func (a *app) onNotificationClicked(r notifications.NotificationResult) {
 	if r.Response.ActionIdentifier != notifications.DefaultActionIdentifier {
 		return
 	}
-	id, err := strconv.ParseInt(strings.TrimPrefix(r.Response.ID, "climenole-"), 10, 64)
-	if err != nil || !strings.HasPrefix(r.Response.ID, "climenole-") {
+	id, err := strconv.ParseInt(strings.TrimPrefix(r.Response.ID, "flapper-"), 10, 64)
+	if err != nil || !strings.HasPrefix(r.Response.ID, "flapper-") {
 		return
 	}
 	a.open(id)
@@ -385,11 +385,11 @@ func (a *app) updateMenu() {
 	for _, level := range []string{service.Info, service.Success, service.Warning, service.Error, service.Attention} {
 		level := level
 		test.Add(level).OnClick(func(*application.Context) {
-			go a.svc.Send(context.Background(), &notify.SendPayload{Message: tx.testMessage, Level: level, Source: ptr("climenole")})
+			go a.svc.Send(context.Background(), &notify.SendPayload{Message: tx.testMessage, Level: level, Source: ptr("flapper")})
 		})
 	}
 	m.Add(tx.copyMCP).OnClick(func(*application.Context) {
-		a.wails.Clipboard.SetText("claude mcp add --transport http --scope user climenole http://" + a.addr + "/mcp")
+		a.wails.Clipboard.SetText("claude mcp add --transport http --scope user flapper http://" + a.addr + "/mcp")
 	})
 	atLogin := m.AddCheckbox(tx.atLogin, false)
 	if on, err := a.wails.Autostart.IsEnabled(); err == nil {
@@ -415,12 +415,12 @@ func (a *app) updateMenu() {
 // updateTray shows in the menu bar whether the notifications are muted or
 // quiet, and how many TODOs are open.
 func (a *app) updateTray() {
-	label, tip := "", "climenole"
+	label, tip := "", "flapper"
 	switch until := a.svc.QuietUntil(); {
 	case a.svc.Muted():
-		label, tip = "×", "climenole: "+a.texts.muted
+		label, tip = "×", "flapper: "+a.texts.muted
 	case !until.IsZero():
-		label, tip = "z", "climenole: "+fmt.Sprintf(a.texts.quietNow, until.Local().Format("15:04"))
+		label, tip = "z", "flapper: "+fmt.Sprintf(a.texts.quietNow, until.Local().Format("15:04"))
 	}
 	if n := openTodos(a.svc.Todos()); n > 0 {
 		label = strings.TrimSpace(label + " " + strconv.Itoa(n))
@@ -486,9 +486,9 @@ func nextMorning(t time.Time) time.Time {
 	return m
 }
 
-// logLevel is debug with CLIMENOLE_DEBUG, for the log of Wails.
+// logLevel is debug with FLAPPER_DEBUG, for the log of Wails.
 func logLevel() slog.Level {
-	if os.Getenv("CLIMENOLE_DEBUG") != "" {
+	if os.Getenv("FLAPPER_DEBUG") != "" {
 		return slog.LevelDebug
 	}
 	return slog.LevelInfo

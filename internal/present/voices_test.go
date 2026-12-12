@@ -4,8 +4,8 @@ import "testing"
 
 func TestTextLang(t *testing.T) {
 	for text, want := range map[string]string{
-		"climenole: Approve the signature in 1Password": "en",
-		"climenole: 1Password で署名を承認する":                 "ja",
+		"flapper: Approve the signature in 1Password": "en",
+		"flapper: 1Password で署名を承認する":                 "ja",
 		"カタカナ":  "ja",
 		"漢字":    "ja",
 		"123 !": "",

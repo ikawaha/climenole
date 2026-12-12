@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-// The bundle identifiers of the terminal apps whose tabs climenole finds by
+// The bundle identifiers of the terminal apps whose tabs flapper finds by
 // the terminal device.
 const (
 	appleTerminal = "com.apple.Terminal"

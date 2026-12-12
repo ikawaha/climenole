@@ -1,4 +1,4 @@
-// The REST API of climenole, at the address of the preferences.
+// The REST API of flapper, at the address of the preferences.
 import { getPreferenceValues, showToast, Toast } from "@raycast/api";
 
 export const base = () => `http://${getPreferenceValues<{ address?: string }>().address || "127.0.0.1:7320"}`;
@@ -27,7 +27,7 @@ export async function attempt(title: string, f: () => Promise<void>) {
   }
 }
 
-// notKnown tells that climenole does not know where the session runs, as
+// notKnown tells that flapper does not know where the session runs, as
 // after it ended; action is what the toast offers instead, such as to mark
 // the TODO as done.
 export const notKnown = (action?: Toast.ActionOptions) =>
@@ -36,7 +36,7 @@ export const notKnown = (action?: Toast.ActionOptions) =>
     title: "Where the session runs is not known",
     message: action
       ? "The session may have ended. The hooks of Claude Code tell where it runs."
-      : "The hooks of Claude Code tell it, to the app of climenole.",
+      : "The hooks of Claude Code tell it, to the app of flapper.",
     primaryAction: action,
   });
 

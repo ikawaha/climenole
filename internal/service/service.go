@@ -13,7 +13,7 @@ import (
 	"sync"
 	"time"
 
-	notify "github.com/ikawaha/climenole/gen/notify"
+	notify "github.com/ikawaha/flapper/gen/notify"
 )
 
 // The channels a notification can be told on.
@@ -223,7 +223,7 @@ func New(p Presenter) *Service {
 		},
 		after: func(d time.Duration, f func()) Timer { return time.AfterFunc(d, f) },
 		summary: func(n int) Notice {
-			return Notice{Title: "climenole", Message: fmt.Sprintf("%d notifications came while it was quiet", n),
+			return Notice{Title: "flapper", Message: fmt.Sprintf("%d notifications came while it was quiet", n),
 				Level: Info, Channels: []string{Banner}}
 		},
 	}

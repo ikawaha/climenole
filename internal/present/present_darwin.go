@@ -7,7 +7,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/ikawaha/climenole/internal/service"
+	"github.com/ikawaha/flapper/internal/service"
 )
 
 // notifyCenter shows n in the notification center with osascript. The texts

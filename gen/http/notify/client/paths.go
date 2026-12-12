@@ -3,7 +3,7 @@
 // HTTP request path constructors for the notify service.
 //
 // Command:
-// $ goa gen github.com/ikawaha/climenole/design
+// $ goa gen github.com/ikawaha/flapper/design
 
 package client
 

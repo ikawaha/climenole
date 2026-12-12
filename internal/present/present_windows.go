@@ -9,7 +9,7 @@ import (
 
 	"git.sr.ht/~jackmordaunt/go-toast/v2"
 
-	"github.com/ikawaha/climenole/internal/service"
+	"github.com/ikawaha/flapper/internal/service"
 )
 
 // notifyCenter shows n as a toast, silent: the sound channel plays the
@@ -19,7 +19,7 @@ func notifyCenter(n service.Notice) bool {
 	if w := n.Where(); w != "" {
 		title += " — " + w
 	}
-	t := toast.Notification{AppID: "climenole", Title: title, Body: n.Text(), Audio: toast.Silent, Duration: toast.Short}
+	t := toast.Notification{AppID: "flapper", Title: title, Body: n.Text(), Audio: toast.Silent, Duration: toast.Short}
 	if n.Sticky() {
 		t.Duration = toast.Long
 	}
@@ -33,8 +33,8 @@ func notifyCenter(n service.Notice) bool {
 // The scripts of PowerShell, which read the file and the text from the
 // environment: they are never a part of a script.
 const (
-	soundScript  = `(New-Object Media.SoundPlayer $env:CLIMENOLE_SOUND_FILE).PlaySync()`
-	speechScript = `Add-Type -AssemblyName System.Speech; (New-Object System.Speech.Synthesis.SpeechSynthesizer).Speak($env:CLIMENOLE_SPEECH)`
+	soundScript  = `(New-Object Media.SoundPlayer $env:FLAPPER_SOUND_FILE).PlaySync()`
+	speechScript = `Add-Type -AssemblyName System.Speech; (New-Object System.Speech.Synthesis.SpeechSynthesizer).Speak($env:FLAPPER_SPEECH)`
 )
 
 // powershell runs script with the variables env.
@@ -51,10 +51,10 @@ func soundCommand(name string) *exec.Cmd {
 	if _, err := os.Stat(file); err != nil {
 		file = filepath.Join(dir, windowsSounds["Glass"])
 	}
-	return powershell(context.Background(), soundScript, "CLIMENOLE_SOUND_FILE="+file)
+	return powershell(context.Background(), soundScript, "FLAPPER_SOUND_FILE="+file)
 }
 
 // speechCommand reads text aloud by System.Speech.
 func speechCommand(ctx context.Context, text string) *exec.Cmd {
-	return powershell(ctx, speechScript, "CLIMENOLE_SPEECH="+text)
+	return powershell(ctx, speechScript, "FLAPPER_SPEECH="+text)
 }

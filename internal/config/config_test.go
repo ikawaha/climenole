@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ikawaha/climenole/internal/service"
+	"github.com/ikawaha/flapper/internal/service"
 )
 
 func TestLoadMissingIsDefaults(t *testing.T) {
@@ -158,7 +158,7 @@ func TestPaths(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home) // the home directory on Windows
-	for _, k := range []string{"CLIMENOLE_CONFIG", "CLIMENOLE_SETTINGS", "XDG_CONFIG_HOME", "XDG_STATE_HOME"} {
+	for _, k := range []string{"FLAPPER_CONFIG", "FLAPPER_SETTINGS", "XDG_CONFIG_HOME", "XDG_STATE_HOME"} {
 		t.Setenv(k, "")
 	}
 	check := func(name string, f func() (string, error), want string) {
@@ -168,24 +168,24 @@ func TestPaths(t *testing.T) {
 			t.Errorf("%s: %q, %v; want %q", name, got, err, want)
 		}
 	}
-	check("config", Path, filepath.Join(home, ".config", "climenole", "config.yaml"))
-	check("state", StatePath, filepath.Join(home, ".local", "state", "climenole", "state.json"))
-	check("todos", TodosPath, filepath.Join(home, ".local", "state", "climenole", "todos.json"))
+	check("config", Path, filepath.Join(home, ".config", "flapper", "config.yaml"))
+	check("state", StatePath, filepath.Join(home, ".local", "state", "flapper", "state.json"))
+	check("todos", TodosPath, filepath.Join(home, ".local", "state", "flapper", "todos.json"))
 
 	x := t.TempDir() // absolute on each system
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(x, "config"))
 	t.Setenv("XDG_STATE_HOME", filepath.Join(x, "state"))
-	check("config with XDG", Path, filepath.Join(x, "config", "climenole", "config.yaml"))
-	check("state with XDG", StatePath, filepath.Join(x, "state", "climenole", "state.json"))
+	check("config with XDG", Path, filepath.Join(x, "config", "flapper", "config.yaml"))
+	check("state with XDG", StatePath, filepath.Join(x, "state", "flapper", "state.json"))
 
 	// A relative XDG directory is ignored, as the specification says.
 	t.Setenv("XDG_CONFIG_HOME", "relative")
-	check("config with a relative XDG", Path, filepath.Join(home, ".config", "climenole", "config.yaml"))
+	check("config with a relative XDG", Path, filepath.Join(home, ".config", "flapper", "config.yaml"))
 
-	t.Setenv("CLIMENOLE_CONFIG", filepath.Join(x, "c.yaml"))
-	t.Setenv("CLIMENOLE_SETTINGS", filepath.Join(x, "s.json"))
-	check("config by CLIMENOLE_CONFIG", Path, filepath.Join(x, "c.yaml"))
-	check("state by CLIMENOLE_SETTINGS", StatePath, filepath.Join(x, "s.json"))
+	t.Setenv("FLAPPER_CONFIG", filepath.Join(x, "c.yaml"))
+	t.Setenv("FLAPPER_SETTINGS", filepath.Join(x, "s.json"))
+	check("config by FLAPPER_CONFIG", Path, filepath.Join(x, "c.yaml"))
+	check("state by FLAPPER_SETTINGS", StatePath, filepath.Join(x, "s.json"))
 }
 
 func TestForwardRule(t *testing.T) {

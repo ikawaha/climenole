@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	notify "github.com/ikawaha/climenole/gen/notify"
-	"github.com/ikawaha/climenole/internal/service"
+	notify "github.com/ikawaha/flapper/gen/notify"
+	"github.com/ikawaha/flapper/internal/service"
 )
 
 func todoAt(id int64, at string, ackedAt string) *notify.Notification {

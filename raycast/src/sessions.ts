@@ -1,4 +1,4 @@
-// The sessions of Claude, as climenole keeps them, and their sections in the
+// The sessions of Claude, as flapper keeps them, and their sections in the
 // list of the TODOs.
 import { Color, Icon } from "@raycast/api";
 

@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="assets/logo/icon.png" width="128" height="128" alt="climenole: グランヴィルが描いたラピュータの叩き役のうち、袋のついた棒をかついだ叩き役と、その袋が耳元に届いた主人の部分">
+  <img src="assets/logo/icon.png" width="128" height="128" alt="flapper: グランヴィルが描いたラピュータの叩き役のうち、袋のついた棒をかついだ叩き役と、その袋が耳元に届いた主人の部分">
 </p>
 
-<h1 align="center">climenole</h1>
+<h1 align="center">flapper</h1>
 
 <blockquote>
   <p>それから、召使の服装をした男たちは、短い棒の先に、膀胱をふくらませたものをつけて持ち歩いています。そんな男たちも、だいぶいました。これはあとで知ったのですが、この膀胱の中には、乾いた豆と小石が少しばかり入っています。</p>
@@ -29,26 +29,26 @@
 
 ---
 
-climenole は、Claude Code からの通知を Mac で受け取るメニューバーアプリです。Claude は MCP の道具 `notify` を呼ぶだけ。climenole が、その重さに合わせて、通知センター・画面右上のバナー・画面の縁の光・音・読み上げのどれで知らせるかを決めます。
+flapper は、Claude Code からの通知を Mac で受け取るメニューバーアプリです。Claude は MCP の道具 `notify` を呼ぶだけ。flapper が、その重さに合わせて、通知センター・画面右上のバナー・画面の縁の光・音・読み上げのどれで知らせるかを決めます。
 
 <p align="center">
   <img src="assets/images/hero-ja.svg" width="820" alt="Claude が git push の許可を待ち始めると、画面の縁が青く光り、右上に「Waiting for you」のバナーが出て、Ping の音が鳴る">
 </p>
 
-## なぜ climenole か
+## なぜ flapper か
 
 Claude に長い作業を頼んで別の窓に移ると、終わったことにも、許可を求めて止まっていることにも気づけません。ターミナルのベルは、窓が隠れていれば聞こえません。
 
 - **Claude が自分で知らせる** — MCP の instructions で「長い作業の終わり、失敗、ユーザーを待ち始めたときに一度だけ」と伝えています。メッセージは Claude が書くので、何が起きて何をしてほしいかが一目で分かります
 - **重さで知らせ方が変わる** — 終わっただけなら通知と音、許可を待っているならクリックするまで残るバナーと画面の光。どのセッションからかは `source`（プロジェクト名）で分かります
 - **手を止めない** — バナーと光はフォーカスを奪わないパネルです。入力中のキーを取らず、光はクリックを素通りさせます。フルスクリーンのアプリの上にも、どのデスクトップにも出ます
-- **フックでも確実に** — Claude Code の `Notification` / `Stop` フックから `climenole hook` を呼べば、Claude が道具を呼び忘れても知らせます。同じ通知が 3 秒以内に重なれば 1 回にまとめます
+- **フックでも確実に** — Claude Code の `Notification` / `Stop` フックから `flapper hook` を呼べば、Claude が道具を呼び忘れても知らせます。同じ通知が 3 秒以内に重なれば 1 回にまとめます
 
 ```mermaid
 flowchart LR
   C["🤖 Claude Code"] -->|"MCP: notify"| S
   H["🪝 フック · ⌨️ CLI"] -->|"REST"| S
-  subgraph A["🎈 climenole（メニューバー）"]
+  subgraph A["🎈 flapper（メニューバー）"]
     S["127.0.0.1:7320"] --> L{"level"}
   end
   L --> N["🔔 通知センター"]
@@ -75,13 +75,13 @@ flowchart LR
 { "message": "本番のマイグレーションの承認を待っています", "level": "attention", "repeat": { "every_minutes": 10, "for_minutes": 60 } }
 ```
 
-**しばらく静かに**: 会議中などは、メニューの「しばらく静かに」（30 分・1 時間・2 時間・朝 9 時まで）か `climenole quiet 1h` で、通知を止められます。その間の通知は履歴に残り、繰り返しやスヌーズも知らせません。明けたときに、まだ確認されていないものを「静かにしている間に N 件の通知がありました」とまとめて 1 回知らせます。アプリを再起動しても続き、メニューバーの風船の横に `z` が付きます。Claude には notify の結果の `muted` と `quiet_until` で、届かなかったことが分かります。解除するまで止める「ミュート」もあります。
+**しばらく静かに**: 会議中などは、メニューの「しばらく静かに」（30 分・1 時間・2 時間・朝 9 時まで）か `flapper quiet 1h` で、通知を止められます。その間の通知は履歴に残り、繰り返しやスヌーズも知らせません。明けたときに、まだ確認されていないものを「静かにしている間に N 件の通知がありました」とまとめて 1 回知らせます。アプリを再起動しても続き、メニューバーの風船の横に `z` が付きます。Claude には notify の結果の `muted` と `quiet_until` で、届かなかったことが分かります。解除するまで止める「ミュート」もあります。
 
 `channels`（`notification` / `banner` / `flash` / `sound` / `speech`）と `sound` を渡せば、その通知だけ知らせ方を変えられます。level ごとの既定は[設定](#設定)で変えられます。通知センターが許可されていないときは、通知の代わりにバナーで知らせます。 macOS の `speech` はシステムの声で読みます。システムと違う言語の文（日本語の Mac で英語の文など）は、その言語の声（Samantha、Kyoko）で読みます。
 
 ## 設定
 
-知らせ方は `~/.config/climenole/config.yaml` で変えられます（`$XDG_CONFIG_HOME/climenole/config.yaml`。`CLIMENOLE_CONFIG` で別の場所も）。書かなかった項目は既定のままです。書き換えれば、アプリも `climenole serve` も再起動なしで反映します。
+知らせ方は `~/.config/flapper/config.yaml` で変えられます（`$XDG_CONFIG_HOME/flapper/config.yaml`。`FLAPPER_CONFIG` で別の場所も）。書かなかった項目は既定のままです。書き換えれば、アプリも `flapper serve` も再起動なしで反映します。
 
 ```yaml
 levels:
@@ -101,15 +101,15 @@ banner:
 ディスプレイが複数あるときは、光はすべての画面の縁に、バナーはマウスのある画面に出ます。
 
 ```sh
-climenole config -init   # 例を書き出す
-climenole config         # 設定を確かめ、level ごとの知らせ方を表示する
+flapper config -init   # 例を書き出す
+flapper config         # 設定を確かめ、level ごとの知らせ方を表示する
 ```
 
-誤りのある設定（知らない項目、存在しないチャンネルや音）は使わず、前の設定のまま動きます。アプリはメニューに、`climenole serve` はログに理由を出します。
+誤りのある設定（知らない項目、存在しないチャンネルや音）は使わず、前の設定のまま動きます。アプリはメニューに、`flapper serve` はログに理由を出します。
 
 ### TODO
 
-ユーザーがすることのある `error` と `attention` の通知は、確認するまで TODO になります。メニューの **TODO (N)…** で窓を開くと一覧が出ます。済んだらチェックを付け、行をクリックすると通知の来たアプリに戻ります。メニューバーの風船の横に、残っている数が出ます。TODO は `~/.local/state/climenole/todos.json` に保存され、再起動しても残ります。済んだものは 3 日間、下に残ります。
+ユーザーがすることのある `error` と `attention` の通知は、確認するまで TODO になります。メニューの **TODO (N)…** で窓を開くと一覧が出ます。済んだらチェックを付け、行をクリックすると通知の来たアプリに戻ります。メニューバーの風船の横に、残っている数が出ます。TODO は `~/.local/state/flapper/todos.json` に保存され、再起動しても残ります。済んだものは 3 日間、下に残ります。
 
 窓の右上の 📌 で、窓をほかのアプリより手前に出したままにできます。
 
@@ -123,55 +123,55 @@ cd raycast && npm install && npm run dev   # Raycast に読み込む。Ctrl-C �
 
 更新するときは、インストールスクリプトを `-raycast` を付けてもう一度実行します（または `git pull` して上のコマンド）。
 
-REST API の `GET /api/todos`・`POST /api/notifications/{id}/go-back`・`GET /api/sessions`・`POST /api/sessions/go-back` を使います。セッションに戻るには、climenole のアプリ（`climenole serve` ではなく）と、フックが知らせるセッションの居場所が要ります。
+REST API の `GET /api/todos`・`POST /api/notifications/{id}/go-back`・`GET /api/sessions`・`POST /api/sessions/go-back` を使います。セッションに戻るには、flapper のアプリ（`flapper serve` ではなく）と、フックが知らせるセッションの居場所が要ります。
 
 ### 離席中はスマホへ転送する
 
-climenole は自分では Mac の外に何も送りません。コマンドを書いておくと、Mac が 5 分使われていないときに、`error` と `attention` の通知でそのコマンドを実行します。転送先は [ntfy](https://ntfy.sh)、Pushover、Slack の Webhook など、コマンドで送れるものなら何でも使えます。
+flapper は自分では Mac の外に何も送りません。コマンドを書いておくと、Mac が 5 分使われていないときに、`error` と `attention` の通知でそのコマンドを実行します。転送先は [ntfy](https://ntfy.sh)、Pushover、Slack の Webhook など、コマンドで送れるものなら何でも使えます。
 
 ```yaml
 forward:
-  command: curl -fsS -H "Title: $CLIMENOLE_TITLE" -d "$CLIMENOLE_MESSAGE" https://ntfy.sh/<長いランダムなトピック>
+  command: curl -fsS -H "Title: $FLAPPER_TITLE" -d "$FLAPPER_MESSAGE" https://ntfy.sh/<長いランダムなトピック>
   levels: [error, attention]   # 既定
   away_minutes: 5              # 0 ならいつでも転送する
 ```
 
-- 通知の中身は環境変数 `CLIMENOLE_ID`・`CLIMENOLE_LEVEL`・`CLIMENOLE_TITLE`・`CLIMENOLE_MESSAGE`・`CLIMENOLE_TODO`・`CLIMENOLE_SOURCE`・`CLIMENOLE_AT` で渡します。`"$CLIMENOLE_MESSAGE"` のように引用符で囲んで使ってください。文字列がコマンドに埋め込まれることはありません
-- コマンドはホームディレクトリで `/bin/sh -c` で実行します（Windows では PowerShell で実行するので、`$env:CLIMENOLE_MESSAGE` のように書きます）。1 つずつ順に、最長 1 分です。`channels: []` の level も転送します。ミュート中・しばらく静かにしている間は転送しません
-- Claude の書いた内容が Mac の外に出ます。見られて困る内容がありうるなら、タイトルだけ送ってください。ntfy.sh のトピックは名前を知っていれば誰でも読めるので、長くランダムな名前にしてください。コマンドに秘密が含まれるなら設定ファイルを `chmod 600` に。`climenole config` は、ほかの人が読めるときに警告します
+- 通知の中身は環境変数 `FLAPPER_ID`・`FLAPPER_LEVEL`・`FLAPPER_TITLE`・`FLAPPER_MESSAGE`・`FLAPPER_TODO`・`FLAPPER_SOURCE`・`FLAPPER_AT` で渡します。`"$FLAPPER_MESSAGE"` のように引用符で囲んで使ってください。文字列がコマンドに埋め込まれることはありません
+- コマンドはホームディレクトリで `/bin/sh -c` で実行します（Windows では PowerShell で実行するので、`$env:FLAPPER_MESSAGE` のように書きます）。1 つずつ順に、最長 1 分です。`channels: []` の level も転送します。ミュート中・しばらく静かにしている間は転送しません
+- Claude の書いた内容が Mac の外に出ます。見られて困る内容がありうるなら、タイトルだけ送ってください。ntfy.sh のトピックは名前を知っていれば誰でも読めるので、長くランダムな名前にしてください。コマンドに秘密が含まれるなら設定ファイルを `chmod 600` に。`flapper config` は、ほかの人が読めるときに警告します
 
 ## はじめかた
 
 **1. アプリを入れる**
 
-アプリはまだ配布していません。インストールスクリプトがソースからビルドし、`climenole` コマンドと一緒に `/Applications` に入れて起動します。もう一度実行すれば、両方を更新します。Go 1.27 以上、git、Xcode Command Line Tools が要ります。
+アプリはまだ配布していません。インストールスクリプトがソースからビルドし、`flapper` コマンドと一緒に `/Applications` に入れて起動します。もう一度実行すれば、両方を更新します。Go 1.27 以上、git、Xcode Command Line Tools が要ります。
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/ikawaha/climenole/main/app/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/ikawaha/flapper/main/app/install.sh | sh
 ```
 
 クローンしたリポジトリで、スクリプトを読んでから `./app/install.sh` を実行してもかまいません。`-user` を付けると `~/Applications` に入れます。Raycast が入っていれば、[Raycast の拡張](#todo)も読み込むかを尋ねます。`-raycast` で尋ねずに読み込み、`-no-raycast` で尋ねません。ref を渡すと（`sh -s -- main`）ビルドするものを選べます。既定は最新のリリースで、リリースがまだないうちは `main` です。
 
-メニューバーに叩き役が現れ、`127.0.0.1:7320` で MCP サーバーを開きます。メニューには、最近の通知、ミュート、試しの通知、登録コマンドのコピー、ログイン時の起動があります。通知センターを使うには、システム設定 › 通知 で climenole を許可してください。
+メニューバーに叩き役が現れ、`127.0.0.1:7320` で MCP サーバーを開きます。メニューには、最近の通知、ミュート、試しの通知、登録コマンドのコピー、ログイン時の起動があります。通知センターを使うには、システム設定 › 通知 で flapper を許可してください。
 
 **2. Claude Code に登録する**
 
 ```sh
-climenole mcp -add
-# = claude mcp add --transport http --scope user climenole http://127.0.0.1:7320/mcp
+flapper mcp -add
+# = claude mcp add --transport http --scope user flapper http://127.0.0.1:7320/mcp
 ```
 
 **3. 試す**
 
 ```sh
-climenole send -level attention -source myproj "レビューをお願いします"
+flapper send -level attention -source myproj "レビューをお願いします"
 ```
 
 あとは Claude に長い作業を頼んで、別の窓へどうぞ。
 
 ### Windows と Linux
 
-`climenole serve` は、アプリなしでも同じ MCP の道具と API を Windows と Linux で提供し、その OS にあるもので知らせます。バナーと光はないので、その level は通知で知らせます。
+`flapper serve` は、アプリなしでも同じ MCP の道具と API を Windows と Linux で提供し、その OS にあるもので知らせます。バナーと光はないので、その level は通知で知らせます。
 
 | | 通知 | 音 | 読み上げ |
 |---|---|---|---|
@@ -181,7 +181,7 @@ climenole send -level attention -source myproj "レビューをお願いしま�
 
 音の名前は macOS のもの（`Glass`、`Ping` など）のままで、それぞれの OS で近い音を鳴らします。`forward.away_minutes` が使われていない時間を判断できるのは macOS だけで、ほかの OS ではいつでも転送します。
 
-Claude Code を WSL の中で、climenole を Windows で動かすときは、WSL から Windows の `127.0.0.1` に届くように、ミラーモードのネットワーク（`.wslconfig` の `networkingMode=mirrored`）にしてください。
+Claude Code を WSL の中で、flapper を Windows で動かすときは、WSL から Windows の `127.0.0.1` に届くように、ミラーモードのネットワーク（`.wslconfig` の `networkingMode=mirrored`）にしてください。
 
 ### Windows と Linux のアプリ
 
@@ -189,8 +189,8 @@ Claude Code を WSL の中で、climenole を Windows で動かすときは、WS
 
 ```sh
 cd app
-go build -ldflags "-H windowsgui" -o climenole-app.exe .   # Windows: WebView2 ランタイムが要ります（Windows 11 には入っています）
-go build -o climenole-app .                                # Linux: GTK 4 と WebKitGTK 6.0 が要ります（libgtk-4-dev、libwebkitgtk-6.0-dev）
+go build -ldflags "-H windowsgui" -o flapper-app.exe .   # Windows: WebView2 ランタイムが要ります（Windows 11 には入っています）
+go build -o flapper-app .                                # Linux: GTK 4 と WebKitGTK 6.0 が要ります（libgtk-4-dev、libwebkitgtk-6.0-dev）
 ```
 
 - トレイの風船は青です（テンプレートのアイコンがないため）。TODO の数はツールチップに出ます
@@ -205,12 +205,12 @@ Claude Code のイベントで確実に知らせたいときは、`~/.claude/set
 ```json
 {
   "hooks": {
-    "Notification": [{ "hooks": [{ "type": "command", "command": "climenole hook" }] }],
-    "Stop": [{ "hooks": [{ "type": "command", "command": "climenole hook" }] }],
-    "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "climenole hook" }] }],
-    "PreToolUse": [{ "hooks": [{ "type": "command", "command": "climenole hook" }] }],
-    "PostToolUse": [{ "hooks": [{ "type": "command", "command": "climenole hook" }] }],
-    "SessionEnd": [{ "hooks": [{ "type": "command", "command": "climenole hook" }] }]
+    "Notification": [{ "hooks": [{ "type": "command", "command": "flapper hook" }] }],
+    "Stop": [{ "hooks": [{ "type": "command", "command": "flapper hook" }] }],
+    "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "flapper hook" }] }],
+    "PreToolUse": [{ "hooks": [{ "type": "command", "command": "flapper hook" }] }],
+    "PostToolUse": [{ "hooks": [{ "type": "command", "command": "flapper hook" }] }],
+    "SessionEnd": [{ "hooks": [{ "type": "command", "command": "flapper hook" }] }]
   }
 }
 ```
@@ -241,11 +241,11 @@ hooks:
   stall_minutes: 5
 ```
 
-セッションは `source`（セッションを始めたディレクトリ `CLAUDE_PROJECT_DIR` の名前。Claude が途中で `cd` しても別のセッションになりません）と、フックが知らせる Claude Code のセッションの ID で見分けます。同じディレクトリの 2 つのセッションは別のセッションで、片方で返事をしても、消えるのはそのセッションの通知だけです。Claude がツールで送る通知には ID がないので、同じ source のうち最後に動いたセッションのものとし、その source のどのセッションで返事をしても消えます。同じターミナルで新しいセッションが始まると（`/clear`）、前のセッションは終わりです。`UserPromptSubmit` と `PostToolUse` があれば、返事をしたのにバナーが残ったり、スヌーズした通知が鳴り直したりしません。権限の確認を許可しても `UserPromptSubmit` は動かないので、許可待ちの通知を消すには `PostToolUse` も要ります（ツールのたびに動くので、`climenole hook` が 1 回ずつ起動します）。`SessionEnd` があれば、終わったセッションの TODO が、答える人のいないまま残りません。Claude が道具で送ったものも、同じ source のセッションがほかに残っていなければ消えます。kill されたセッションでは `SessionEnd` は動かないので、その TODO は手で済みにしてください（Raycast の ⌘D、または戻れなかったときのトーストから）。
+セッションは `source`（セッションを始めたディレクトリ `CLAUDE_PROJECT_DIR` の名前。Claude が途中で `cd` しても別のセッションになりません）と、フックが知らせる Claude Code のセッションの ID で見分けます。同じディレクトリの 2 つのセッションは別のセッションで、片方で返事をしても、消えるのはそのセッションの通知だけです。Claude がツールで送る通知には ID がないので、同じ source のうち最後に動いたセッションのものとし、その source のどのセッションで返事をしても消えます。同じターミナルで新しいセッションが始まると（`/clear`）、前のセッションは終わりです。`UserPromptSubmit` と `PostToolUse` があれば、返事をしたのにバナーが残ったり、スヌーズした通知が鳴り直したりしません。権限の確認を許可しても `UserPromptSubmit` は動かないので、許可待ちの通知を消すには `PostToolUse` も要ります（ツールのたびに動くので、`flapper hook` が 1 回ずつ起動します）。`SessionEnd` があれば、終わったセッションの TODO が、答える人のいないまま残りません。Claude が道具で送ったものも、同じ source のセッションがほかに残っていなければ消えます。kill されたセッションでは `SessionEnd` は動かないので、その TODO は手で済みにしてください（Raycast の ⌘D、または戻れなかったときのトーストから）。
 
-フックはセッションの git のブランチも知らせます。バナー・通知・TODO の窓に「climenole · feat/todo」のように source と並べて出し、source ごとに色を付けます。TODO の窓は source ごとにまとめて並べます。またフックは、セッションが動いているアプリ（ターミナル。`__CFBundleIdentifier` から）も知らせます。climenole はそれを source ごとに覚えておき、バナーや通知センターの通知をクリックすると、そのアプリを前面に出します。Claude が道具で送った通知も同じです。Herdr・Terminal・iTerm2 では、そのセッションのターミナル（タブ）まで戻ります（フックが Herdr の `HC_TERMINAL_ID`、または Claude Code の端末デバイスを知らせます）。Terminal と iTerm2 は、初回に climenole からの操作を許可するか尋ねられます。`UserPromptSubmit` と `PostToolUse` もこれらを知らせるので、アプリを再起動しても、返事をするかツールが動けば、すぐにセッションの居場所が分かります。バナーの × は閉じるだけです。
+フックはセッションの git のブランチも知らせます。バナー・通知・TODO の窓に「flapper · feat/todo」のように source と並べて出し、source ごとに色を付けます。TODO の窓は source ごとにまとめて並べます。またフックは、セッションが動いているアプリ（ターミナル。`__CFBundleIdentifier` から）も知らせます。flapper はそれを source ごとに覚えておき、バナーや通知センターの通知をクリックすると、そのアプリを前面に出します。Claude が道具で送った通知も同じです。Herdr・Terminal・iTerm2 では、そのセッションのターミナル（タブ）まで戻ります（フックが Herdr の `HC_TERMINAL_ID`、または Claude Code の端末デバイスを知らせます）。Terminal と iTerm2 は、初回に flapper からの操作を許可するか尋ねられます。`UserPromptSubmit` と `PostToolUse` もこれらを知らせるので、アプリを再起動しても、返事をするかツールが動けば、すぐにセッションの居場所が分かります。バナーの × は閉じるだけです。
 
-`climenole hook` は、climenole が動いていなくても失敗せず（終了コード 0）、Claude を止めません。`-level`・`-message`・`-channel` で上書きできます。
+`flapper hook` は、flapper が動いていなくても失敗せず（終了コード 0）、Claude を止めません。`-level`・`-message`・`-channel` で上書きできます。
 
 ### 1Password がコミットの署名を待っているとき
 
@@ -253,7 +253,7 @@ git のコミットを 1Password で署名している（`gpg.ssh.program` が `
 
 ```sh
 mkdir -p ~/.claude/hooks
-curl -fsSL https://raw.githubusercontent.com/ikawaha/climenole/main/examples/1password-wait.sh -o ~/.claude/hooks/1password-wait.sh
+curl -fsSL https://raw.githubusercontent.com/ikawaha/flapper/main/examples/1password-wait.sh -o ~/.claude/hooks/1password-wait.sh
 ```
 
 ```json
@@ -265,18 +265,18 @@ curl -fsSL https://raw.githubusercontent.com/ikawaha/climenole/main/examples/1pa
 ## CLI
 
 ```sh
-climenole serve                         # アプリなしで待ち受ける（Windows と Linux でも）
-climenole send [-level L] [-title T] [-source S] [-channel C,...] [-sound NAME] MESSAGE
-climenole hook                          # フックの入力（stdin）から知らせる・確認済みにする
-climenole send -repeat-every 10 -repeat-for 60 -level attention MESSAGE   # 確認されるまで 10 分ごとに
-climenole ack ID | -source S            # 通知を確認済みにする（-source でそのセッションの全部）
-climenole snooze ID MINUTES             # 通知を何分後かにもう一度知らせる
-climenole quiet [1h30m | 90 | off]      # しばらく静かにする・やめる（引数なしで今の状態）
-climenole mcp [-add] [-scope user]      # Claude Code への登録コマンド
-climenole config [-init]                # 設定を確かめる（-init で例を書き出す）
+flapper serve                         # アプリなしで待ち受ける（Windows と Linux でも）
+flapper send [-level L] [-title T] [-source S] [-channel C,...] [-sound NAME] MESSAGE
+flapper hook                          # フックの入力（stdin）から知らせる・確認済みにする
+flapper send -repeat-every 10 -repeat-for 60 -level attention MESSAGE   # 確認されるまで 10 分ごとに
+flapper ack ID | -source S            # 通知を確認済みにする（-source でそのセッションの全部）
+flapper snooze ID MINUTES             # 通知を何分後かにもう一度知らせる
+flapper quiet [1h30m | 90 | off]      # しばらく静かにする・やめる（引数なしで今の状態）
+flapper mcp [-add] [-scope user]      # Claude Code への登録コマンド
+flapper config [-init]                # 設定を確かめる（-init で例を書き出す）
 ```
 
-待ち受けるアドレスは `CLIMENOLE_ADDR` で変えられます（ループバックのみ）。
+待ち受けるアドレスは `FLAPPER_ADDR` で変えられます（ループバックのみ）。
 
 ## しくみ
 
@@ -287,9 +287,9 @@ design/            Goa + goa-ai の設計（notify サービス、MCP の道具 
 gen/               生成コード（手で編集しない）
 internal/service   履歴、level ごとの既定、ミュート、重複の抑止
 internal/server    REST（/api/notifications）と MCP（/mcp）
-internal/config    設定（~/.config/climenole/config.yaml）と状態（~/.local/state/climenole/state.json）の場所、設定の読み込みと監視
+internal/config    設定（~/.config/flapper/config.yaml）と状態（~/.local/state/flapper/state.json）の場所、設定の読み込みと監視
 internal/present   osascript · afplay · say による提示（アプリなしのとき）
-cmd/climenole      CLI
+cmd/flapper      CLI
 app/               Wails v3 のメニューバーアプリ（バナー、画面の光、通知センター）
 ```
 
@@ -299,12 +299,12 @@ app/               Wails v3 のメニューバーアプリ（バナー、画面�
 ## 開発
 
 ```sh
-go run goa.design/goa/v3/cmd/goa gen github.com/ikawaha/climenole/design
+go run goa.design/goa/v3/cmd/goa gen github.com/ikawaha/flapper/design
 go test ./...
 (cd app && go vet -tags private_mac_apis .)
 ```
 
-アプリは `private_mac_apis` タグでビルドします（バナーと光の WebView の背景を透明にするため。`app/build.sh` が付けます）。`CLIMENOLE_DEBUG=1` で Wails のデバッグログを出します。
+アプリは `private_mac_apis` タグでビルドします（バナーと光の WebView の背景を透明にするため。`app/build.sh` が付けます）。`FLAPPER_DEBUG=1` で Wails のデバッグログを出します。
 
 ## クレジット
 

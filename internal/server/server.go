@@ -15,16 +15,16 @@ import (
 	goahttp "goa.design/goa/v3/http"
 	goa "goa.design/goa/v3/pkg"
 
-	genhttp "github.com/ikawaha/climenole/gen/http/notify/server"
-	mcpnotifysvr "github.com/ikawaha/climenole/gen/jsonrpc/mcp_notify/server"
-	mcpnotify "github.com/ikawaha/climenole/gen/mcp_notify"
-	notify "github.com/ikawaha/climenole/gen/notify"
+	genhttp "github.com/ikawaha/flapper/gen/http/notify/server"
+	mcpnotifysvr "github.com/ikawaha/flapper/gen/jsonrpc/mcp_notify/server"
+	mcpnotify "github.com/ikawaha/flapper/gen/mcp_notify"
+	notify "github.com/ikawaha/flapper/gen/notify"
 )
 
-// DefaultAddr is the address climenole listens on.
+// DefaultAddr is the address flapper listens on.
 const DefaultAddr = "127.0.0.1:7320"
 
-var errMCPFailed = errors.New("the notification failed; see the log of climenole")
+var errMCPFailed = errors.New("the notification failed; see the log of flapper")
 
 // New returns the handler of svc for the address addr.
 func New(svc notify.Service, addr string) http.Handler {
@@ -82,7 +82,7 @@ func Listen(addr string) (net.Listener, error) {
 		return nil, err
 	}
 	if ip := net.ParseIP(host); host != "localhost" && (ip == nil || !ip.IsLoopback()) {
-		return nil, fmt.Errorf("%s is not on the loopback: climenole takes requests only from this machine", addr)
+		return nil, fmt.Errorf("%s is not on the loopback: flapper takes requests only from this machine", addr)
 	}
 	return net.Listen("tcp", addr)
 }

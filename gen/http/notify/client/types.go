@@ -3,14 +3,14 @@
 // notify HTTP client types
 //
 // Command:
-// $ goa gen github.com/ikawaha/climenole/design
+// $ goa gen github.com/ikawaha/flapper/design
 
 package client
 
 import (
 	"unicode/utf8"
 
-	notify "github.com/ikawaha/climenole/gen/notify"
+	notify "github.com/ikawaha/flapper/gen/notify"
 	goa "goa.design/goa/v3/pkg"
 )
 
@@ -307,7 +307,7 @@ type ListTodosResponseBody struct {
 // HTTP response body.
 type GoBackResponseBody struct {
 	// Whether it went back; false when the app of the session is not known, or
-	// climenole runs without the app
+	// flapper runs without the app
 	Went *bool `form:"went,omitempty" json:"went,omitempty" xml:"went,omitempty"`
 }
 
@@ -322,7 +322,7 @@ type ListSessionsResponseBody struct {
 // "go_back_to_session" endpoint HTTP response body.
 type GoBackToSessionResponseBody struct {
 	// Whether it went back; false when the app of the session is not known, or
-	// climenole runs without the app
+	// flapper runs without the app
 	Went *bool `form:"went,omitempty" json:"went,omitempty" xml:"went,omitempty"`
 }
 

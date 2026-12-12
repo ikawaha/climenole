@@ -88,7 +88,7 @@ var NotificationType = Type("Notification", func() {
 	RequiredAttribute("message", String, "Message", func() { Example("All 128 tests passed.") })
 	Attribute("todo", String, "What Claude wants the user to do, when it said", todoDSL)
 	RequiredAttribute("level", String, levelDesc, levelDSL)
-	Attribute("source", String, sourceDesc, func() { Example("climenole") })
+	Attribute("source", String, sourceDesc, func() { Example("flapper") })
 	Attribute("app", String, "The bundle identifier of the app brought to the front when the user clicks the notification", appDSL)
 	Attribute("branch", String, "The git branch of the session it came from", branchDSL)
 	Attribute("terminal", String, "Where the session runs in its terminal app, to go back to it on a click", terminalDSL)
@@ -127,7 +127,7 @@ var Quiet = Type("Quiet", func() {
 var SessionType = Type("Session", func() {
 	Description("The state of a session of Claude, as its notifications and the hooks tell")
 	RequiredAttribute("source", String, "The source of the session: the name of its working directory", func() {
-		Example("climenole")
+		Example("flapper")
 	})
 	Attribute("session", String, "The ID of the session of Claude Code, which tells apart the sessions of the same source; left out when the hooks did not tell it", sessionDSL)
 	Attribute("branch", String, "The git branch of the session", func() {
@@ -167,7 +167,7 @@ var NotificationList = Type("NotificationList", func() {
 	RequiredAttribute("notifications", ArrayOf(NotificationType))
 })
 
-const mcpInstructions = `climenole is the flapper of the user: it taps the user on the shoulder on this Mac, with a notification, a banner, a flash of the screen, a sound or a voice, so that the user can do other things while you work.
+const mcpInstructions = `flapper is the flapper of the user: it taps the user on the shoulder on this Mac, with a notification, a banner, a flash of the screen, a sound or a voice, so that the user can do other things while you work.
 Call notify when the user would want to come back to this session: a long task (a build, tests, a migration, a long investigation) is finished or failed, or you wait for the user (a question, a choice, a permission, a review). Use level attention when you wait for the user, error when a task failed, success when it is done, and info for the rest.
 Do not notify for each step, nor when the user is clearly watching the conversation and answers at once: one notification at the end of a task, or when you start to wait, is enough. Keep the message short (one sentence that tells what happened), and give source (the name of the directory of the project) so that the user knows which session it came from.
 With level attention and error, the notification goes into the TODO list of the user until it is acknowledged: give todo, what you want the user to do, as a short imperative sentence the user can check off (such as "Approve the migration plan" or "Look at the 2 failing tests in auth"), in the language of the conversation. The message tells what happened; the todo tells what to do about it.
@@ -177,7 +177,7 @@ When you no longer wait for what a notification asked (the user answered in anot
 var _ = Service("notify", func() {
 	Description("Notifications from Claude to the user of this Mac.")
 
-	MCP("climenole", "0.1.0", func() {
+	MCP("flapper", "0.1.0", func() {
 		mcpinstructions.Instructions(mcpInstructions)
 	})
 	JSONRPC(func() { POST("/mcp") })
@@ -200,7 +200,7 @@ var _ = Service("notify", func() {
 			})
 			Attribute("source", String, sourceDesc, func() {
 				MaxLength(100)
-				Example("climenole")
+				Example("flapper")
 			})
 			Attribute("channels", ArrayOf(String, channelDSL), channelsDesc)
 			Attribute("sound", String, soundDesc, soundDSL)
@@ -319,7 +319,7 @@ var _ = Service("notify", func() {
 			RequiredAttribute("id", Int64, "ID of the notification")
 		})
 		Result(func() {
-			RequiredAttribute("went", Boolean, "Whether it went back; false when the app of the session is not known, or climenole runs without the app")
+			RequiredAttribute("went", Boolean, "Whether it went back; false when the app of the session is not known, or flapper runs without the app")
 		})
 		Error("not_found", ErrorResult, "No notification has the id")
 		HTTP(func() {
@@ -378,7 +378,7 @@ var _ = Service("notify", func() {
 			Attribute("session", String, "The ID of the session of Claude Code, as list_sessions gives it; when left out, the session of the source told of last", sessionDSL)
 		})
 		Result(func() {
-			RequiredAttribute("went", Boolean, "Whether it went back; false when the app of the session is not known, or climenole runs without the app")
+			RequiredAttribute("went", Boolean, "Whether it went back; false when the app of the session is not known, or flapper runs without the app")
 		})
 		Error("not_found", ErrorResult, "No session has the source (and the session)")
 		HTTP(func() {

@@ -22,7 +22,7 @@ func TestHookAction(t *testing.T) {
 		{hookInput{HookEventName: "Notification"}, "attention", "Claude is waiting for you", "", ""},
 		{hookInput{HookEventName: "UserPromptSubmit", Cwd: "/a/proj"}, "", "", "", "proj"},
 		{hookInput{HookEventName: "PostToolUse", Cwd: "/a/proj", ToolName: "Bash"}, "", "", "", "proj"},
-		{hookInput{HookEventName: "PostToolUse", Cwd: "/a/proj", ToolName: "mcp__climenole__notify"}, "", "", "", ""},
+		{hookInput{HookEventName: "PostToolUse", Cwd: "/a/proj", ToolName: "mcp__flapper__notify"}, "", "", "", ""},
 		{hookInput{HookEventName: "UserPromptSubmit"}, "", "", "", ""},
 	}
 	for _, tt := range tests {
@@ -50,8 +50,8 @@ func TestHookActionSession(t *testing.T) {
 	if a := hookAction(hookInput{HookEventName: "PreToolUse", Cwd: "/a/proj", ToolName: "Bash", SessionID: id}); a.started != "proj" || a.session != id || a.ack != "" {
 		t.Errorf("PreToolUse: %+v, want started, without ack", a)
 	}
-	if a := hookAction(hookInput{HookEventName: "PreToolUse", Cwd: "/a/proj", ToolName: "mcp__climenole__notify"}); a.started != "" {
-		t.Errorf("PreToolUse of climenole: %+v, want nothing", a)
+	if a := hookAction(hookInput{HookEventName: "PreToolUse", Cwd: "/a/proj", ToolName: "mcp__flapper__notify"}); a.started != "" {
+		t.Errorf("PreToolUse of flapper: %+v, want nothing", a)
 	}
 	if a := hookAction(hookInput{HookEventName: "SessionEnd", Cwd: "/a/proj", SessionID: id}); a.ended != "proj" || a.session != id || a.ack != "" || a.send.Message != "" {
 		t.Errorf("SessionEnd: %+v, want ended", a)
@@ -195,7 +195,7 @@ func TestHookAckTellsWhere(t *testing.T) {
 		w.Write([]byte(`{"acknowledged":[]}`))
 	}))
 	defer srv.Close()
-	t.Setenv("CLIMENOLE_ADDR", strings.TrimPrefix(srv.URL, "http://"))
+	t.Setenv("FLAPPER_ADDR", strings.TrimPrefix(srv.URL, "http://"))
 	t.Setenv("__CFBundleIdentifier", "dev.herdr.app")
 	t.Setenv("HC_TERMINAL_ID", "t1k")
 	dir := filepath.Join(t.TempDir(), "proj")

@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ikawaha/climenole/internal/service"
+	"github.com/ikawaha/flapper/internal/service"
 )
 
 // start makes a forwarder whose idle time is idle, and a channel on which
@@ -42,9 +42,9 @@ func wait(t *testing.T, done chan bool) bool {
 // to out, by the shell of the system.
 func envCommand(out string) string {
 	if runtime.GOOS == "windows" {
-		return `[IO.File]::WriteAllText('` + out + `', ($env:CLIMENOLE_ID, $env:CLIMENOLE_LEVEL, $env:CLIMENOLE_TITLE, $env:CLIMENOLE_MESSAGE, $env:CLIMENOLE_SOURCE, $env:CLIMENOLE_AT) -join '|')`
+		return `[IO.File]::WriteAllText('` + out + `', ($env:FLAPPER_ID, $env:FLAPPER_LEVEL, $env:FLAPPER_TITLE, $env:FLAPPER_MESSAGE, $env:FLAPPER_SOURCE, $env:FLAPPER_AT) -join '|')`
 	}
-	return `printf '%s|%s|%s|%s|%s|%s' "$CLIMENOLE_ID" "$CLIMENOLE_LEVEL" "$CLIMENOLE_TITLE" "$CLIMENOLE_MESSAGE" "$CLIMENOLE_SOURCE" "$CLIMENOLE_AT" > ` + out
+	return `printf '%s|%s|%s|%s|%s|%s' "$FLAPPER_ID" "$FLAPPER_LEVEL" "$FLAPPER_TITLE" "$FLAPPER_MESSAGE" "$FLAPPER_SOURCE" "$FLAPPER_AT" > ` + out
 }
 
 // ok is a command that does nothing and succeeds.
@@ -56,7 +56,7 @@ func idleFor(d time.Duration) func() (time.Duration, error) {
 
 func TestForwardEnv(t *testing.T) {
 	out := filepath.Join(t.TempDir(), "out")
-	t.Setenv("CLIMENOLE_TITLE", "from the process") // not the notification's
+	t.Setenv("FLAPPER_TITLE", "from the process") // not the notification's
 	f, done := start(t, idleFor(time.Hour))
 	f.SetRule(Rule{
 		Command: envCommand(out),
@@ -65,7 +65,7 @@ func TestForwardEnv(t *testing.T) {
 	})
 	at := time.Date(2026, 12, 8, 22, 0, 0, 0, time.UTC)
 	// A message that would do harm in a command line does not.
-	n := service.Notice{ID: 7, Level: service.Attention, Title: "Waiting", Message: "it's $(rm -rf ~) `x`", Source: "climenole", At: at}
+	n := service.Notice{ID: 7, Level: service.Attention, Title: "Waiting", Message: "it's $(rm -rf ~) `x`", Source: "flapper", At: at}
 	if !f.Forward(n) {
 		t.Fatal("not taken")
 	}
@@ -76,7 +76,7 @@ func TestForwardEnv(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := "7|attention|Waiting|it's $(rm -rf ~) `x`|climenole|2026-12-08T22:00:00Z"
+	want := "7|attention|Waiting|it's $(rm -rf ~) `x`|flapper|2026-12-08T22:00:00Z"
 	if string(b) != want {
 		t.Errorf("got %q, want %q", b, want)
 	}
