@@ -3,7 +3,7 @@
 // notify HTTP server
 //
 // Command:
-// $ goa gen github.com/ikawaha/climenole/design
+// $ goa gen github.com/ikawaha/flapper/design
 
 package server
 
@@ -11,7 +11,7 @@ import (
 	"context"
 	"net/http"
 
-	notify "github.com/ikawaha/climenole/gen/notify"
+	notify "github.com/ikawaha/flapper/gen/notify"
 	goahttp "goa.design/goa/v3/http"
 	goa "goa.design/goa/v3/pkg"
 )

@@ -1,15 +1,15 @@
-// Package config reads the config of climenole, which the user writes by
+// Package config reads the config of flapper, which the user writes by
 // hand: how each level is told, and how long a banner stays. The app and
-// `climenole serve` read the same file, and take a change of it without a
+// `flapper serve` read the same file, and take a change of it without a
 // restart (Watch).
 //
 // The files follow the XDG Base Directory Specification on macOS as on
 // Linux, as those of ebira:
 //
-//   - the config: $XDG_CONFIG_HOME/climenole/config.yaml (~/.config), or the
-//     file named by $CLIMENOLE_CONFIG.
-//   - the state the app keeps itself, such as mute: $XDG_STATE_HOME/climenole/state.json
-//     (~/.local/state), or the file named by $CLIMENOLE_SETTINGS.
+//   - the config: $XDG_CONFIG_HOME/flapper/config.yaml (~/.config), or the
+//     file named by $FLAPPER_CONFIG.
+//   - the state the app keeps itself, such as mute: $XDG_STATE_HOME/flapper/state.json
+//     (~/.local/state), or the file named by $FLAPPER_SETTINGS.
 package config
 
 import (
@@ -27,9 +27,9 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"github.com/ikawaha/climenole/internal/forward"
-	"github.com/ikawaha/climenole/internal/present"
-	"github.com/ikawaha/climenole/internal/service"
+	"github.com/ikawaha/flapper/internal/forward"
+	"github.com/ikawaha/flapper/internal/present"
+	"github.com/ikawaha/flapper/internal/service"
 )
 
 // DefaultBannerSeconds is how long a banner that is not sticky stays.
@@ -80,9 +80,9 @@ const maxQuietTurnSeconds = 3600
 // Forward is a command run on notifications while the user is away from the
 // Mac, which sends them on, as to a phone.
 type Forward struct {
-	// Command is run by /bin/sh -c with the notification in CLIMENOLE_ID,
-	// CLIMENOLE_LEVEL, CLIMENOLE_TITLE, CLIMENOLE_MESSAGE, CLIMENOLE_TODO, CLIMENOLE_SOURCE
-	// and CLIMENOLE_AT; empty for none.
+	// Command is run by /bin/sh -c with the notification in FLAPPER_ID,
+	// FLAPPER_LEVEL, FLAPPER_TITLE, FLAPPER_MESSAGE, FLAPPER_TODO, FLAPPER_SOURCE
+	// and FLAPPER_AT; empty for none.
 	Command string `yaml:"command"`
 	// Levels are the levels forwarded; error and attention when left out.
 	Levels []string `yaml:"levels"`
@@ -127,31 +127,31 @@ const (
 // Screens are the values of banner.screen.
 var Screens = []string{ScreenMouse, ScreenPrimary}
 
-// Path is the path of the config: $CLIMENOLE_CONFIG, or
-// $XDG_CONFIG_HOME/climenole/config.yaml (~/.config/climenole/config.yaml).
+// Path is the path of the config: $FLAPPER_CONFIG, or
+// $XDG_CONFIG_HOME/flapper/config.yaml (~/.config/flapper/config.yaml).
 func Path() (string, error) {
-	if p := os.Getenv("CLIMENOLE_CONFIG"); p != "" {
+	if p := os.Getenv("FLAPPER_CONFIG"); p != "" {
 		return p, nil
 	}
 	d, err := base("XDG_CONFIG_HOME", ".config")
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(d, "climenole", "config.yaml"), nil
+	return filepath.Join(d, "flapper", "config.yaml"), nil
 }
 
 // StatePath is the path of the state the app keeps itself, such as mute:
-// $CLIMENOLE_SETTINGS, or $XDG_STATE_HOME/climenole/state.json
-// (~/.local/state/climenole/state.json).
+// $FLAPPER_SETTINGS, or $XDG_STATE_HOME/flapper/state.json
+// (~/.local/state/flapper/state.json).
 func StatePath() (string, error) {
-	if p := os.Getenv("CLIMENOLE_SETTINGS"); p != "" {
+	if p := os.Getenv("FLAPPER_SETTINGS"); p != "" {
 		return p, nil
 	}
 	d, err := base("XDG_STATE_HOME", ".local/state")
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(d, "climenole", "state.json"), nil
+	return filepath.Join(d, "flapper", "state.json"), nil
 }
 
 // TodosPath is the path of the TODOs the app keeps between its runs:
@@ -383,7 +383,7 @@ func Watch(ctx context.Context, path string, interval time.Duration, apply func(
 }
 
 // Example is a config.yaml with every field, for the user to start from.
-const Example = `# ~/.config/climenole/config.yaml: how climenole tells each level.
+const Example = `# ~/.config/flapper/config.yaml: how flapper tells each level.
 # Every field is optional; what is left out is the default.
 # Changes are taken without a restart.
 
@@ -405,12 +405,12 @@ banner:
 
 # forward runs a command on notifications while you are away from the Mac,
 # to send them on, as to your phone. The notification is in the variables
-# CLIMENOLE_ID, CLIMENOLE_LEVEL, CLIMENOLE_TITLE, CLIMENOLE_MESSAGE, CLIMENOLE_TODO,
-# CLIMENOLE_SOURCE and CLIMENOLE_AT: use them as "$CLIMENOLE_MESSAGE", never
+# FLAPPER_ID, FLAPPER_LEVEL, FLAPPER_TITLE, FLAPPER_MESSAGE, FLAPPER_TODO,
+# FLAPPER_SOURCE and FLAPPER_AT: use them as "$FLAPPER_MESSAGE", never
 # pasted into the command. What is sent leaves this Mac; keep this file to
 # yourself (chmod 600) when the command holds a secret.
 # forward:
-#   command: curl -fsS -H "Title: $CLIMENOLE_TITLE" -d "$CLIMENOLE_MESSAGE" https://ntfy.sh/<a long random topic>
+#   command: curl -fsS -H "Title: $FLAPPER_TITLE" -d "$FLAPPER_MESSAGE" https://ntfy.sh/<a long random topic>
 #   levels: [error, attention]  # the default
 #   away_minutes: 5             # forward when the Mac has not been used this long; 0 for always
 

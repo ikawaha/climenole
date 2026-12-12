@@ -3,7 +3,7 @@
 // Private JSON codecs for generated service values.
 //
 // Command:
-// $ goa gen github.com/ikawaha/climenole/design
+// $ goa gen github.com/ikawaha/flapper/design
 
 package codec
 
@@ -14,7 +14,7 @@ import (
 	io "io"
 	"unicode/utf8"
 
-	notify "github.com/ikawaha/climenole/gen/notify"
+	notify "github.com/ikawaha/flapper/gen/notify"
 	rawjson "goa.design/goa-ai/runtime/agent/rawjson"
 	goa "goa.design/goa/v3/pkg"
 )

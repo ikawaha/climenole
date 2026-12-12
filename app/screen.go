@@ -5,7 +5,7 @@ import (
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
-	"github.com/ikawaha/climenole/internal/config"
+	"github.com/ikawaha/flapper/internal/config"
 )
 
 // fallbackScreen is the screen assumed when the app knows of none.

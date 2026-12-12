@@ -1,6 +1,6 @@
-# climenole for Raycast
+# flapper for Raycast
 
-**TODOs and Sessions**: the open TODOs of [climenole](https://github.com/ikawaha/climenole), by the source they came from, followed by the sessions of Claude by their state (waiting for you, failed, stalled, working, finished). A session with an open TODO is listed only by its TODO.
+**TODOs and Sessions**: the open TODOs of [flapper](https://github.com/ikawaha/flapper), by the source they came from, followed by the sessions of Claude by their state (waiting for you, failed, stalled, working, finished). A session with an open TODO is listed only by its TODO.
 
 - Enter: go back to the session, as a click on the notification does
 - ⌘D: mark the TODO as done
@@ -8,4 +8,4 @@
 - ⌘⇧C: copy the TODO, or the source of the session
 - ⌘R: reload
 
-The address of climenole is a preference (127.0.0.1:7320 by default). Import it with `npm install && npm run dev` (Node.js 22 or later).
+The address of flapper is a preference (127.0.0.1:7320 by default). Import it with `npm install && npm run dev` (Node.js 22 or later).

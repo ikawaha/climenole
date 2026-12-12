@@ -3,7 +3,7 @@
 // mcp_notify JSON-RPC server encoders and decoders
 //
 // Command:
-// $ goa gen github.com/ikawaha/climenole/design
+// $ goa gen github.com/ikawaha/flapper/design
 
 package server
 
@@ -14,7 +14,7 @@ import (
 	"io"
 	"net/http"
 
-	mcpnotify "github.com/ikawaha/climenole/gen/mcp_notify"
+	mcpnotify "github.com/ikawaha/flapper/gen/mcp_notify"
 	goahttp "goa.design/goa/v3/http"
 	"goa.design/goa/v3/jsonrpc"
 	goa "goa.design/goa/v3/pkg"

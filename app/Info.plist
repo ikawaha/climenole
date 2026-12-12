@@ -10,11 +10,11 @@
 	<key>CFBundleIconFile</key>
 	<string>icon</string>
 	<key>CFBundleExecutable</key>
-	<string>climenole-app</string>
+	<string>flapper-app</string>
 	<key>CFBundleIdentifier</key>
-	<string>io.github.ikawaha.climenole</string>
+	<string>io.github.ikawaha.flapper</string>
 	<key>CFBundleName</key>
-	<string>climenole</string>
+	<string>flapper</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>

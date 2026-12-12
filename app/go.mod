@@ -1,9 +1,9 @@
-module github.com/ikawaha/climenole/app
+module github.com/ikawaha/flapper/app
 
 go 1.27.4
 
 require (
-	github.com/ikawaha/climenole v0.0.0
+	github.com/ikawaha/flapper v0.0.0
 	github.com/wailsapp/wails/v3 v3.1.0
 	golang.org/x/sys v0.50.0
 )
@@ -38,4 +38,4 @@ require (
 	gopkg.in/yaml.v3 v3.0.1 // indirect
 )
 
-replace github.com/ikawaha/climenole => ../
+replace github.com/ikawaha/flapper => ../

@@ -1,5 +1,5 @@
 // Package present tells notifications with what the system has, for
-// `climenole serve` without the app, and the sounds and the voices of the
+// `flapper serve` without the app, and the sounds and the voices of the
 // app:
 //
 //   - macOS: osascript for the notification center, afplay for a sound and
@@ -21,7 +21,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/ikawaha/climenole/internal/service"
+	"github.com/ikawaha/flapper/internal/service"
 )
 
 // Sounds are the names of the sounds: those of macOS, in

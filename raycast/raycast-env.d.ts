@@ -8,7 +8,7 @@
 /* eslint-disable @typescript-eslint/ban-types */
 
 type ExtensionPreferences = {
-  /** Address - Where climenole listens (CLIMENOLE_ADDR). */
+  /** Address - Where flapper listens (FLAPPER_ADDR). */
   "address": string
 }
 

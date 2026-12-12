@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>climenole banner</title>
+<title>flapper banner</title>
 <style>
   :root { color-scheme: light dark; }
   html, body { margin: 0; padding: 0; background: transparent; overflow: hidden;
@@ -45,7 +45,7 @@
   // Not with requestAnimationFrame: a hidden window draws no frames, and it
   // is shown only when it tells its height.
   const report = () => setTimeout(() =>
-    post("climenole:size:" + (stack.children.length ? Math.ceil(stack.getBoundingClientRect().height) : 0)), 0);
+    post("flapper:size:" + (stack.children.length ? Math.ceil(stack.getBoundingClientRect().height) : 0)), 0);
   const remove = card => {
     if (!card.isConnected || card.classList.contains("out")) return;
     card.classList.add("out");
@@ -66,7 +66,7 @@
     e.title = e.textContent;
     return e;
   };
-  window.climenole = {
+  window.flapper = {
     // push shows n at the top, in place of a banner of the same id: a
     // sticky one stays until clicked, the others go after seconds. A click
     // acknowledges it and brings the app it came from to the front (open),
@@ -87,7 +87,7 @@
         const b = el("button", "", s.label);
         b.addEventListener("click", e => {
           e.stopPropagation();
-          post(`climenole:snooze:${n.id}:${s.minutes}`);
+          post(`flapper:snooze:${n.id}:${s.minutes}`);
           remove(card);
         });
         actions.append(b);
@@ -98,12 +98,12 @@
       card.append(el("div", "bar"), body, close);
       close.addEventListener("click", e => {
         e.stopPropagation();
-        if (n.id) post(`climenole:ack:${n.id}`);
+        if (n.id) post(`flapper:ack:${n.id}`);
         remove(card);
       });
       if (n.openLabel) card.title = n.openLabel;
       card.addEventListener("click", () => {
-        if (n.id) post(`climenole:open:${n.id}`);
+        if (n.id) post(`flapper:open:${n.id}`);
         remove(card);
       });
       stack.prepend(card);

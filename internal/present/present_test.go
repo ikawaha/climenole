@@ -3,7 +3,7 @@ package present
 import (
 	"testing"
 
-	"github.com/ikawaha/climenole/internal/service"
+	"github.com/ikawaha/flapper/internal/service"
 )
 
 func TestSpeechOf(t *testing.T) {

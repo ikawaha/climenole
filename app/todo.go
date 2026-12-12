@@ -13,9 +13,9 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
 
-	notify "github.com/ikawaha/climenole/gen/notify"
-	"github.com/ikawaha/climenole/internal/config"
-	"github.com/ikawaha/climenole/internal/service"
+	notify "github.com/ikawaha/flapper/gen/notify"
+	"github.com/ikawaha/flapper/internal/config"
+	"github.com/ikawaha/flapper/internal/service"
 )
 
 // keepDone is how long a TODO done stays in the list, and in the file.
@@ -260,7 +260,7 @@ func (t *todoWindow) render() {
 	if err != nil {
 		return
 	}
-	t.win.ExecJS("window.climenole.render(" + string(b) + ")")
+	t.win.ExecJS("window.flapper.render(" + string(b) + ")")
 }
 
 // show brings the window to the front.

@@ -3,7 +3,7 @@
 // MCP runtime caller
 //
 // Command:
-// $ goa gen github.com/ikawaha/climenole/design
+// $ goa gen github.com/ikawaha/flapper/design
 
 package client
 
@@ -11,7 +11,7 @@ import (
 	"context"
 	"encoding/json"
 
-	mcpnotify "github.com/ikawaha/climenole/gen/mcp_notify"
+	mcpnotify "github.com/ikawaha/flapper/gen/mcp_notify"
 	mcpruntime "goa.design/goa-ai/runtime/mcp"
 )
 

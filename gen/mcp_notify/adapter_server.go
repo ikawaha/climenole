@@ -3,7 +3,7 @@
 // MCP server adapter for notify service
 //
 // Command:
-// $ goa gen github.com/ikawaha/climenole/design
+// $ goa gen github.com/ikawaha/flapper/design
 
 package mcpnotify
 
@@ -13,8 +13,8 @@ import (
 	"errors"
 	"fmt"
 
-	mcpcodec "github.com/ikawaha/climenole/gen/mcp_notify/internal/codec"
-	notify "github.com/ikawaha/climenole/gen/notify"
+	mcpcodec "github.com/ikawaha/flapper/gen/mcp_notify/internal/codec"
+	notify "github.com/ikawaha/flapper/gen/notify"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/codes"
 	mcpruntime "goa.design/goa-ai/runtime/mcp"
@@ -111,7 +111,7 @@ func boolPtr(value bool) *bool {
 
 // resultMeta identifies the server software on each independent response.
 func resultMeta() json.RawMessage {
-	return json.RawMessage("{\"io.modelcontextprotocol/serverInfo\":{\"name\":\"climenole\",\"version\":\"0.1.0\"}}")
+	return json.RawMessage("{\"io.modelcontextprotocol/serverInfo\":{\"name\":\"flapper\",\"version\":\"0.1.0\"}}")
 }
 
 // ServerDiscover describes declared capabilities without creating client state.
@@ -120,7 +120,7 @@ func (a *MCPAdapter) ServerDiscover(ctx context.Context, _ *DiscoverPayload) (*D
 	defer span.End()
 	capabilities := &ServerCapabilities{}
 	capabilities.Tools = &ToolsCapability{}
-	instructions := "climenole is the flapper of the user: it taps the user on the shoulder on this Mac, with a notification, a banner, a flash of the screen, a sound or a voice, so that the user can do other things while you work.\nCall notify when the user would want to come back to this session: a long task (a build, tests, a migration, a long investigation) is finished or failed, or you wait for the user (a question, a choice, a permission, a review). Use level attention when you wait for the user, error when a task failed, success when it is done, and info for the rest.\nDo not notify for each step, nor when the user is clearly watching the conversation and answers at once: one notification at the end of a task, or when you start to wait, is enough. Keep the message short (one sentence that tells what happened), and give source (the name of the directory of the project) so that the user knows which session it came from.\nWith level attention and error, the notification goes into the TODO list of the user until it is acknowledged: give todo, what you want the user to do, as a short imperative sentence the user can check off (such as \"Approve the migration plan\" or \"Look at the 2 failing tests in auth\"), in the language of the conversation. The message tells what happened; the todo tells what to do about it.\nUse repeat only when you cannot go on without the decision of the user and it is urgent; never for a finished task.\nWhen you no longer wait for what a notification asked (the user answered in another way, or the task went on without it), acknowledge it with acknowledge_notification and its id, so that it is not told again. When the user answers in the session, the hooks of Claude Code acknowledge it."
+	instructions := "flapper is the flapper of the user: it taps the user on the shoulder on this Mac, with a notification, a banner, a flash of the screen, a sound or a voice, so that the user can do other things while you work.\nCall notify when the user would want to come back to this session: a long task (a build, tests, a migration, a long investigation) is finished or failed, or you wait for the user (a question, a choice, a permission, a review). Use level attention when you wait for the user, error when a task failed, success when it is done, and info for the rest.\nDo not notify for each step, nor when the user is clearly watching the conversation and answers at once: one notification at the end of a task, or when you start to wait, is enough. Keep the message short (one sentence that tells what happened), and give source (the name of the directory of the project) so that the user knows which session it came from.\nWith level attention and error, the notification goes into the TODO list of the user until it is acknowledged: give todo, what you want the user to do, as a short imperative sentence the user can check off (such as \"Approve the migration plan\" or \"Look at the 2 failing tests in auth\"), in the language of the conversation. The message tells what happened; the todo tells what to do about it.\nUse repeat only when you cannot go on without the decision of the user and it is urgent; never for a finished task.\nWhen you no longer wait for what a notification asked (the user answered in another way, or the task went on without it), acknowledge it with acknowledge_notification and its id, so that it is not told again. When the user answers in the session, the hooks of Claude Code acknowledge it."
 	return &DiscoverResult{
 		Instructions:      &instructions,
 		ResultType:        "complete",

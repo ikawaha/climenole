@@ -5,7 +5,7 @@ import (
 	"os"
 	"os/exec"
 
-	"github.com/ikawaha/climenole/internal/service"
+	"github.com/ikawaha/flapper/internal/service"
 )
 
 // notifyCenter shows n with notify-send (the notification server of the
@@ -23,7 +23,7 @@ func notifyCenter(n service.Notice) bool {
 	if w := n.Where(); w != "" {
 		title += " — " + w
 	}
-	return start("notify-send", "--app-name=climenole", "--urgency="+urgency, "--", title, n.Text())
+	return start("notify-send", "--app-name=flapper", "--urgency="+urgency, "--", title, n.Text())
 }
 
 // soundDir is where the freedesktop sound theme is.
@@ -34,7 +34,7 @@ const soundDir = "/usr/share/sounds/freedesktop/stereo/"
 func soundCommand(name string) *exec.Cmd {
 	id := freedesktopSounds[name]
 	if _, err := exec.LookPath("canberra-gtk-play"); err == nil {
-		return exec.Command("canberra-gtk-play", "--id="+id, "--description=climenole")
+		return exec.Command("canberra-gtk-play", "--id="+id, "--description=flapper")
 	}
 	if _, err := exec.LookPath("paplay"); err != nil {
 		return nil

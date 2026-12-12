@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 660" width="1200" height="660" role="img" aria-label="Claude &#12364;&#35377;&#21487;&#12434;&#24453;&#12388;&#12392;&#12289;climenole &#12364;&#30011;&#38754;&#12398;&#32257;&#12434;&#20809;&#12425;&#12379;&#12289;&#21491;&#19978;&#12395;&#12496;&#12490;&#12540;&#12434;&#20986;&#12375;&#12289;&#38899;&#12391;&#30693;&#12425;&#12379;&#12427;">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 660" width="1200" height="660" role="img" aria-label="Claude &#12364;&#35377;&#21487;&#12434;&#24453;&#12388;&#12392;&#12289;flapper &#12364;&#30011;&#38754;&#12398;&#32257;&#12434;&#20809;&#12425;&#12379;&#12289;&#21491;&#19978;&#12395;&#12496;&#12490;&#12540;&#12434;&#20986;&#12375;&#12289;&#38899;&#12391;&#30693;&#12425;&#12379;&#12427;">
 <defs>
   <linearGradient id="wall" x1="0" y1="0" x2="1" y2="1">
     <stop offset="0" stop-color="#14203d"/><stop offset=".55" stop-color="#2b2a5c"/><stop offset="1" stop-color="#6b3b63"/>
@@ -29,12 +29,12 @@
 <circle cx="80" cy="113" r="6" fill="#ff5f57"/>
 <circle cx="100" cy="113" r="6" fill="#febc2e"/>
 <circle cx="120" cy="113" r="6" fill="#28c840"/>
-<text x="380.0" y="118" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Segoe UI', 'Noto Sans JP', sans-serif" font-size="12.5" fill="#9aa0b4">claude &#8212; climenole</text>
-<text x="86" y="166" font-family="'SF Mono', Menlo, Consolas, 'Noto Sans Mono CJK JP', monospace" font-size="15" fill="#8b93a7" xml:space="preserve">~/src/climenole</text>
+<text x="380.0" y="118" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Segoe UI', 'Noto Sans JP', sans-serif" font-size="12.5" fill="#9aa0b4">claude &#8212; flapper</text>
+<text x="86" y="166" font-family="'SF Mono', Menlo, Consolas, 'Noto Sans Mono CJK JP', monospace" font-size="15" fill="#8b93a7" xml:space="preserve">~/src/flapper</text>
 <text x="86" y="196" font-family="'SF Mono', Menlo, Consolas, 'Noto Sans Mono CJK JP', monospace" font-size="15" fill="#e6e6e6" xml:space="preserve">&gt; &#12486;&#12473;&#12488;&#12434;&#30452;&#12375;&#12390;&#12289;&#36890;&#12387;&#12383;&#12425; push &#12375;&#12390;</text>
 <text x="86" y="256" font-family="'SF Mono', Menlo, Consolas, 'Noto Sans Mono CJK JP', monospace" font-size="15" fill="#c7a0ff" xml:space="preserve">&#9679; go test ./...</text>
 <text x="86" y="286" font-family="'SF Mono', Menlo, Consolas, 'Noto Sans Mono CJK JP', monospace" font-size="15" fill="#6fd19a" xml:space="preserve">  &#10003; 128 &#20214;&#25104;&#21151;</text>
-<text x="86" y="316" font-family="'SF Mono', Menlo, Consolas, 'Noto Sans Mono CJK JP', monospace" font-size="15" fill="#c7a0ff" xml:space="preserve">&#9679; climenole &#183; notify (MCP)</text>
+<text x="86" y="316" font-family="'SF Mono', Menlo, Consolas, 'Noto Sans Mono CJK JP', monospace" font-size="15" fill="#c7a0ff" xml:space="preserve">&#9679; flapper &#183; notify (MCP)</text>
 <text x="86" y="346" font-family="'SF Mono', Menlo, Consolas, 'Noto Sans Mono CJK JP', monospace" font-size="15" fill="#e6e6e6" xml:space="preserve">  level: "attention"</text>
 <text x="86" y="376" font-family="'SF Mono', Menlo, Consolas, 'Noto Sans Mono CJK JP', monospace" font-size="15" fill="#e6e6e6" xml:space="preserve">  message: "Bash(git push) &#12398;&#35377;&#21487;&#12434;&#24453;&#12387;&#12390;&#12356;&#12414;&#12377;"</text>
 <text x="86" y="436" font-family="'SF Mono', Menlo, Consolas, 'Noto Sans Mono CJK JP', monospace" font-size="15" fill="#ffd479" xml:space="preserve">  Bash(git push origin main) &#12434;&#35377;&#21487;&#12375;&#12414;&#12377;&#12363;&#65311; [y/n]</text>
@@ -42,7 +42,7 @@
 <g filter="url(#cshadow)"><rect x="780" y="46" width="392" height="74" rx="13" fill="#f7f7f9" fill-opacity=".96"/></g>
 <path d="M793 46 h-0 a13 13 0 0 0 -13 13 v48 a13 13 0 0 0 13 13 h-8 v-74 z" fill="#3478f6"/>
 <rect x="780" y="46" width="5" height="74" rx="2.5" fill="#3478f6"/>
-<text x="802" y="75" font-family="-apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Segoe UI', 'Noto Sans JP', sans-serif" font-size="15" font-weight="700" fill="#16171d">Waiting for you<tspan font-weight="400" font-size="12.5" fill="#7a7d88" dx="8">climenole</tspan></text>
+<text x="802" y="75" font-family="-apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Segoe UI', 'Noto Sans JP', sans-serif" font-size="15" font-weight="700" fill="#16171d">Waiting for you<tspan font-weight="400" font-size="12.5" fill="#7a7d88" dx="8">flapper</tspan></text>
 <text x="1134" y="75" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Segoe UI', 'Noto Sans JP', sans-serif" font-size="12" fill="#8a8d98">16:13</text>
 <text x="1156" y="74" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Segoe UI', 'Noto Sans JP', sans-serif" font-size="15" fill="#9a9da8">&#215;</text>
 <text x="802" y="100" font-family="-apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Segoe UI', 'Noto Sans JP', sans-serif" font-size="14" fill="#2a2c35">Bash(git push origin main) &#12398;&#35377;&#21487;&#12434;&#24453;&#12387;&#12390;&#12356;&#12414;&#12377;</text>

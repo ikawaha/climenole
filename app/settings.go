@@ -8,11 +8,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/ikawaha/climenole/internal/config"
+	"github.com/ikawaha/flapper/internal/config"
 )
 
 // settings are what the app keeps between its runs, in its state file:
-// ~/.local/state/climenole/state.json (config.StatePath).
+// ~/.local/state/flapper/state.json (config.StatePath).
 type settings struct {
 	Muted bool `json:"muted"`
 	// QuietUntil is until when the notifications are quiet; zero for not.

@@ -1,11 +1,11 @@
 #!/bin/sh
-# Builds build/climenole.app: the app of climenole on Wails, for macOS.
+# Builds build/flapper.app: the app of flapper on Wails, for macOS.
 # Signed ad hoc, for this Mac only. The app serves the MCP tools itself;
-# register it with `climenole mcp -add` or the item of its menu.
+# register it with `flapper mcp -add` or the item of its menu.
 set -eu
 
 cd "$(dirname "$0")"
-app="build/climenole.app"
+app="build/flapper.app"
 
 # The oldest macOS the app runs on: that of the Go runtime (Go 1.27 runs on
 # macOS 13). It is also LSMinimumSystemVersion in Info.plist; change both
@@ -21,7 +21,7 @@ cp Info.plist "$app/Contents/"
 # private_mac_apis lets the webviews of the banner and the flash draw no
 # background (WKWebView has no public API for it): without it, the flash
 # covers the screen in white.
-go build -tags private_mac_apis -ldflags "-extldflags '-mmacosx-version-min=$macos -Wl,-no_warn_duplicate_libraries'" -o "$app/Contents/MacOS/climenole-app" .
+go build -tags private_mac_apis -ldflags "-extldflags '-mmacosx-version-min=$macos -Wl,-no_warn_duplicate_libraries'" -o "$app/Contents/MacOS/flapper-app" .
 
 # The icon of the app, from icon.png (1024 pixels square): the engraving of
 # the flapper. Up to 64 pixels, where the engraving is lost, icon-small.png

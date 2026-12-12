@@ -3,7 +3,7 @@
 // mcp_notify service
 //
 // Command:
-// $ goa gen github.com/ikawaha/climenole/design
+// $ goa gen github.com/ikawaha/flapper/design
 
 package mcpnotify
 
@@ -33,7 +33,7 @@ type Service interface {
 }
 
 // APIName is the name of the API as defined in the design.
-const APIName = "climenole"
+const APIName = "flapper"
 
 // APIVersion is the version of the API as defined in the design.
 const APIVersion = "0.1.0"

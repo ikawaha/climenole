@@ -13,10 +13,10 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/services/notifications"
 
-	notify "github.com/ikawaha/climenole/gen/notify"
-	"github.com/ikawaha/climenole/internal/config"
-	"github.com/ikawaha/climenole/internal/present"
-	"github.com/ikawaha/climenole/internal/service"
+	notify "github.com/ikawaha/flapper/gen/notify"
+	"github.com/ikawaha/flapper/internal/config"
+	"github.com/ikawaha/flapper/internal/present"
+	"github.com/ikawaha/flapper/internal/service"
 )
 
 // bannerWidth is the width of the banners, with their margin.
@@ -87,7 +87,7 @@ func (p *presenter) Present(_ context.Context, n service.Notice) []string {
 // channel plays the sound.
 func (p *presenter) notifyCenter(n service.Notice) bool {
 	err := p.a.notes.SendNotification(notifications.NotificationOptions{
-		ID:       "climenole-" + strconv.FormatInt(n.ID, 10),
+		ID:       "flapper-" + strconv.FormatInt(n.ID, 10),
 		Title:    n.Title,
 		Subtitle: n.Where(),
 		Body:     n.Text(),
@@ -214,16 +214,16 @@ func (b *bannerWindow) push(n *notify.Notification, sticky bool) {
 	b.mu.Lock()
 	b.screen = s.ID
 	b.mu.Unlock()
-	// The page tells its height (climenole:size), on which the panel is
+	// The page tells its height (flapper:size), on which the panel is
 	// shown or hidden.
-	b.win.ExecJS("window.climenole.push(" + string(js) + ")")
+	b.win.ExecJS("window.flapper.push(" + string(js) + ")")
 }
 
-func (b *bannerWindow) clear() { b.win.ExecJS("window.climenole.clear()") }
+func (b *bannerWindow) clear() { b.win.ExecJS("window.flapper.clear()") }
 
 // remove takes the banner of id away.
 func (b *bannerWindow) remove(id int64) {
-	b.win.ExecJS("window.climenole.remove(" + strconv.FormatInt(id, 10) + ")")
+	b.win.ExecJS("window.flapper.remove(" + strconv.FormatInt(id, 10) + ")")
 }
 
 // resize makes the panel as tall as its banners, at the top right of the
@@ -263,7 +263,7 @@ func newFlashWindow(w *application.App) *flashWindow {
 func (f *flashWindow) flash(color string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	js := "window.climenole.flash(" + strconv.Quote(color) + ")"
+	js := "window.flapper.flash(" + strconv.Quote(color) + ")"
 	for _, s := range screens() {
 		p, ok := f.panels[s.ID]
 		if !ok {

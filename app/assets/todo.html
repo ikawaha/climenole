@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>climenole</title>
+<title>flapper</title>
 <style>
   :root { color-scheme: light dark; --info: #6b7f99; --success: #2e9e5b; --warning: #d99a00; --error: #d64541; --attention: #3478f6; }
   html, body { margin: 0; padding: 0; background: Canvas; color: CanvasText;
@@ -74,7 +74,7 @@
   pin.addEventListener("click", () => {
     const on = !pin.classList.contains("on");
     pin.classList.toggle("on", on);
-    post(`climenole:todo:ontop:${on ? "on" : "off"}`);
+    post(`flapper:todo:ontop:${on ? "on" : "off"}`);
   });
 
   // item is the row of a TODO; done ones are checked, and cannot be
@@ -87,7 +87,7 @@
     box.title = done ? "" : texts.check;
     box.addEventListener("click", e => {
       e.stopPropagation();
-      if (!done) { box.disabled = true; post(`climenole:todo:done:${t.id}`); }
+      if (!done) { box.disabled = true; post(`flapper:todo:done:${t.id}`); }
     });
     const head = el("div", "head");
     head.append(el("span", "title", t.title));
@@ -100,12 +100,12 @@
     if (t.app) {
       li.classList.add("go");
       li.title = texts.go;
-      li.addEventListener("click", () => post(`climenole:todo:go:${t.id}`));
+      li.addEventListener("click", () => post(`flapper:todo:go:${t.id}`));
     }
     return li;
   }
 
-  window.climenole = {
+  window.flapper = {
     // render shows the TODOs: v.open, the newest first, and v.done below.
     render(v) {
       const t = v.texts;

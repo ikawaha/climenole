@@ -1,29 +1,29 @@
 #!/bin/sh
-# Builds the app of climenole and installs it in /Applications, or over the
-# one installed before, with the climenole command, until the app is
+# Builds the app of flapper and installs it in /Applications, or over the
+# one installed before, with the flapper command, until the app is
 # distributed signed:
 #
 #   app/install.sh [-user] [-no-open] [-raycast | -no-raycast] [ref]
 #
 # In a checkout, it builds the checkout. Run from curl, or given a ref (a tag
-# or a branch), it clones climenole at the ref, the latest release by
+# or a branch), it clones flapper at the ref, the latest release by
 # default, or main while there is none, into a temporary directory:
 #
-#   curl -fsSL https://raw.githubusercontent.com/ikawaha/climenole/main/app/install.sh | sh
-#   curl -fsSL https://raw.githubusercontent.com/ikawaha/climenole/main/app/install.sh | sh -s -- main
+#   curl -fsSL https://raw.githubusercontent.com/ikawaha/flapper/main/app/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/ikawaha/flapper/main/app/install.sh | sh -s -- main
 #
 # The app running is asked to quit first, and started again after. The
-# climenole command, which the hooks of Claude Code run, is installed by go
+# flapper command, which the hooks of Claude Code run, is installed by go
 # install, from the same source. -user installs the app in ~/Applications;
 # an app installed before is replaced where it is.
 #
 # When Raycast is installed, it asks whether to import the extension of
-# climenole (TODOs, Sessions) into Raycast, which needs Node.js 22 or later:
+# flapper (TODOs, Sessions) into Raycast, which needs Node.js 22 or later:
 # -raycast imports it without asking, -no-raycast does not ask.
 set -eu
 
-repo=https://github.com/ikawaha/climenole.git
-id=io.github.ikawaha.climenole
+repo=https://github.com/ikawaha/flapper.git
+id=io.github.ikawaha.flapper
 dest=
 open=yes
 ref=
@@ -73,52 +73,52 @@ else
 	fi
 	tmp=$(mktemp -d)
 	trap 'rm -rf "$tmp"' EXIT
-	echo "Cloning climenole ${ref}..."
+	echo "Cloning flapper ${ref}..."
 	# Not shallow: the build counts the commits for the version of the bundle.
-	git -c advice.detachedHead=false clone -q --filter=blob:none --branch "$ref" "$repo" "$tmp/climenole"
-	src=$tmp/climenole/app
+	git -c advice.detachedHead=false clone -q --filter=blob:none --branch "$ref" "$repo" "$tmp/flapper"
+	src=$tmp/flapper/app
 fi
 
 echo "Building the app..."
 "$src/build.sh" >/dev/null
-app=$src/build/climenole.app
+app=$src/build/flapper.app
 
-echo "Installing the climenole command..."
-(cd "$src/.." && go install ./cmd/climenole)
+echo "Installing the flapper command..."
+(cd "$src/.." && go install ./cmd/flapper)
 bin=$(go env GOBIN)
 [ -n "$bin" ] || bin=$(go env GOPATH | cut -d: -f1)/bin
 
 # Where to install: where it was installed before, or else /Applications.
 if [ -z "$dest" ]; then
 	dest=/Applications
-	if [ ! -d /Applications/climenole.app ] && [ -d "$HOME/Applications/climenole.app" ]; then
+	if [ ! -d /Applications/flapper.app ] && [ -d "$HOME/Applications/flapper.app" ]; then
 		dest=$HOME/Applications
 	fi
 fi
 mkdir -p "$dest"
 [ -w "$dest" ] || fail "$dest is not writable; install in ~/Applications with -user"
-installed=$dest/climenole.app
+installed=$dest/flapper.app
 
 # The app running, wherever it was started from: it holds the port.
-running() { pgrep -x climenole-app >/dev/null; }
+running() { pgrep -x flapper-app >/dev/null; }
 was_running=
 if running; then
 	was_running=yes
-	echo "Quitting climenole..."
+	echo "Quitting flapper..."
 	osascript -e 'ignoring application responses' -e "tell application id \"$id\" to quit" -e 'end ignoring' >/dev/null 2>&1 || true
 	i=0
 	while running; do
 		i=$((i + 1))
 		if [ "$i" -eq 10 ]; then
-			pkill -x climenole-app || true
+			pkill -x flapper-app || true
 		fi
-		[ "$i" -le 20 ] || fail "climenole did not quit; quit it from its menu and run this again"
+		[ "$i" -le 20 ] || fail "flapper did not quit; quit it from its menu and run this again"
 		sleep 1
 	done
 fi
 
 echo "Installing ${installed}..."
-staged=$dest/.climenole.app.new
+staged=$dest/.flapper.app.new
 rm -rf "$staged"
 ditto "$app" "$staged"
 rm -rf "$installed"
@@ -152,7 +152,7 @@ node22() {
 import_raycast() {
 	ext=$src/../raycast
 	if [ ! -f "$ext/package.json" ]; then
-		echo "This version of climenole has no extension of Raycast."
+		echo "This version of flapper has no extension of Raycast."
 		return 0
 	fi
 	if ! bindir=$(node22); then
@@ -192,7 +192,7 @@ if [ "$raycast" = ask ]; then
 		# Asked on the terminal: run from curl, the standard input is the
 		# script.
 		if [ -t 1 ] && (: </dev/tty) 2>/dev/null; then
-			printf "Raycast is installed. Import the extension of climenole (TODOs, Sessions) into Raycast? [y/N] " >/dev/tty
+			printf "Raycast is installed. Import the extension of flapper (TODOs, Sessions) into Raycast? [y/N] " >/dev/tty
 			answer=
 			read -r answer </dev/tty || true
 			case $answer in
@@ -200,7 +200,7 @@ if [ "$raycast" = ask ]; then
 			*) echo "Import it later by running this again with -raycast." ;;
 			esac
 		else
-			echo "To import the extension of climenole into Raycast, run this again with -raycast."
+			echo "To import the extension of flapper into Raycast, run this again with -raycast."
 		fi
 	fi
 fi
@@ -208,15 +208,15 @@ if [ "$raycast" = yes ]; then
 	import_raycast
 fi
 
-echo "Installed: $installed ($(plutil -extract CFBundleShortVersionString raw "$installed/Contents/Info.plist") build $(plutil -extract CFBundleVersion raw "$installed/Contents/Info.plist")), and $bin/climenole"
+echo "Installed: $installed ($(plutil -extract CFBundleShortVersionString raw "$installed/Contents/Info.plist") build $(plutil -extract CFBundleVersion raw "$installed/Contents/Info.plist")), and $bin/flapper"
 case ":$PATH:" in
 *":$bin:"*) ;;
-*) echo "Add $bin to PATH: the hooks of Claude Code run climenole." ;;
+*) echo "Add $bin to PATH: the hooks of Claude Code run flapper." ;;
 esac
-if ! claude mcp get climenole >/dev/null 2>&1; then
-	echo "To let Claude notify you, register climenole in Claude Code:"
-	echo "  $bin/climenole mcp -add"
+if ! claude mcp get flapper >/dev/null 2>&1; then
+	echo "To let Claude notify you, register flapper in Claude Code:"
+	echo "  $bin/flapper mcp -add"
 fi
-if ! grep -q 'climenole hook' "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json" 2>/dev/null; then
-	echo "To be told on the events of Claude Code as well, add the hooks: https://github.com/ikawaha/climenole#hooks"
+if ! grep -q 'flapper hook' "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json" 2>/dev/null; then
+	echo "To be told on the events of Claude Code as well, add the hooks: https://github.com/ikawaha/flapper#hooks"
 fi

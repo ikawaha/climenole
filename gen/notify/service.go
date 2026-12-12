@@ -3,7 +3,7 @@
 // notify service
 //
 // Command:
-// $ goa gen github.com/ikawaha/climenole/design
+// $ goa gen github.com/ikawaha/flapper/design
 
 package notify
 
@@ -66,7 +66,7 @@ type Service interface {
 }
 
 // APIName is the name of the API as defined in the design.
-const APIName = "climenole"
+const APIName = "flapper"
 
 // APIVersion is the version of the API as defined in the design.
 const APIVersion = "0.1.0"
@@ -122,7 +122,7 @@ type GoBackPayload struct {
 // GoBackResult is the result type of the notify service go_back method.
 type GoBackResult struct {
 	// Whether it went back; false when the app of the session is not known, or
-	// climenole runs without the app
+	// flapper runs without the app
 	Went bool
 }
 
@@ -140,7 +140,7 @@ type GoBackToSessionPayload struct {
 // go_back_to_session method.
 type GoBackToSessionResult struct {
 	// Whether it went back; false when the app of the session is not known, or
-	// climenole runs without the app
+	// flapper runs without the app
 	Went bool
 }
 

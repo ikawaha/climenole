@@ -3,7 +3,7 @@
 // notify HTTP client encoders and decoders
 //
 // Command:
-// $ goa gen github.com/ikawaha/climenole/design
+// $ goa gen github.com/ikawaha/flapper/design
 
 package client
 
@@ -17,7 +17,7 @@ import (
 	"net/url"
 	"strconv"
 
-	notify "github.com/ikawaha/climenole/gen/notify"
+	notify "github.com/ikawaha/flapper/gen/notify"
 	goahttp "goa.design/goa/v3/http"
 )
 

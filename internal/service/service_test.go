@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	notify "github.com/ikawaha/climenole/gen/notify"
+	notify "github.com/ikawaha/flapper/gen/notify"
 )
 
 type recorder struct{ got []Notice }

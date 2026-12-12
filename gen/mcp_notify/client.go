@@ -3,7 +3,7 @@
 // mcp_notify client
 //
 // Command:
-// $ goa gen github.com/ikawaha/climenole/design
+// $ goa gen github.com/ikawaha/flapper/design
 
 package mcpnotify
 

@@ -1,6 +1,6 @@
 swagger: "2.0"
 info:
-    title: climenole API
+    title: flapper API
     description: 'The flapper of Claude: notifications from Claude to the user of this Mac, as a notification of the OS, a banner, a flash of the screen, a sound or a voice.'
     version: 0.1.0
 host: 127.0.0.1:7320
@@ -367,7 +367,7 @@ definitions:
             acknowledged_at:
                 type: string
                 description: When it was acknowledged; left out while it is open
-                example: "1982-04-22T18:39:06Z"
+                example: "2009-04-07T22:55:27Z"
                 format: date-time
             app:
                 type: string
@@ -389,7 +389,7 @@ definitions:
                 type: array
                 items:
                     type: string
-                    example: flash
+                    example: notification
                     enum:
                         - notification
                         - banner
@@ -398,17 +398,17 @@ definitions:
                         - speech
                 description: How it was told; empty when the user muted the notifications, none of the channels worked, or it told nothing new of its session (from the hooks, after Claude told the same in the same turn), or it is a success that ended a turn shorter than hooks.quiet_turn_seconds of the config; it is then acknowledged
                 example:
-                    - flash
-                    - banner
+                    - notification
+                    - sound
             id:
                 type: integer
                 description: ID of the notification
-                example: 4264065971378162291
+                example: 5551199061597048674
                 format: int64
             level:
                 type: string
                 description: 'How much it asks of the user, which chooses how it is told when channels is left out: info (a notification), success (a notification and a sound), warning (a banner and a sound), error and attention (a banner, a sound and a flash of the screen). attention is for when Claude waits for the user: a question, a permission, a choice'
-                example: info
+                example: warning
                 enum:
                     - info
                     - success
@@ -426,17 +426,17 @@ definitions:
             quiet_until:
                 type: string
                 description: Until when the user made the notifications quiet, when it was not told for that; the open ones are summed up when it is over
-                example: "2006-05-04T20:10:36Z"
+                example: "1976-11-13T01:31:34Z"
                 format: date-time
             reminded:
                 type: integer
                 description: How many times it was told again, after a snooze or by repeat
-                example: 617686713832827830
+                example: 827863548938870248
                 format: int64
             repeat_until:
                 type: string
                 description: Until when it is told again, every every_minutes of repeat, while it is open; left out when it does not repeat, or no longer
-                example: "2015-02-20T12:32:28Z"
+                example: "1998-02-05T10:21:00Z"
                 format: date-time
             session:
                 type: string
@@ -446,16 +446,16 @@ definitions:
             snoozed_until:
                 type: string
                 description: When it is told again, after the user snoozed it; left out when it is not snoozed
-                example: "1993-03-15T19:43:21Z"
+                example: "1975-09-30T11:18:26Z"
                 format: date-time
             source:
                 type: string
                 description: 'What the notification is about, shown with the title: the name of the directory of the project (the last element of the working directory), so that the user knows which session it came from. When the user answers in that session, the hooks of Claude Code acknowledge the open notifications of the same source'
-                example: climenole
+                example: flapper
             status:
                 type: string
                 description: open until the user (or Claude, or a hook when the user answered in the session) acknowledges it
-                example: open
+                example: acknowledged
                 enum:
                     - open
                     - acknowledged
@@ -476,24 +476,24 @@ definitions:
                 maxLength: 200
         description: A notification sent to the user
         example:
-            acknowledged_at: "1982-04-22T18:39:06Z"
+            acknowledged_at: "2009-04-07T22:55:27Z"
             app: com.apple.Terminal
             at: "2026-12-08T15:00:00+09:00"
             branch: feat/todo
             channels:
-                - flash
-                - banner
-            id: 4264065971378162291
-            level: info
+                - notification
+                - sound
+            id: 5551199061597048674
+            level: warning
             message: All 128 tests passed.
             muted: false
-            quiet_until: "2006-05-04T20:10:36Z"
-            reminded: 617686713832827830
-            repeat_until: "2015-02-20T12:32:28Z"
+            quiet_until: "1976-11-13T01:31:34Z"
+            reminded: 827863548938870248
+            repeat_until: "1998-02-05T10:21:00Z"
             session: 9f1c2d3e-4b5a-6c7d-8e9f-0a1b2c3d4e5f
-            snoozed_until: "1993-03-15T19:43:21Z"
-            source: climenole
-            status: open
+            snoozed_until: "1975-09-30T11:18:26Z"
+            source: flapper
+            status: acknowledged
             terminal: herdr:t1k
             title: Build finished
             todo: Approve the migration plan
@@ -516,46 +516,44 @@ definitions:
                 items:
                     $ref: '#/definitions/Notification'
                 example:
-                    - acknowledged_at: "1977-03-07T16:36:56Z"
+                    - acknowledged_at: "1997-05-20T10:54:00Z"
                       app: com.apple.Terminal
                       at: "2026-12-08T15:00:00+09:00"
                       branch: feat/todo
                       channels:
                         - sound
-                        - banner
                         - speech
-                      id: 5445618049471150047
-                      level: success
+                      id: 44987392973677100
+                      level: info
                       message: All 128 tests passed.
                       muted: true
-                      quiet_until: "2003-07-01T06:11:00Z"
-                      reminded: 1268773427421564157
-                      repeat_until: "1999-05-11T17:15:54Z"
+                      quiet_until: "1979-04-23T04:51:31Z"
+                      reminded: 3747803954283431572
+                      repeat_until: "1985-09-15T14:20:26Z"
                       session: 9f1c2d3e-4b5a-6c7d-8e9f-0a1b2c3d4e5f
-                      snoozed_until: "1981-05-22T18:37:22Z"
-                      source: climenole
+                      snoozed_until: "2005-02-26T15:39:30Z"
+                      source: flapper
                       status: open
                       terminal: herdr:t1k
                       title: Build finished
                       todo: Approve the migration plan
-                    - acknowledged_at: "1977-03-07T16:36:56Z"
+                    - acknowledged_at: "1997-05-20T10:54:00Z"
                       app: com.apple.Terminal
                       at: "2026-12-08T15:00:00+09:00"
                       branch: feat/todo
                       channels:
                         - sound
-                        - banner
                         - speech
-                      id: 5445618049471150047
-                      level: success
+                      id: 44987392973677100
+                      level: info
                       message: All 128 tests passed.
                       muted: true
-                      quiet_until: "2003-07-01T06:11:00Z"
-                      reminded: 1268773427421564157
-                      repeat_until: "1999-05-11T17:15:54Z"
+                      quiet_until: "1979-04-23T04:51:31Z"
+                      reminded: 3747803954283431572
+                      repeat_until: "1985-09-15T14:20:26Z"
                       session: 9f1c2d3e-4b5a-6c7d-8e9f-0a1b2c3d4e5f
-                      snoozed_until: "1981-05-22T18:37:22Z"
-                      source: climenole
+                      snoozed_until: "2005-02-26T15:39:30Z"
+                      source: flapper
                       status: open
                       terminal: herdr:t1k
                       title: Build finished
@@ -563,46 +561,44 @@ definitions:
         description: Notifications sent, the newest first
         example:
             notifications:
-                - acknowledged_at: "1977-03-07T16:36:56Z"
+                - acknowledged_at: "1997-05-20T10:54:00Z"
                   app: com.apple.Terminal
                   at: "2026-12-08T15:00:00+09:00"
                   branch: feat/todo
                   channels:
                     - sound
-                    - banner
                     - speech
-                  id: 5445618049471150047
-                  level: success
+                  id: 44987392973677100
+                  level: info
                   message: All 128 tests passed.
                   muted: true
-                  quiet_until: "2003-07-01T06:11:00Z"
-                  reminded: 1268773427421564157
-                  repeat_until: "1999-05-11T17:15:54Z"
+                  quiet_until: "1979-04-23T04:51:31Z"
+                  reminded: 3747803954283431572
+                  repeat_until: "1985-09-15T14:20:26Z"
                   session: 9f1c2d3e-4b5a-6c7d-8e9f-0a1b2c3d4e5f
-                  snoozed_until: "1981-05-22T18:37:22Z"
-                  source: climenole
+                  snoozed_until: "2005-02-26T15:39:30Z"
+                  source: flapper
                   status: open
                   terminal: herdr:t1k
                   title: Build finished
                   todo: Approve the migration plan
-                - acknowledged_at: "1977-03-07T16:36:56Z"
+                - acknowledged_at: "1997-05-20T10:54:00Z"
                   app: com.apple.Terminal
                   at: "2026-12-08T15:00:00+09:00"
                   branch: feat/todo
                   channels:
                     - sound
-                    - banner
                     - speech
-                  id: 5445618049471150047
-                  level: success
+                  id: 44987392973677100
+                  level: info
                   message: All 128 tests passed.
                   muted: true
-                  quiet_until: "2003-07-01T06:11:00Z"
-                  reminded: 1268773427421564157
-                  repeat_until: "1999-05-11T17:15:54Z"
+                  quiet_until: "1979-04-23T04:51:31Z"
+                  reminded: 3747803954283431572
+                  repeat_until: "1985-09-15T14:20:26Z"
                   session: 9f1c2d3e-4b5a-6c7d-8e9f-0a1b2c3d4e5f
-                  snoozed_until: "1981-05-22T18:37:22Z"
-                  source: climenole
+                  snoozed_until: "2005-02-26T15:39:30Z"
+                  source: flapper
                   status: open
                   terminal: herdr:t1k
                   title: Build finished
@@ -632,7 +628,7 @@ definitions:
             temporary:
                 type: boolean
                 description: Is the error temporary?
-                example: true
+                example: false
             timeout:
                 type: boolean
                 description: Is the error a timeout?
@@ -643,7 +639,7 @@ definitions:
             id: 123abc
             message: parameter 'p' must be an integer
             name: bad_request
-            temporary: true
+            temporary: false
             timeout: false
         required:
             - name
@@ -713,7 +709,7 @@ definitions:
             id:
                 type: integer
                 description: ID of the notification to acknowledge
-                example: 8041198868594122729
+                example: 6244071035315630902
                 format: int64
             session:
                 type: string
@@ -723,7 +719,7 @@ definitions:
             source:
                 type: string
                 description: Acknowledge all the open notifications of this source
-                example: a6q
+                example: kzl
                 minLength: 1
                 maxLength: 100
             terminal:
@@ -734,15 +730,15 @@ definitions:
             tool_ended:
                 type: boolean
                 description: 'Leave it out: the hooks of Claude Code set it, with source. A tool of the session ended (PostToolUse), which tool_started told began'
-                example: false
+                example: true
         example:
             app: com.apple.Terminal
             branch: feat/todo
-            id: 8041198868594122729
+            id: 6244071035315630902
             session: 9f1c2d3e-4b5a-6c7d-8e9f-0a1b2c3d4e5f
-            source: a6q
+            source: kzl
             terminal: herdr:t1k
-            tool_ended: false
+            tool_ended: true
     NotifyAckResponseBody:
         title: NotifyAckResponseBody
         type: object
@@ -751,18 +747,20 @@ definitions:
                 type: array
                 items:
                     type: integer
-                    example: 7182619153490558818
+                    example: 6862322139093532546
                     format: int64
                 description: IDs of the notifications acknowledged now; empty when there were none open
                 example:
-                    - 7182619153490558818
-                    - 7187343077981860105
-                    - 7661543366881414648
+                    - 6862322139093532546
+                    - 7305988975234235538
+                    - 8400256533178173297
+                    - 4039708476398523679
         example:
             acknowledged:
-                - 7182619153490558818
-                - 7187343077981860105
-                - 7661543366881414648
+                - 6862322139093532546
+                - 7305988975234235538
+                - 8400256533178173297
+                - 4039708476398523679
         required:
             - acknowledged
     NotifyGoBackNotFoundResponseBody:
@@ -772,7 +770,7 @@ definitions:
             fault:
                 type: boolean
                 description: Is the error a server-side fault?
-                example: false
+                example: true
             id:
                 type: string
                 description: ID is a unique identifier for this particular occurrence of the problem.
@@ -795,7 +793,7 @@ definitions:
                 example: false
         description: Error response result type (default view)
         example:
-            fault: false
+            fault: true
             id: 123abc
             message: parameter 'p' must be an integer
             name: bad_request
@@ -814,7 +812,7 @@ definitions:
         properties:
             went:
                 type: boolean
-                description: Whether it went back; false when the app of the session is not known, or climenole runs without the app
+                description: Whether it went back; false when the app of the session is not known, or flapper runs without the app
                 example: false
         example:
             went: false
@@ -827,7 +825,7 @@ definitions:
             fault:
                 type: boolean
                 description: Is the error a server-side fault?
-                example: true
+                example: false
             id:
                 type: string
                 description: ID is a unique identifier for this particular occurrence of the problem.
@@ -850,7 +848,7 @@ definitions:
                 example: false
         description: Error response result type (default view)
         example:
-            fault: true
+            fault: false
             id: 123abc
             message: parameter 'p' must be an integer
             name: bad_request
@@ -875,12 +873,12 @@ definitions:
             source:
                 type: string
                 description: The source of the session
-                example: jc
+                example: 6m
                 minLength: 1
                 maxLength: 100
         example:
             session: 9f1c2d3e-4b5a-6c7d-8e9f-0a1b2c3d4e5f
-            source: jc
+            source: 6m
         required:
             - source
     NotifyGoBackToSessionResponseBody:
@@ -889,7 +887,7 @@ definitions:
         properties:
             went:
                 type: boolean
-                description: Whether it went back; false when the app of the session is not known, or climenole runs without the app
+                description: Whether it went back; false when the app of the session is not known, or flapper runs without the app
                 example: true
         example:
             went: true
@@ -906,43 +904,61 @@ definitions:
                 description: The sessions
                 example:
                     - branch: feat/todo
-                      message: Ullam est hic odio perferendis.
+                      message: Consequatur doloremque tempora vel sed dignissimos dicta.
                       session: 9f1c2d3e-4b5a-6c7d-8e9f-0a1b2c3d4e5f
-                      since: "1972-03-07T21:49:52Z"
-                      source: climenole
-                      state: finished
+                      since: "1973-07-15T07:44:22Z"
+                      source: flapper
+                      state: stalled
                       terminal: herdr:t1k
-                      todo: Impedit qui quia repellat minima.
-                      updated: "1972-04-06T00:39:37Z"
+                      todo: Assumenda culpa sunt.
+                      updated: "1972-09-28T16:35:04Z"
                     - branch: feat/todo
-                      message: Ullam est hic odio perferendis.
+                      message: Consequatur doloremque tempora vel sed dignissimos dicta.
                       session: 9f1c2d3e-4b5a-6c7d-8e9f-0a1b2c3d4e5f
-                      since: "1972-03-07T21:49:52Z"
-                      source: climenole
-                      state: finished
+                      since: "1973-07-15T07:44:22Z"
+                      source: flapper
+                      state: stalled
                       terminal: herdr:t1k
-                      todo: Impedit qui quia repellat minima.
-                      updated: "1972-04-06T00:39:37Z"
+                      todo: Assumenda culpa sunt.
+                      updated: "1972-09-28T16:35:04Z"
+                    - branch: feat/todo
+                      message: Consequatur doloremque tempora vel sed dignissimos dicta.
+                      session: 9f1c2d3e-4b5a-6c7d-8e9f-0a1b2c3d4e5f
+                      since: "1973-07-15T07:44:22Z"
+                      source: flapper
+                      state: stalled
+                      terminal: herdr:t1k
+                      todo: Assumenda culpa sunt.
+                      updated: "1972-09-28T16:35:04Z"
         example:
             sessions:
                 - branch: feat/todo
-                  message: Ullam est hic odio perferendis.
+                  message: Consequatur doloremque tempora vel sed dignissimos dicta.
                   session: 9f1c2d3e-4b5a-6c7d-8e9f-0a1b2c3d4e5f
-                  since: "1972-03-07T21:49:52Z"
-                  source: climenole
-                  state: finished
+                  since: "1973-07-15T07:44:22Z"
+                  source: flapper
+                  state: stalled
                   terminal: herdr:t1k
-                  todo: Impedit qui quia repellat minima.
-                  updated: "1972-04-06T00:39:37Z"
+                  todo: Assumenda culpa sunt.
+                  updated: "1972-09-28T16:35:04Z"
                 - branch: feat/todo
-                  message: Ullam est hic odio perferendis.
+                  message: Consequatur doloremque tempora vel sed dignissimos dicta.
                   session: 9f1c2d3e-4b5a-6c7d-8e9f-0a1b2c3d4e5f
-                  since: "1972-03-07T21:49:52Z"
-                  source: climenole
-                  state: finished
+                  since: "1973-07-15T07:44:22Z"
+                  source: flapper
+                  state: stalled
                   terminal: herdr:t1k
-                  todo: Impedit qui quia repellat minima.
-                  updated: "1972-04-06T00:39:37Z"
+                  todo: Assumenda culpa sunt.
+                  updated: "1972-09-28T16:35:04Z"
+                - branch: feat/todo
+                  message: Consequatur doloremque tempora vel sed dignissimos dicta.
+                  session: 9f1c2d3e-4b5a-6c7d-8e9f-0a1b2c3d4e5f
+                  since: "1973-07-15T07:44:22Z"
+                  source: flapper
+                  state: stalled
+                  terminal: herdr:t1k
+                  todo: Assumenda culpa sunt.
+                  updated: "1972-09-28T16:35:04Z"
         required:
             - sessions
     NotifyListTodosResponseBody:
@@ -955,92 +971,88 @@ definitions:
                     $ref: '#/definitions/Notification'
                 description: The open TODOs, the oldest first
                 example:
-                    - acknowledged_at: "1977-03-07T16:36:56Z"
+                    - acknowledged_at: "1997-05-20T10:54:00Z"
                       app: com.apple.Terminal
                       at: "2026-12-08T15:00:00+09:00"
                       branch: feat/todo
                       channels:
                         - sound
-                        - banner
                         - speech
-                      id: 5445618049471150047
-                      level: success
+                      id: 44987392973677100
+                      level: info
                       message: All 128 tests passed.
                       muted: true
-                      quiet_until: "2003-07-01T06:11:00Z"
-                      reminded: 1268773427421564157
-                      repeat_until: "1999-05-11T17:15:54Z"
+                      quiet_until: "1979-04-23T04:51:31Z"
+                      reminded: 3747803954283431572
+                      repeat_until: "1985-09-15T14:20:26Z"
                       session: 9f1c2d3e-4b5a-6c7d-8e9f-0a1b2c3d4e5f
-                      snoozed_until: "1981-05-22T18:37:22Z"
-                      source: climenole
+                      snoozed_until: "2005-02-26T15:39:30Z"
+                      source: flapper
                       status: open
                       terminal: herdr:t1k
                       title: Build finished
                       todo: Approve the migration plan
-                    - acknowledged_at: "1977-03-07T16:36:56Z"
+                    - acknowledged_at: "1997-05-20T10:54:00Z"
                       app: com.apple.Terminal
                       at: "2026-12-08T15:00:00+09:00"
                       branch: feat/todo
                       channels:
                         - sound
-                        - banner
                         - speech
-                      id: 5445618049471150047
-                      level: success
+                      id: 44987392973677100
+                      level: info
                       message: All 128 tests passed.
                       muted: true
-                      quiet_until: "2003-07-01T06:11:00Z"
-                      reminded: 1268773427421564157
-                      repeat_until: "1999-05-11T17:15:54Z"
+                      quiet_until: "1979-04-23T04:51:31Z"
+                      reminded: 3747803954283431572
+                      repeat_until: "1985-09-15T14:20:26Z"
                       session: 9f1c2d3e-4b5a-6c7d-8e9f-0a1b2c3d4e5f
-                      snoozed_until: "1981-05-22T18:37:22Z"
-                      source: climenole
+                      snoozed_until: "2005-02-26T15:39:30Z"
+                      source: flapper
                       status: open
                       terminal: herdr:t1k
                       title: Build finished
                       todo: Approve the migration plan
         example:
             todos:
-                - acknowledged_at: "1977-03-07T16:36:56Z"
+                - acknowledged_at: "1997-05-20T10:54:00Z"
                   app: com.apple.Terminal
                   at: "2026-12-08T15:00:00+09:00"
                   branch: feat/todo
                   channels:
                     - sound
-                    - banner
                     - speech
-                  id: 5445618049471150047
-                  level: success
+                  id: 44987392973677100
+                  level: info
                   message: All 128 tests passed.
                   muted: true
-                  quiet_until: "2003-07-01T06:11:00Z"
-                  reminded: 1268773427421564157
-                  repeat_until: "1999-05-11T17:15:54Z"
+                  quiet_until: "1979-04-23T04:51:31Z"
+                  reminded: 3747803954283431572
+                  repeat_until: "1985-09-15T14:20:26Z"
                   session: 9f1c2d3e-4b5a-6c7d-8e9f-0a1b2c3d4e5f
-                  snoozed_until: "1981-05-22T18:37:22Z"
-                  source: climenole
+                  snoozed_until: "2005-02-26T15:39:30Z"
+                  source: flapper
                   status: open
                   terminal: herdr:t1k
                   title: Build finished
                   todo: Approve the migration plan
-                - acknowledged_at: "1977-03-07T16:36:56Z"
+                - acknowledged_at: "1997-05-20T10:54:00Z"
                   app: com.apple.Terminal
                   at: "2026-12-08T15:00:00+09:00"
                   branch: feat/todo
                   channels:
                     - sound
-                    - banner
                     - speech
-                  id: 5445618049471150047
-                  level: success
+                  id: 44987392973677100
+                  level: info
                   message: All 128 tests passed.
                   muted: true
-                  quiet_until: "2003-07-01T06:11:00Z"
-                  reminded: 1268773427421564157
-                  repeat_until: "1999-05-11T17:15:54Z"
+                  quiet_until: "1979-04-23T04:51:31Z"
+                  reminded: 3747803954283431572
+                  repeat_until: "1985-09-15T14:20:26Z"
                   session: 9f1c2d3e-4b5a-6c7d-8e9f-0a1b2c3d4e5f
-                  snoozed_until: "1981-05-22T18:37:22Z"
-                  source: climenole
+                  snoozed_until: "2005-02-26T15:39:30Z"
+                  source: flapper
                   status: open
                   terminal: herdr:t1k
                   title: Build finished
@@ -1054,7 +1066,7 @@ definitions:
             fault:
                 type: boolean
                 description: Is the error a server-side fault?
-                example: true
+                example: false
             id:
                 type: string
                 description: ID is a unique identifier for this particular occurrence of the problem.
@@ -1070,18 +1082,18 @@ definitions:
             temporary:
                 type: boolean
                 description: Is the error temporary?
-                example: false
+                example: true
             timeout:
                 type: boolean
                 description: Is the error a timeout?
                 example: true
         description: Error response result type (default view)
         example:
-            fault: true
+            fault: false
             id: 123abc
             message: parameter 'p' must be an integer
             name: bad_request
-            temporary: false
+            temporary: true
             timeout: true
         required:
             - name
@@ -1109,7 +1121,7 @@ definitions:
                 type: array
                 items:
                     type: string
-                    example: banner
+                    example: speech
                     enum:
                         - notification
                         - banner
@@ -1118,13 +1130,13 @@ definitions:
                         - speech
                 description: 'How to tell it, instead of the ones of the level: notification (the notification center of macOS), banner (a banner at the top right of the screen that stays until clicked for error and attention), flash (the edges of the screen glow for a moment), sound (a sound of the system), speech (the message read aloud). Leave it out to let the user''s settings decide'
                 example:
+                    - speech
                     - banner
-                    - sound
             level:
                 type: string
                 description: 'How much it asks of the user, which chooses how it is told when channels is left out: info (a notification), success (a notification and a sound), warning (a banner and a sound), error and attention (a banner, a sound and a flash of the screen). attention is for when Claude waits for the user: a question, a permission, a choice'
                 default: info
-                example: error
+                example: info
                 enum:
                     - info
                     - success
@@ -1147,7 +1159,7 @@ definitions:
             sound:
                 type: string
                 description: 'A sound of the system to play instead of the one of the level: Basso, Blow, Bottle, Frog, Funk, Glass, Hero, Morse, Ping, Pop, Purr, Sosumi, Submarine or Tink'
-                example: Purr
+                example: Pop
                 enum:
                     - Basso
                     - Blow
@@ -1166,7 +1178,7 @@ definitions:
             source:
                 type: string
                 description: 'What the notification is about, shown with the title: the name of the directory of the project (the last element of the working directory), so that the user knows which session it came from. When the user answers in that session, the hooks of Claude Code acknowledge the open notifications of the same source'
-                example: climenole
+                example: flapper
                 maxLength: 100
             terminal:
                 type: string
@@ -1188,16 +1200,16 @@ definitions:
             app: com.apple.Terminal
             branch: feat/todo
             channels:
+                - speech
                 - banner
-                - sound
-            level: error
+            level: info
             message: The tests passed. Ready to commit?
             repeat:
                 every_minutes: 10
                 for_minutes: 60
             session: 9f1c2d3e-4b5a-6c7d-8e9f-0a1b2c3d4e5f
-            sound: Purr
-            source: climenole
+            sound: Pop
+            source: flapper
             terminal: herdr:t1k
             title: Tests finished
             todo: Approve the migration plan
@@ -1215,12 +1227,12 @@ definitions:
             source:
                 type: string
                 description: The source of the session
-                example: a
+                example: ny
                 minLength: 1
                 maxLength: 100
         example:
             session: 9f1c2d3e-4b5a-6c7d-8e9f-0a1b2c3d4e5f
-            source: a
+            source: ny
         required:
             - source
     NotifySetQuietRequestBody:
@@ -1230,12 +1242,12 @@ definitions:
             minutes:
                 type: integer
                 description: How long, in minutes; 0 to end it now
-                example: 1809
+                example: 1004
                 format: int64
                 minimum: 0
                 maximum: 2880
         example:
-            minutes: 1809
+            minutes: 1004
         required:
             - minutes
     NotifySnoozeNotFoundResponseBody:
@@ -1245,7 +1257,7 @@ definitions:
             fault:
                 type: boolean
                 description: Is the error a server-side fault?
-                example: false
+                example: true
             id:
                 type: string
                 description: ID is a unique identifier for this particular occurrence of the problem.
@@ -1268,7 +1280,7 @@ definitions:
                 example: true
         description: Error response result type (default view)
         example:
-            fault: false
+            fault: true
             id: 123abc
             message: parameter 'p' must be an integer
             name: bad_request
@@ -1288,12 +1300,12 @@ definitions:
             minutes:
                 type: integer
                 description: Tell it again after this many minutes
-                example: 1002
+                example: 1190
                 format: int64
                 minimum: 1
                 maximum: 1440
         example:
-            minutes: 1002
+            minutes: 1190
         required:
             - minutes
     NotifyToolStartedRequestBody:
@@ -1308,12 +1320,12 @@ definitions:
             source:
                 type: string
                 description: The source of the session
-                example: fb
+                example: 5w
                 minLength: 1
                 maxLength: 100
         example:
             session: 9f1c2d3e-4b5a-6c7d-8e9f-0a1b2c3d4e5f
-            source: fb
+            source: 5w
         required:
             - source
     Quiet:
@@ -1327,12 +1339,12 @@ definitions:
             quiet_until:
                 type: string
                 description: Until when the notifications are quiet; left out when they are not
-                example: "2001-02-12T18:03:44Z"
+                example: "1992-07-06T05:43:44Z"
                 format: date-time
         description: Whether the notifications are told now
         example:
             muted: false
-            quiet_until: "2001-02-12T18:03:44Z"
+            quiet_until: "1992-07-06T05:43:44Z"
         required:
             - muted
     Repeat:
@@ -1371,7 +1383,7 @@ definitions:
             message:
                 type: string
                 description: The message of the notification that told it waits or failed
-                example: Ullam est hic odio perferendis.
+                example: Consequatur doloremque tempora vel sed dignissimos dicta.
             session:
                 type: string
                 description: The ID of the session of Claude Code, which tells apart the sessions of the same source; left out when the hooks did not tell it
@@ -1380,16 +1392,16 @@ definitions:
             since:
                 type: string
                 description: When it came to its state
-                example: "1972-03-07T21:49:52Z"
+                example: "1973-07-15T07:44:22Z"
                 format: date-time
             source:
                 type: string
                 description: 'The source of the session: the name of its working directory'
-                example: climenole
+                example: flapper
             state:
                 type: string
                 description: waiting (Claude waits for the user), failed (a task failed), stalled (Claude works, but no tool runs and nothing moved for hooks.stall_minutes), working (the user answered, and Claude works) or finished (Claude finished its turn)
-                example: finished
+                example: stalled
                 enum:
                     - waiting
                     - failed
@@ -1404,23 +1416,23 @@ definitions:
             todo:
                 type: string
                 description: 'What it waits for, or what to do about its failure: the todo of the notification that told it'
-                example: Impedit qui quia repellat minima.
+                example: Assumenda culpa sunt.
             updated:
                 type: string
                 description: The last time the session was told of
-                example: "1972-04-06T00:39:37Z"
+                example: "1972-09-28T16:35:04Z"
                 format: date-time
         description: The state of a session of Claude, as its notifications and the hooks tell
         example:
             branch: feat/todo
-            message: Ullam est hic odio perferendis.
+            message: Consequatur doloremque tempora vel sed dignissimos dicta.
             session: 9f1c2d3e-4b5a-6c7d-8e9f-0a1b2c3d4e5f
-            since: "1972-03-07T21:49:52Z"
-            source: climenole
-            state: finished
+            since: "1973-07-15T07:44:22Z"
+            source: flapper
+            state: stalled
             terminal: herdr:t1k
-            todo: Impedit qui quia repellat minima.
-            updated: "1972-04-06T00:39:37Z"
+            todo: Assumenda culpa sunt.
+            updated: "1972-09-28T16:35:04Z"
         required:
             - source
             - state

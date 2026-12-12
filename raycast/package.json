@@ -1,8 +1,8 @@
 {
   "$schema": "https://www.raycast.com/schemas/extension.json",
-  "name": "climenole",
-  "title": "climenole",
-  "description": "The TODOs and the sessions of Claude in climenole, in one list: go back to the session, mark the TODOs as done, or snooze them.",
+  "name": "flapper",
+  "title": "flapper",
+  "description": "The TODOs and the sessions of Claude in flapper, in one list: go back to the session, mark the TODOs as done, or snooze them.",
   "icon": "icon.png",
   "author": "ikawaha",
   "license": "MIT",
@@ -14,8 +14,8 @@
     {
       "name": "todos",
       "title": "TODOs and Sessions",
-      "subtitle": "climenole",
-      "description": "List the open TODOs of climenole, then the sessions of Claude by their state, and go back to the session of one.",
+      "subtitle": "flapper",
+      "description": "List the open TODOs of flapper, then the sessions of Claude by their state, and go back to the session of one.",
       "mode": "view"
     }
   ],
@@ -23,7 +23,7 @@
     {
       "name": "address",
       "title": "Address",
-      "description": "Where climenole listens (CLIMENOLE_ADDR).",
+      "description": "Where flapper listens (FLAPPER_ADDR).",
       "type": "textfield",
       "required": false,
       "default": "127.0.0.1:7320"

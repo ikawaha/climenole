@@ -1,7 +1,7 @@
 #!/bin/sh
 # PreToolUse hook (Bash) of Claude Code: when a git command waits for
 # 1Password to approve the signature (op-ssh-sign stays up), tell the user by
-# climenole with a banner, a sound and a voice, and take the banner away when
+# flapper with a banner, a sound and a voice, and take the banner away when
 # it is over. The hook returns at once; a watcher runs in the background.
 input=$(cat)
 cmd=$(printf '%s' "$input" | jq -r '.tool_input.command // empty' 2>/dev/null)
@@ -31,7 +31,7 @@ watch() {
 					todo: "Approve the signature in 1Password",
 					channels: ["banner", "sound", "speech"], sound: "Ping", source: $s}')
 				id=$(curl -s -m 3 -H 'Content-Type: application/json' -d "$body" \
-					"http://${CLIMENOLE_ADDR:-127.0.0.1:7320}/api/notifications" | jq -r '.id // empty')
+					"http://${FLAPPER_ADDR:-127.0.0.1:7320}/api/notifications" | jq -r '.id // empty')
 				[ -n "$id" ] || say "1Password is waiting for you"
 			fi
 		elif [ "$seen" -gt 0 ]; then
@@ -40,7 +40,7 @@ watch() {
 		sleep 1
 	done
 	[ -n "$id" ] && curl -s -m 3 -H 'Content-Type: application/json' -d "{\"id\":$id}" \
-		"http://${CLIMENOLE_ADDR:-127.0.0.1:7320}/api/notifications/ack" >/dev/null
+		"http://${FLAPPER_ADDR:-127.0.0.1:7320}/api/notifications/ack" >/dev/null
 }
 
 watch </dev/null >/dev/null 2>&1 &

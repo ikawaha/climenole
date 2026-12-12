@@ -3,7 +3,7 @@
 // mcp_notify JSON-RPC client CLI support package
 //
 // Command:
-// $ goa gen github.com/ikawaha/climenole/design
+// $ goa gen github.com/ikawaha/flapper/design
 
 package client
 
@@ -11,7 +11,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	mcpnotify "github.com/ikawaha/climenole/gen/mcp_notify"
+	mcpnotify "github.com/ikawaha/flapper/gen/mcp_notify"
 	goa "goa.design/goa/v3/pkg"
 )
 
@@ -26,7 +26,7 @@ func BuildServerDiscoverPayload(mcpNotifyServerDiscoverBody *string) (*mcpnotify
 		}
 		err = json.Unmarshal([]byte(*mcpNotifyServerDiscoverBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"_meta\": \"Deserunt dolore dolorem vero quas.\"\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"_meta\": \"Neque odio fugiat et.\"\n   }'")
 		}
 		if body.Meta == nil {
 			err = goa.MergeErrors(err, goa.MissingFieldError("_meta", "body"))
@@ -53,7 +53,7 @@ func BuildToolsListPayload(mcpNotifyToolsListBody *string) (*mcpnotify.ToolsList
 		}
 		err = json.Unmarshal([]byte(*mcpNotifyToolsListBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"_meta\": \"Quos est perspiciatis aperiam error corrupti.\",\n      \"cursor\": \"Cumque commodi pariatur amet eum.\"\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"_meta\": \"Cupiditate rerum incidunt voluptatibus.\",\n      \"cursor\": \"Iste est dolorem qui.\"\n   }'")
 		}
 		if body.Meta == nil {
 			err = goa.MergeErrors(err, goa.MissingFieldError("_meta", "body"))
@@ -81,7 +81,7 @@ func BuildToolsCallPayload(mcpNotifyToolsCallBody *string) (*mcpnotify.ToolsCall
 		}
 		err = json.Unmarshal([]byte(*mcpNotifyToolsCallBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"_meta\": \"Quia at nihil aut.\",\n      \"arguments\": \"Enim molestiae odit dolores voluptatem at.\",\n      \"inputResponses\": {\n         \"Provident ut ut.\": \"Consectetur laborum laudantium.\",\n         \"Reprehenderit quod cupiditate.\": \"Autem sit.\",\n         \"Sint vel quo quis est est sequi.\": \"Doloremque nam qui placeat sequi.\"\n      },\n      \"name\": \"Cum odit id nobis.\",\n      \"requestState\": \"In voluptatem.\"\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"_meta\": \"Et qui veniam ab.\",\n      \"arguments\": \"Maiores sit omnis molestias sed animi rem.\",\n      \"inputResponses\": {\n         \"Non voluptate tempore dolore ratione minus harum.\": \"Similique cupiditate non impedit a eum.\"\n      },\n      \"name\": \"Maiores non corrupti a architecto.\",\n      \"requestState\": \"Dicta ut consequatur harum voluptatum.\"\n   }'")
 		}
 		if body.Meta == nil {
 			err = goa.MergeErrors(err, goa.MissingFieldError("_meta", "body"))
