@@ -5,7 +5,7 @@
 <h1 align="center">flapper</h1>
 
 <blockquote>
-  <p>It seems the minds of these people are so taken up with intense speculations, that they neither can speak, nor attend to the discourses of others, without being roused by some external taction upon the organs of speech and hearing; for which reason, those persons who are able to afford it always keep a <strong>flapper</strong> (the original is <em>climenole</em>) in their family, as one of their domestics; nor ever walk abroad, or make visits, without him.</p>
+  <p>It seems the minds of these people are so taken up with intense speculations, that they neither can speak, nor attend to the discourses of others, without being roused by some external taction upon the organs of speech and hearing; for which reason, those persons who are able to afford it always keep a <strong>flapper</strong> in their family, as one of their domestics; nor ever walk abroad, or make visits, without him.</p>
   <p align="right">— Jonathan Swift, <em>Gulliver's Travels</em>, Part III, Chapter II</p>
 </blockquote>
 
